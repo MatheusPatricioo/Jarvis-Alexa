@@ -11,15 +11,39 @@ primeira ação de verdade, `open_app`.
 
 ## Como o código está dividido
 
-| Arquivo | Responsabilidade |
-|---|---|
-| `jarvis_agent/command.py` | Lê o JSON que chega e vira um `Command` |
-| `jarvis_agent/action_registry.py` | A allowlist: só roda ação registrada |
-| `jarvis_agent/actions/open_app.py` | Abre um app do `apps.json` |
-| `jarvis_agent/command_handler.py` | Junta tudo e monta o evento de resposta |
-| `jarvis_agent/config.py` | Lê o `.env` e o `apps.json` |
-| `jarvis_agent/mqtt_listener.py` | Conexão com o broker, recebe e publica |
-| `jarvis_agent/main.py` | Ponto de entrada |
+Arquitetura em camadas. A dependência só aponta para dentro:
+`infrastructure` → `application` → `domain`.
+
+```
+jarvis_agent/
+├── domain/            regras puras, sem biblioteca externa
+│   ├── command.py            Command (o que pediram)
+│   ├── action_result.py      ActionResult (done ou failed)
+│   ├── command_outcome.py    CommandOutcome (o evento de volta)
+│   ├── action.py             Action, a interface de cada ação (Strategy)
+│   └── errors.py             InvalidCommandError, AppLaunchError
+├── application/       casos de uso, só falam com interfaces
+│   ├── ports.py              CommandParser, AppCatalog, AppLauncher, CommandOutcomeListener
+│   ├── action_registry.py    a allowlist de ações
+│   ├── process_command.py    ProcessCommandUseCase: payload in, outcome out
+│   └── actions/open_app.py   OpenAppAction
+├── infrastructure/    detalhes: JSON, MQTT, Windows, logs, .env
+│   ├── json_command_parser.py
+│   ├── json_app_catalog.py
+│   ├── subprocess_app_launcher.py
+│   ├── mqtt_listener.py
+│   ├── mqtt_event_publisher.py
+│   ├── logging_outcome_listener.py
+│   └── config.py
+└── main.py            composition root: único lugar que conhece as classes concretas
+```
+
+**Padrões usados, e por quê:**
+
+- **Strategy:** cada ação é uma classe com `name` e `execute(command)`. Nova ação = nova classe registrada no `main.py`, sem mexer no resto (aberto/fechado).
+- **Registry (allowlist):** `ActionRegistry` só roda ação registrada. O resto volta `failed`.
+- **Observer:** `ProcessCommandUseCase` avisa todos os `CommandOutcomeListener`. Hoje são dois: um publica no MQTT, outro grava no log. Avisar a Alexa depois é só mais um listener.
+- **Ports and adapters:** a aplicação depende de interfaces (`ports.py`); JSON, MQTT e `subprocess` ficam na infraestrutura e entram pelo construtor (inversão de dependência).
 
 ## Rodando no Windows, passo a passo
 

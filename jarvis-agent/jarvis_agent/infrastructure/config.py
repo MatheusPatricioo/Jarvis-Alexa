@@ -1,5 +1,3 @@
-import json
-import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
@@ -39,20 +37,3 @@ def load_config(environment: Mapping[str, str]) -> AgentConfig:
         apps_file=Path(environment["APPS_FILE"]),
         log_directory=Path(environment["LOG_DIRECTORY"]),
     )
-
-
-def load_app_paths(apps_file: Path) -> dict[str, str]:
-    try:
-        app_paths = json.loads(apps_file.read_text(encoding="utf-8"))
-    except FileNotFoundError as error:
-        raise ConfigError(f"apps file not found: {apps_file}") from error
-    except json.JSONDecodeError as error:
-        raise ConfigError(f"apps file is not valid JSON: {apps_file}") from error
-
-    if not isinstance(app_paths, dict):
-        raise ConfigError("apps file must map app names to executable paths")
-    return app_paths
-
-
-def load_config_from_os() -> AgentConfig:
-    return load_config(os.environ)

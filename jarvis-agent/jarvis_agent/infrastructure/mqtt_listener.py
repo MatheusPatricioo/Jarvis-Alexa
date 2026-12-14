@@ -2,22 +2,27 @@ import logging
 
 import paho.mqtt.client as mqtt
 
-from jarvis_agent.command_handler import CommandHandler
-from jarvis_agent.config import AgentConfig
+from jarvis_agent.application.process_command import ProcessCommandUseCase
+from jarvis_agent.infrastructure.config import AgentConfig
 
 logger = logging.getLogger(__name__)
 
 
-class MqttListener:
-    """Keeps an outbound connection to the broker and answers every command."""
+def create_mqtt_client(config: AgentConfig) -> mqtt.Client:
+    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="jarvis-agent")
+    client.username_pw_set(config.mqtt_username, config.mqtt_password)
+    client.tls_set()
+    client.reconnect_delay_set(min_delay=1, max_delay=60)
+    return client
 
-    def __init__(self, config: AgentConfig, command_handler: CommandHandler) -> None:
+
+class MqttListener:
+    """Keeps an outbound connection to the broker and hands every message to the use case."""
+
+    def __init__(self, client: mqtt.Client, config: AgentConfig, process_command: ProcessCommandUseCase) -> None:
+        self._client = client
         self._config = config
-        self._command_handler = command_handler
-        self._client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="jarvis-agent")
-        self._client.username_pw_set(config.mqtt_username, config.mqtt_password)
-        self._client.tls_set()
-        self._client.reconnect_delay_set(min_delay=1, max_delay=60)
+        self._process_command = process_command
         self._client.on_connect = self._on_connect
         self._client.on_message = self._on_message
 
@@ -34,5 +39,5 @@ class MqttListener:
         client.subscribe(self._config.commands_topic, qos=1)
 
     def _on_message(self, client, userdata, message) -> None:
-        event_payload = self._command_handler.handle(message.payload)
-        client.publish(self._config.events_topic, event_payload, qos=1)
+        logger.info("received payload: %s", message.payload.decode("utf-8", errors="replace"))
+        self._process_command.execute(message.payload)
