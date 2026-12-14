@@ -1,0 +1,6 @@
+.env
+jarvis-agent/apps.json
+jarvis-agent/logs/
+.venv/
+__pycache__/
+.pytest_cache/

@@ -1,0 +1,23 @@
+# Runs on every push to main and pull request the shared checks of ci-templates:
+# secrets, insecure code and vulnerable dependencies, then lint (ruff), types (mypy strict)
+# and the tests of each Python project.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    uses: MatheusPatricioo/ci-templates/.github/workflows/security.yml@v1
+
+  jarvis-agent:
+    uses: MatheusPatricioo/ci-templates/.github/workflows/python.yml@v1
+    with:
+      python-version: "3.13"
+      working-directory: jarvis-agent
+      install-command: pip install -r requirements.txt --group dev

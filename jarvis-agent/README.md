@@ -1,0 +1,118 @@
+# jarvis-agent
+
+O agente que roda no PC. Ele conecta no broker MQTT (só conexão de saída),
+escuta `jarvis/pc/commands`, executa apenas ações da allowlist e publica o
+resultado em `jarvis/pc/events`.
+
+Cobre as **Etapas 1 e 2** do roadmap: o PC obedece a uma mensagem e a
+primeira ação de verdade, `open_app`.
+
+> Tudo fica no disco **D:**, porque o C: não tem espaço.
+
+## Como o código está dividido
+
+Arquitetura em camadas. A dependência só aponta para dentro:
+`infrastructure` → `application` → `domain`.
+
+```
+jarvis_agent/
+├── domain/            regras puras, sem biblioteca externa
+│   ├── command.py            Command (o que pediram)
+│   ├── action_result.py      ActionResult (done ou failed)
+│   ├── command_outcome.py    CommandOutcome (o evento de volta)
+│   ├── action.py             Action, a interface de cada ação (Strategy)
+│   └── errors.py             InvalidCommandError, AppLaunchError
+├── application/       casos de uso, só falam com interfaces
+│   ├── ports.py              CommandParser, AppCatalog, AppLauncher, CommandOutcomeListener
+│   ├── action_registry.py    a allowlist de ações
+│   ├── process_command.py    ProcessCommandUseCase: payload in, outcome out
+│   └── actions/open_app.py   OpenAppAction
+├── infrastructure/    detalhes: JSON, MQTT, Windows, logs, .env
+│   ├── json_command_parser.py
+│   ├── json_app_catalog.py
+│   ├── subprocess_app_launcher.py
+│   ├── mqtt_listener.py
+│   ├── mqtt_event_publisher.py
+│   ├── logging_outcome_listener.py
+│   └── config.py
+└── main.py            composition root: único lugar que conhece as classes concretas
+```
+
+**Padrões usados, e por quê:**
+
+- **Strategy:** cada ação é uma classe com `name` e `execute(command)`. Nova ação = nova classe registrada no `main.py`, sem mexer no resto (aberto/fechado).
+- **Registry (allowlist):** `ActionRegistry` só roda ação registrada. O resto volta `failed`.
+- **Observer:** `ProcessCommandUseCase` avisa todos os `CommandOutcomeListener`. Hoje são dois: um publica no MQTT, outro grava no log. Avisar a Alexa depois é só mais um listener.
+- **Ports and adapters:** a aplicação depende de interfaces (`ports.py`); JSON, MQTT e `subprocess` ficam na infraestrutura e entram pelo construtor (inversão de dependência).
+
+## Rodando no Windows, passo a passo
+
+### 1. Clonar no D:
+
+```powershell
+cd D:\dev
+git clone https://github.com/MatheusPatricioo/jarvis-alexa.git
+cd D:\dev\jarvis-alexa\jarvis-agent
+```
+
+### 2. Criar o ambiente virtual no D:
+
+```powershell
+py -m venv D:\dev\jarvis-alexa\.venv
+D:\dev\jarvis-alexa\.venv\Scripts\Activate.ps1
+```
+
+### 3. Instalar as dependências sem cache no C:
+
+```powershell
+pip install --no-cache-dir -r requirements-dev.txt
+```
+
+### 4. Rodar os testes
+
+```powershell
+py -m pytest
+```
+
+### 5. Configurar os apps
+
+```powershell
+copy apps.example.json apps.json
+```
+
+Edite `apps.json` com o caminho real de cada `.exe`. Só os nomes que
+estiverem nesse arquivo podem ser abertos.
+
+### 6. Configurar o broker
+
+```powershell
+copy .env.example .env
+```
+
+Preencha `MQTT_HOST`, `MQTT_USERNAME` e `MQTT_PASSWORD` com os dados do
+usuário do PC no broker. O `.env` fica fora do Git.
+
+### 7. Ligar o agente
+
+```powershell
+py -m jarvis_agent.main
+```
+
+O log aparece no terminal e em `D:\dev\jarvis-alexa\jarvis-agent\logs\jarvis-agent.log`.
+
+### 8. Testar pelo MQTT Explorer
+
+Publique em `jarvis/pc/commands`:
+
+```json
+{ "action": "open_app", "target": "vscode", "request_id": "test-1" }
+```
+
+O VS Code deve abrir, e em `jarvis/pc/events` chega:
+
+```json
+{ "request_id": "test-1", "action": "open_app", "status": "done", "detail": "opened 'vscode'" }
+```
+
+Teste também o caminho triste: `{"action": "run_shell"}` precisa voltar
+`failed` com `action 'run_shell' is not allowed`, sem executar nada.
