@@ -58,6 +58,9 @@ só entra com teste e com a trava de segurança dela.
 
 ### Controle do PC por voz
 
+- [ ] Dois canais de entrada, mesmo cérebro: Echo/Alexa em qualquer
+      cômodo e microfone do PC quando estiver na frente dele. O comando
+      entra pelo mesmo agente e passa pela mesma allowlist
 - [ ] `open_app`: abrir programa da allowlist, VS Code, PhpStorm, Chrome
 - [ ] `open_url`: abrir site, só `https://`
 - [ ] `start_work_setup`: modo trabalho, IDE, Docker e Chrome prontos
@@ -68,11 +71,17 @@ só entra com teste e com a trava de segurança dela.
 
 ### Claude como cérebro
 
+- [ ] Roteamento de modelo: comando conhecido executa direto, sem IA
+      e sem custo. Frase livre comum vai pro modelo rápido e barato.
+      Só escala pro modelo pesado quando a frase é complexa, ambígua
+      ou o barato não tem confiança na escolha
 - [ ] Frase livre vira escolha de ferramenta, via tool use
 - [ ] Parâmetros validados pelo meu código antes de executar
+- [ ] Ação destrutiva ou irreversível pede confirmação falada antes
 - [ ] Frase sem ação correspondente: responde que não sabe, não executa
 - [ ] Frase perigosa: recusada e registrada no log
 - [ ] Conversa com contexto do PC, resposta mais assertiva que a Alexa
+- [ ] Log de qual camada decidiu cada comando, pra medir custo e acerto
 
 ### Voz e presença
 
@@ -93,6 +102,7 @@ só entra com teste e com a trava de segurança dela.
 
 - [ ] Wake-on-LAN: ligar o PC por voz
 - [ ] Echo avisando evento do PC, build terminou, impressão acabou
+- [ ] Visão de tela com modelo local, print nunca sai da máquina
 - [ ] Home Assistant como ponte para a casa
 - [ ] Windows-MCP com ferramentas limitadas, fase avançada
 
@@ -203,6 +213,14 @@ escrever skill e agente aproveitando peças prontas onde faz sentido:
   Piper e Home Assistant. Só 8 modelos servem e gravar o software pode
   inutilizar o aparelho. Referência da alternativa radical. Aqui a
   escolha é a rota segura: skill própria, sem mexer no firmware.
+- [codeWithNitish01/OpenUltron](https://github.com/codeWithNitish01/OpenUltron):
+  assistente de voz no microfone do PC, em cima do OpenJarvis de
+  Stanford, modelo grátis na nuvem com reserva local offline. Projeto
+  novo, um mantenedor só, não serve de base. Ideias aproveitadas com
+  crédito: caminho instantâneo local sem chamar modelo, confirmação
+  antes de ação destrutiva e visão de tela local. A diferença daqui:
+  escuta pelo Echo em qualquer cômodo, não só na frente do PC, e o
+  cérebro é o Claude dentro de uma allowlist.
 
 ## Ideias para depois
 
