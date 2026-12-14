@@ -17,7 +17,16 @@ class AgentConfig:
     events_topic: str
     apps_file: Path
     log_directory: Path
+    projects_root: Path
+    anthropic_api_key: str | None
+    claude_fast_model: str
+    claude_strong_model: str
 
+
+DEFAULT_PROJECTS_ROOT = "D:/dev/jarvis-projects"
+# Fast and cheap model first; the strong one only for complex phrases.
+DEFAULT_CLAUDE_FAST_MODEL = "claude-haiku-5-5"
+DEFAULT_CLAUDE_STRONG_MODEL = "claude-opus-5-5"
 
 REQUIRED_VARIABLES = ("MQTT_HOST", "MQTT_USERNAME", "MQTT_PASSWORD", "APPS_FILE", "LOG_DIRECTORY")
 
@@ -36,4 +45,8 @@ def load_config(environment: Mapping[str, str]) -> AgentConfig:
         events_topic=environment.get("MQTT_EVENTS_TOPIC", "jarvis/pc/events"),
         apps_file=Path(environment["APPS_FILE"]),
         log_directory=Path(environment["LOG_DIRECTORY"]),
+        projects_root=Path(environment.get("PROJECTS_ROOT", DEFAULT_PROJECTS_ROOT)),
+        anthropic_api_key=environment.get("ANTHROPIC_API_KEY") or None,
+        claude_fast_model=environment.get("CLAUDE_FAST_MODEL", DEFAULT_CLAUDE_FAST_MODEL),
+        claude_strong_model=environment.get("CLAUDE_STRONG_MODEL", DEFAULT_CLAUDE_STRONG_MODEL),
     )

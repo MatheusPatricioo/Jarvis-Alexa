@@ -45,6 +45,22 @@ jarvis_agent/
 - **Observer:** `ProcessCommandUseCase` avisa todos os `CommandOutcomeListener`. Hoje são dois: um publica no MQTT, outro grava no log. Avisar a Alexa depois é só mais um listener.
 - **Ports and adapters:** a aplicação depende de interfaces (`ports.py`); JSON, MQTT e `subprocess` ficam na infraestrutura e entram pelo construtor (inversão de dependência).
 
+## jarvis-brain: frase livre com Claude
+
+O comando `{"action": "free_text", "text": "abre o YouTube"}` passa pelo Claude,
+que só escolhe uma ferramenta da allowlist: `open_app`, `open_url` (só
+`https://`) ou `create_project` (só dentro de `PROJECTS_ROOT`, sem sobrescrever).
+
+- **Modelo rápido primeiro:** `CLAUDE_FAST_MODEL` (padrão `claude-haiku-5-5`)
+  responde tudo. Se a frase for ambígua, ele chama `ask_stronger_model` e só então
+  o `CLAUDE_STRONG_MODEL` (padrão `claude-opus-5-5`) entra. Isso é a corrente do
+  `EscalatingActionPlanner`.
+- **O Claude só propõe:** cada ação valida o próprio parâmetro antes de rodar, e
+  ação fora da allowlist é recusada e fica no log.
+- **Sem ação que sirva:** a resposta é "não sei fazer isso ainda" e nada roda.
+- **Sem chave:** com `ANTHROPIC_API_KEY` vazio, o `free_text` fica desligado e o
+  resto do agente funciona igual.
+
 ## Rodando no Windows, passo a passo
 
 ### 1. Clonar no D:

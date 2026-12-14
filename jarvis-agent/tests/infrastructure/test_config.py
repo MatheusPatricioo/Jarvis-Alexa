@@ -27,6 +27,31 @@ class LoadConfigTest(unittest.TestCase):
         self.assertEqual("jarvis/pc/commands", config.commands_topic)
         self.assertEqual("jarvis/pc/events", config.events_topic)
 
+    def test_uses_fast_and_strong_claude_models_by_default(self) -> None:
+        config = load_config(self.environment)
+
+        self.assertEqual("claude-haiku-5-5", config.claude_fast_model)
+        self.assertEqual("claude-opus-5-5", config.claude_strong_model)
+
+    def test_reads_claude_models_from_environment(self) -> None:
+        self.environment["CLAUDE_FAST_MODEL"] = "claude-sonnet-5-5"
+        self.environment["CLAUDE_STRONG_MODEL"] = "claude-fable-5-2"
+
+        config = load_config(self.environment)
+
+        self.assertEqual("claude-sonnet-5-5", config.claude_fast_model)
+        self.assertEqual("claude-fable-5-2", config.claude_strong_model)
+
+    def test_leaves_free_text_off_without_anthropic_key(self) -> None:
+        config = load_config(self.environment)
+
+        self.assertIsNone(config.anthropic_api_key)
+
+    def test_keeps_projects_on_drive_d_by_default(self) -> None:
+        config = load_config(self.environment)
+
+        self.assertEqual(Path("D:/dev/jarvis-projects"), config.projects_root)
+
     def test_fails_when_required_variable_is_missing(self) -> None:
         del self.environment["MQTT_PASSWORD"]
 

@@ -4,6 +4,15 @@ from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.errors import InvalidCommandError
 
 
+def optional_text(data: dict[str, object], field_name: str) -> str | None:
+    value = data.get(field_name)
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise InvalidCommandError(f"field '{field_name}' must be text")
+    return value
+
+
 class JsonCommandParser:
     def parse(self, payload: bytes) -> Command:
         try:
@@ -19,5 +28,8 @@ class JsonCommandParser:
             raise InvalidCommandError("field 'action' is required")
 
         return Command(
-            action=action.strip(), target=data.get("target"), request_id=data.get("request_id")
+            action=action.strip(),
+            target=optional_text(data, "target"),
+            request_id=optional_text(data, "request_id"),
+            text=optional_text(data, "text"),
         )
