@@ -1,226 +1,319 @@
 # Jarvis-Alexa
 
-> "Alexa, pede pro Jarvis abrir o VS Code."
+> "Alexa, pede pro meu jarvis abrir o VS Code."
 
-Falo com o Echo de casa e ele executa ações no meu PC: abrir programas e
-sites, montar o setup de trabalho, bloquear a tela, iniciar um projeto.
-Para frases livres, o Claude decide qual ação executar, sempre dentro de
-uma lista fechada de ações permitidas. A resposta sai no próprio Echo,
-com uma voz diferente da Alexa.
+**Control a Windows PC by voice through an Amazon Echo, with Claude choosing the
+action for free-form phrases and a closed allowlist deciding what can run.**
 
-**Objetivo:** controlar o computador por voz. A Alexa é só ouvido e
-boca. Quem pensa é o Claude, rodando com acesso às ferramentas do meu
-PC, e quem executa é um agente meu, dentro de uma allowlist. Assim a
-resposta é mais assertiva que a da Alexa sozinha, porque vem de um
-modelo forte que enxerga o contexto do PC, e a ação acontece de
-verdade na máquina, não fica só na conversa.
+[![CI](https://github.com/MatheusPatricioo/Jarvis-Alexa/actions/workflows/ci.yml/badge.svg)](https://github.com/MatheusPatricioo/Jarvis-Alexa/actions/workflows/ci.yml)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
+![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D6)
 
-**Status: começando o projeto.** Este README é o desenho, com as
-decisões, as features e os limites já mapeados. A implementação segue
-o roadmap no fim do documento, uma etapa por vez.
+[How it works](#how-it-works) · [Features](#features) · [Quick start](#quick-start) ·
+[Voice commands](#voice-commands) · [Security](#security) ·
+[Troubleshooting](#troubleshooting) · [Roadmap](#roadmap) ·
+[References](#reference-projects)
 
-## O problema
+Alexa is only the ears and the mouth. Fixed commands run directly, Claude interprets
+free-form phrases, and an agent on the PC executes the result. Jarvis answers through
+the Echo, in a voice different from Alexa's.
 
-O PC é desktop, sem Bluetooth e sem caixa de som. A Alexa não enxerga
-ele. Para começar o dia ou trocar de contexto, trabalho, estudo, jogo,
-eu abro tudo na mão. Quero dizer uma frase e o PC se arrumar sozinho.
+**Status:** the PC agent and the Alexa skill are implemented and covered by unit tests.
+Starting with Windows, the spoken confirmation when an action finishes, and the PC
+microphone are still planned. See the [roadmap](#roadmap).
 
-## Como funciona
+## The problem
+
+The PC is a desktop with no Bluetooth and no speakers, and Alexa cannot see it.
+Starting the day or switching between work, study and games means opening everything by
+hand. The goal is to say one phrase and have the PC set itself up.
+
+## How it works
 
 ```mermaid
 flowchart LR
-    EU([Eu]) -- voz --> ECHO[Echo / Alexa]
-    ECHO -- intent --> SKILL[Skill própria na nuvem]
-    SKILL -- publica comando JSON --> BROKER[Broker MQTT na nuvem]
-    BROKER -- conexão de saída, sem abrir porta --> AGENTE[Agente Python no PC]
-    AGENTE --> ALLOW[Allowlist de ações]
-    AGENTE -. frase livre .-> CLAUDE[Claude escolhe a ação]
-    CLAUDE -. ferramenta validada .-> ALLOW
+    USER([User]) -- voice --> ECHO[Echo / Alexa]
+    ECHO -- intent --> SKILL[Custom skill in the cloud]
+    SKILL -- publishes JSON command --> BROKER[Cloud MQTT broker]
+    BROKER -- outbound connection, no open port --> AGENT[Python agent on the PC]
+    AGENT -- fixed command --> ALLOW[Action allowlist]
+    AGENT -. free-form phrase .-> CLAUDE[Claude proposes one action]
+    CLAUDE -. validated tool .-> ALLOW
 ```
 
-1. **Skill própria** (Alexa Skills Kit, Python, hospedada pela Amazon):
-   entende a frase, publica um comando curto no broker e responde na
-   hora, sem esperar o PC.
-2. **Broker MQTT na nuvem**: ponto de encontro entre a skill e o PC. O
-   PC só faz conexão de saída, então nenhuma porta abre no roteador.
-3. **Agente no PC** (`jarvis-agent`, Python): recebe o comando e executa
-   só ações de uma lista fechada, a allowlist.
-4. **Claude** (`jarvis-brain`, dentro do agente): só entra nas frases
-   livres. Recebe o texto e escolhe qual ferramenta da allowlist chamar,
-   com quais parâmetros. Ele não roda comando livre no terminal.
-5. **Voz**: resposta em SSML com voz neural pt-BR diferente da Alexa.
-   Depois, MP3 pré-gerado com voz própria para frases fixas.
+1. **[`jarvis-skill`](jarvis-skill/README.md)** (Alexa-hosted, Python) understands the
+   phrase, publishes a short command to the broker and answers right away, without
+   waiting for the PC.
+2. **The cloud MQTT broker** is the meeting point. The PC only makes an outbound
+   connection, so no router port is opened.
+3. **[`jarvis-agent`](jarvis-agent/README.md)** (Python, on the PC) runs the command only
+   if its action is in the allowlist, then publishes the result.
+4. **`jarvis-brain`** (Claude, inside the agent) handles only free-form phrases. It picks
+   one allowlisted tool and its parameter. It never runs terminal commands.
 
-## Features
-
-Separadas por camada, na ordem em que entram no roadmap. Cada feature
-só entra com teste e com a trava de segurança dela.
-
-### Controle do PC por voz
-
-- [ ] `open_app`: abrir programa da allowlist, VS Code, PhpStorm, Chrome
-- [ ] `open_url`: abrir site, só `https://`
-- [ ] `start_work_setup`: modo trabalho, IDE, Docker e Chrome prontos
-- [ ] `start_game_mode`: modo jogo, fecha trabalho e abre a Steam
-- [ ] `lock_computer`: bloquear a tela do Windows
-- [ ] `arrived_home`: rotina de chegada, setup e boas-vindas
-- [ ] `create_project`: criar pasta de projeto numa pasta fixa
-
-### Claude como cérebro
-
-- [ ] Frase livre vira escolha de ferramenta, via tool use
-- [ ] Parâmetros validados pelo meu código antes de executar
-- [ ] Frase sem ação correspondente: responde que não sabe, não executa
-- [ ] Frase perigosa: recusada e registrada no log
-- [ ] Conversa com contexto do PC, resposta mais assertiva que a Alexa
-
-### Voz e presença
-
-- [ ] Resposta em SSML com voz neural pt-BR diferente da Alexa
-- [ ] MP3 pré-gerado com voz própria para frases fixas
-- [ ] Confirmação falada quando a ação termina no PC
-
-### Infra e confiabilidade
-
-- [ ] Skill própria pt-BR publicando comando JSON no broker MQTT
-- [ ] Agente Python no PC, conexão só de saída, sem porta aberta
-- [ ] Usuários separados no broker, skill publica, PC lê e responde
-- [ ] Agente iniciando com o Windows e reconectando sozinho
-- [ ] Log de toda decisão e execução
-- [ ] Segredos em `.env`, fora do Git
-
-### Depois, se fizer sentido
-
-- [ ] Wake-on-LAN: ligar o PC por voz
-- [ ] Echo avisando evento do PC, build terminou, impressão acabou
-- [ ] Home Assistant como ponte para a casa
-- [ ] Windows-MCP com ferramentas limitadas, fase avançada
-
-## Comandos planejados
-
-| Frase | Ação | O que faz |
-|---|---|---|
-| "abre o VS Code" | `open_app` | Abre o VS Code |
-| "modo trabalho" | `start_work_setup` | PhpStorm, Docker Desktop e Chrome com e-mail e GitHub |
-| "modo jogo" | `start_game_mode` | Fecha apps de trabalho e abre a Steam |
-| "bloqueia o PC" | `lock_computer` | Bloqueia a tela do Windows |
-| "papai chegou" | `arrived_home` | Setup de trabalho e "bem-vindo de volta" |
-| "abre o YouTube" (frase livre) | `free_text` → Claude → `open_url` | Abre o YouTube no Chrome |
-
-Exemplo do comando que viaja pelo broker:
+A command on `jarvis/pc/commands`, and the result on `jarvis/pc/events`:
 
 ```json
 { "action": "open_app", "target": "vscode", "request_id": "a1b2c3" }
 ```
 
-## Por que esse caminho
+```json
+{ "request_id": "a1b2c3", "action": "open_app", "status": "done", "detail": "opened 'vscode'" }
+```
 
-| Caminho | Esforço | Controle | Problema |
-|---|---|---|---|
-| TRIGGERcmd (agente pronto + skill deles) | Baixo, funciona em 30 min | Baixo | Frase fixa, plano grátis com 1 PC e 1 comando por minuto |
-| Home Assistant + HASS.Agent | Médio | Médio | Sem Nabu Casa, exige HTTPS público na 443 + Lambda. Muita infra só para isso |
-| **Skill própria + MQTT + Claude** | Alto | **Alto** | Eu escrevo tudo, mas controlo frases, voz e ações. E vira portfólio |
+## Features
 
-## Segurança, a parte que importa
+Checked items are implemented in this repository. Unchecked items are planned.
 
-Um assistente de voz que mexe no PC é uma superfície de ataque. As
-regras do desenho:
+### PC control
 
-- O agente só executa ações da **allowlist**. Texto de voz nunca vira
-  comando de terminal.
-- O Claude **escolhe** a ferramenta, quem executa é meu código, depois
-  de validar ferramenta e parâmetros.
-- Nenhuma ferramenta apaga, move ou sobrescreve arquivo.
-- `open_url` só aceita `https://`. `create_project` só cria dentro de
-  uma pasta fixa e falha se o nome já existir.
-- Usuários separados no broker: a skill só publica em `commands`, o PC
-  só lê `commands` e escreve em `events`.
-- Senhas e chave de API em `.env`, fora do Git. Nenhuma porta aberta no
-  roteador.
-- Frase sem ação correspondente: "não sei fazer isso ainda", e nada é
-  executado. Toda decisão vai para o log.
+- [x] `open_app`: open a program listed in `apps.json`
+- [x] `open_url`: open a website, `https://` only
+- [x] `lock_computer`: lock the Windows screen
+- [x] `create_project`: create a project folder inside one fixed root folder
+- [x] `start_work_setup`, `start_game_mode`, `arrived_home`: routines whose steps are
+      configured in `routines.json`
+- [ ] Game mode also closes the work apps
 
-## Limites da plataforma que moldam o desenho
+### Claude as the brain
 
-- **~8 segundos** é o tempo que a skill tem para responder. Por isso ela
-  publica o comando e responde na hora, sem esperar PC nem Claude.
-- **Palavra de ativação** é só as opções da Amazon: Alexa, Echo, Amazon,
-  Computer. Não dá para trocar por "Jarvis". A frase vira "Alexa, pede
-  pro Jarvis...".
-- **Skill em desenvolvimento** fica disponível só nos Echos da minha
-  conta. Não precisa publicar na loja.
-- **Sem caixa de som no PC**: o retorno falado vem sempre do Echo.
-- Áudio personalizado curto, em MP3 hospedado em HTTPS, no formato do
-  SSML.
+- [x] Free-form phrases become a tool choice, through tool use
+- [x] Parameters are validated by the agent's own code before anything runs
+- [x] A phrase with no matching action runs nothing
+- [x] Model routing: known commands run directly, with no AI call and no AI cost. Other
+      phrases go to the fast, cheap model, which escalates to the stronger one only when
+      the phrase is ambiguous or complex
+- [ ] Two input channels, same brain: the Echo in any room and the PC microphone when in
+      front of it, both going through the same agent and the same allowlist
+- [ ] Spoken confirmation before any destructive or irreversible action
+- [ ] Conversation with context from the PC
 
-## Roadmap, passos de formiga
+### Voice
 
-- [ ] **Etapa 0, opcional**: sentir a ideia em 30 min com TRIGGERcmd.
-- [ ] **Etapa 1**: o PC obedece a uma mensagem, sem Alexa. Broker,
-      agente imprimindo o que chega, teste pelo MQTT Explorer.
-- [ ] **Etapa 2**: primeira ação de verdade, `open_app` com allowlist e
-      resultado publicado em `events`.
-- [ ] **Etapa 3**: a Alexa entra. Skill Custom pt-BR, `OpenAppIntent`,
-      teste no simulador e no Echo.
-- [ ] **Etapa 4**: mais ações fixas, modo trabalho, modo jogo, bloquear.
-      Um teste unitário por ação, caminho feliz e triste.
-- [ ] **Etapa 5**: voz própria em SSML e a rotina "papai chegou".
-- [ ] **Etapa 6**: o Claude entra nas frases livres, uma ferramenta por
-      vez, com testes de frase certa, frase sem ação e frase perigosa.
-- [ ] **Etapa 7**: agente iniciando com o Windows, reconexão automática,
-      confirmação de execução e vídeo curto para o portfólio.
+- [x] SSML replies in an Amazon Polly pt-BR voice, different from Alexa's
+- [ ] Pre-generated MP3 with a custom voice for fixed phrases
+- [ ] Spoken confirmation when the action finishes on the PC
+
+### Infrastructure and reliability
+
+- [x] pt-BR custom skill publishing JSON commands over MQTT with TLS
+- [x] Outbound-only agent that reconnects after a dropped connection
+- [x] Every received command and its outcome is logged
+- [x] Secrets in `.env`, outside Git
+- [ ] Log which layer decided each command, to measure cost and accuracy
+- [ ] Agent starting with Windows
+
+### Later, if it makes sense
+
+- [ ] Wake-on-LAN: turn the PC on by voice
+- [ ] Echo announcing PC events: build finished, 3D print done, long Claude task done
+- [ ] Home Assistant as a bridge to the rest of the house
+- [ ] Windows-MCP with a limited set of tools
+- [ ] Screen vision with a local model, so screenshots never leave the machine
+
+## Quick start
+
+### Requirements
+
+| Requirement | Used for |
+|---|---|
+| Windows PC with Python 3.12+ | Running `jarvis-agent` |
+| MQTT broker with TLS, for example HiveMQ Cloud | Connecting the skill to the PC |
+| Two broker users | Skill: publish commands. PC: read commands, publish events |
+| Amazon developer account and an Echo on the same account | Running `jarvis-skill` |
+| Anthropic API key, optional | Free-form phrases. Fixed commands work without it |
+
+### 1. Install the agent
+
+```powershell
+git clone https://github.com/MatheusPatricioo/Jarvis-Alexa.git
+cd Jarvis-Alexa\jarvis-agent
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+### 2. Configure it
+
+```powershell
+copy .env.example .env
+copy apps.example.json apps.json
+copy routines.example.json routines.json
+```
+
+- `.env`: the broker credentials of the PC user, and the file and folder paths on this
+  machine. The example paths point to drive `D:`. `ANTHROPIC_API_KEY` is optional.
+- `apps.json`: the real path of each `.exe`. Only these programs can be opened.
+- `routines.json`: the steps of each routine.
+
+### 3. Run it
+
+```powershell
+py -m jarvis_agent.main
+```
+
+### 4. Test it without Alexa
+
+With a client such as MQTT Explorer, publish this to `jarvis/pc/commands`:
+
+```json
+{ "action": "open_app", "target": "vscode", "request_id": "test-1" }
+```
+
+VS Code should open, and `jarvis/pc/events` should receive a `done` result. Then try
+`{ "action": "run_shell" }`: it must come back as `failed`, with nothing executed.
+
+### 5. Connect Alexa
+
+Follow the [skill deployment steps](jarvis-skill/README.md#como-subir-passo-a-passo).
+The guides inside each component are in Portuguese.
+
+## Voice commands
+
+Start with **"Alexa, pede pro meu jarvis..."**. Phrases are in Brazilian Portuguese.
+
+| Phrase | Action | What it does |
+|---|---|---|
+| "abrir o VS Code" | `open_app` | Opens VS Code |
+| "modo trabalho" | `start_work_setup` | Example config: VS Code, PhpStorm and Chrome |
+| "modo jogo" | `start_game_mode` | Example config: Steam |
+| "bloquear o PC" | `lock_computer` | Locks the Windows screen |
+| "papai chegou" | `arrived_home` | Example config: Chrome and YouTube, with a welcome reply |
+| "quero abrir o YouTube" | `free_text` → Claude → `open_url` | Opens YouTube in the browser |
+
+Free-form phrases start with "quero", "preciso", "faz", "manda" or "pede". That is what
+routes them to Claude instead of to a fixed command.
+
+## Security
+
+A voice assistant that controls a PC is an attack surface. The rules:
+
+- The agent only runs actions from the **allowlist**. Spoken text never becomes a
+  terminal command.
+- Claude **proposes** a tool. The agent checks the tool and its parameter, then executes.
+- No action deletes, moves or overwrites files.
+- `open_url` only accepts `https://`. `create_project` only creates folders inside one
+  fixed root, and fails if the name already exists.
+- Routines can only use allowlisted actions, never another routine or a free-form phrase.
+- Use separate broker users: the skill only publishes to `commands`; the PC only reads
+  `commands` and writes to `events`. These permissions are set in the broker.
+- Passwords and the API key stay in `.env`, outside Git. No router port is opened.
+
+**What leaves the PC:** the text of free-form phrases and the names listed in `apps.json`
+go to the Claude API. Results go to the MQTT broker. Voice is processed by Alexa.
+
+## Platform limits that shape the design
+
+- **About 8 seconds** is what a skill has to answer. That is why it publishes the command
+  and replies immediately, without waiting for the PC or Claude.
+- **The wake word** must be one of Amazon's options, so it cannot be "Jarvis". The skill's
+  invocation name is "meu jarvis", because a single word is not accepted.
+- **A skill in development** is only available on Echos of the same account. It does not
+  need to be published to the store.
+- **The PC has no speakers**, so spoken feedback always comes from the Echo.
+
+## Troubleshooting
+
+The agent logs to the terminal and to `jarvis-agent.log` inside `LOG_DIRECTORY`.
+
+| Symptom | Cause and fix |
+|---|---|
+| `missing environment variables: ...` | Fill in the listed names in `jarvis-agent/.env` |
+| `routines file not found` | Copy `routines.example.json` and check `ROUTINES_FILE` |
+| `connection refused` in the log | Check the broker username, password and permissions |
+| `app '...' is not in the allowlist` | Add the program to `apps.json` and restart the agent |
+| `action 'free_text' is not allowed` | `ANTHROPIC_API_KEY` is empty, so free-form phrases are off |
+| `action 'start_work_setup' is not allowed` | That routine is missing from `routines.json` |
+| Jarvis says "Não consegui falar com o PC agora" | The skill could not reach the broker. Check `lambda/.env` |
+| Jarvis confirms, but nothing happens | The skill does not wait for the PC. Check that the agent is running, then its log |
+
+## Development
+
+Each component has its own tests. From the repository root, inside a virtual environment:
+
+```powershell
+pip install -r jarvis-agent\requirements-dev.txt -r jarvis-skill\lambda\requirements.txt
+cd jarvis-agent
+py -m pytest
+cd ..\jarvis-skill\lambda
+py -m pytest
+```
+
+CI also runs ruff, strict mypy and security checks. The code is split into layers, with
+dependencies pointing inward. The [agent guide](jarvis-agent/README.md) explains the
+layers and the patterns used.
+
+## Roadmap
+
+Checked means the code is in this repository with unit tests.
+
+- [ ] **Stage 0, optional**: try the idea in 30 minutes with TRIGGERcmd.
+- [x] **Stage 1**: the PC obeys a message, without Alexa.
+- [x] **Stage 2**: first real action, `open_app`, with an allowlist and published results.
+- [x] **Stage 3**: Alexa joins, with a pt-BR custom skill and `OpenAppIntent`.
+- [ ] **Stage 4**: more fixed actions. Work mode, game mode and screen lock are done.
+      Closing the work apps in game mode is missing.
+- [x] **Stage 5**: custom SSML voice and the "papai chegou" routine.
+- [x] **Stage 6**: Claude handles free-form phrases.
+- [ ] **Stage 7**: reconnection is done. Starting with Windows, the execution
+      confirmation and a short portfolio video are missing.
 
 ## Stack
 
-| Peça | Tecnologia |
+| Part | Technology |
 |---|---|
-| Agente no PC | Python, paho-mqtt, subprocess, SDK do Claude |
+| PC agent | Python, paho-mqtt, subprocess, Anthropic SDK |
 | Skill | Alexa-hosted, Python, ASK SDK, pt-BR |
-| Broker | MQTT gerenciado com TLS, ex. HiveMQ Cloud |
-| Cérebro | Claude com tool use, uma ferramenta por ação da allowlist |
-| Voz | SSML com voz neural pt-BR, depois MP3 pré-gerado |
-| Fase avançada, opcional | Windows-MCP + Claude Code com ferramentas limitadas |
+| Broker | Managed MQTT with TLS, for example HiveMQ Cloud |
+| Brain | Claude with tool use: a fast model first, a stronger one on escalation |
+| Voice | SSML with an Amazon Polly pt-BR voice |
 
-## Projetos de referência
+## Why this approach
 
-Nenhum entrega o pacote inteiro, Alexa + PC + Claude. O caminho é
-escrever skill e agente aproveitando peças prontas onde faz sentido:
+| Approach | Effort | Control | Trade-off |
+|---|---|---|---|
+| TRIGGERcmd (ready-made agent and skill) | Low, works in 30 min | Low | Fixed phrases. The free plan has 1 PC and 1 command per minute |
+| Home Assistant + HASS.Agent | Medium | Medium | Without Nabu Casa it needs public HTTPS on port 443 plus a Lambda. Too much infrastructure just for this |
+| **Custom skill + MQTT + Claude** | High | **High** | Everything is written from scratch, but phrases, voice and actions are fully controlled |
 
-- [CursorTouch/Windows-MCP](https://github.com/CursorTouch/Windows-MCP):
-  servidor MCP que deixa o Claude mexer no Windows. Base da fase
-  avançada, sempre com ferramentas limitadas, porque o acesso é total.
-- [awilhelmer/alexa-mqtt-skill](https://github.com/awilhelmer/alexa-mqtt-skill):
-  mesma ideia de skill publicando em MQTT. Antigo, serve de referência
-  de desenho, não de base.
-- [hass-agent/HASS.Agent](https://github.com/hass-agent/HASS.Agent):
-  agente Windows com comandos e sensores via MQTT. Plano B pelo Home
-  Assistant e inspiração de comandos.
+## Reference projects
+
+None of them delivers the whole package of Alexa, PC and Claude. The skill and the agent
+are written here, borrowing ideas where they fit:
+
+- [codeWithNitish01/OpenUltron](https://github.com/codeWithNitish01/OpenUltron): voice
+  assistant on the PC microphone, built on Stanford's OpenJarvis, with a free cloud model
+  and an offline local fallback. It is new and has a single maintainer, so it is not used
+  as a base. Ideas credited to it: an instant local path with no model call, confirmation
+  before destructive actions, local screen vision, and parts of this README's structure.
+  The difference here: it listens through the Echo in any room, not only in front of the
+  PC, and the brain is Claude inside an allowlist.
+- [CursorTouch/Windows-MCP](https://github.com/CursorTouch/Windows-MCP): MCP server that
+  lets Claude control Windows. Base for a later phase, always with limited tools, because
+  its access is total.
+- [awilhelmer/alexa-mqtt-skill](https://github.com/awilhelmer/alexa-mqtt-skill): the same
+  idea of a skill publishing to MQTT. Old, so it is a design reference and not a base.
+- [hass-agent/HASS.Agent](https://github.com/hass-agent/HASS.Agent): Windows agent with
+  commands and sensors over MQTT. Plan B through Home Assistant, and a source of command
+  ideas.
 - [AlbertMN/AssistantComputerControl](https://github.com/AlbertMN/AssistantComputerControl):
-  lista pronta de ações de PC para copiar ideias. A ligação usa IFTTT,
-  não serve como base.
-- [majorminorlabs/hermes-voice](https://github.com/majorminorlabs/hermes-voice):
-  troca a Alexa de dentro do Echo por um agente próprio, Whisper,
-  Piper e Home Assistant. Só 8 modelos servem e gravar o software pode
-  inutilizar o aparelho. Referência da alternativa radical. Aqui a
-  escolha é a rota segura: skill própria, sem mexer no firmware.
+  ready-made list of PC actions to take ideas from. It depends on IFTTT, so it is not a
+  base.
+- [majorminorlabs/hermes-voice](https://github.com/majorminorlabs/hermes-voice): replaces
+  Alexa inside the Echo with a custom agent, Whisper, Piper and Home Assistant. Only 8
+  models work and flashing can brick the device. This project takes the safe route: a
+  custom skill, with no firmware changes.
 
-## Ideias para depois
+## Further reading
 
-- "Alexa, pede pro Jarvis ligar o PC": Wake-on-LAN.
-- A Alexa falar quando algo acontecer no PC: build terminou, impressão
-  3D acabou.
-- Resposta falada depois de tarefa longa do Claude, via notificação.
-
-## Referências
-
-- [Resposta progressiva e o limite de ~8 s](https://developer.amazon.com/en-US/docs/alexa/custom-skills/send-the-user-a-progressive-response.html)
-- [Como invocar skills](https://developer.amazon.com/pt-BR/docs/alexa/custom-skills/understanding-how-users-invoke-custom-skills.html)
+- [Progressive responses and the ~8 s limit](https://developer.amazon.com/en-US/docs/alexa/custom-skills/send-the-user-a-progressive-response.html)
+- [How users invoke custom skills](https://developer.amazon.com/pt-BR/docs/alexa/custom-skills/understanding-how-users-invoke-custom-skills.html)
 - [Home Assistant + Alexa Smart Home](https://www.home-assistant.io/integrations/alexa.smart_home/)
-- [Planos do TRIGGERcmd](https://triggercmd.com/en/pricing.html)
+- [TRIGGERcmd plans](https://triggercmd.com/en/pricing.html)
 
 ---
 
-Projeto pessoal de [Matheus Patricio](https://github.com/MatheusPatricioo),
-backend PHP/Laravel, Python e IA aplicada. Irmão da
-[capivara-ia](https://github.com/MatheusPatricioo/capivara-ia), o agente
-autônomo que vive num mundinho 3D.
+Personal project by [Matheus Patricio](https://github.com/MatheusPatricioo), backend
+PHP/Laravel, Python and applied AI. Sibling of
+[capivara-ia](https://github.com/MatheusPatricioo/capivara-ia), the autonomous agent that
+lives in a small 3D world.
