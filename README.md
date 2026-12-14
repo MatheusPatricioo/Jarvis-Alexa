@@ -8,8 +8,16 @@ Para frases livres, o Claude decide qual ação executar, sempre dentro de
 uma lista fechada de ações permitidas. A resposta sai no próprio Echo,
 com uma voz diferente da Alexa.
 
-**Status: em planejamento.** O código ainda vai ser escrito. Este README
-é o desenho do projeto, com as decisões e os limites já mapeados.
+**Objetivo:** controlar o computador por voz. A Alexa é só ouvido e
+boca. Quem pensa é o Claude, rodando com acesso às ferramentas do meu
+PC, e quem executa é um agente meu, dentro de uma allowlist. Assim a
+resposta é mais assertiva que a da Alexa sozinha, porque vem de um
+modelo forte que enxerga o contexto do PC, e a ação acontece de
+verdade na máquina, não fica só na conversa.
+
+**Status: começando o projeto.** Este README é o desenho, com as
+decisões, as features e os limites já mapeados. A implementação segue
+o roadmap no fim do documento, uma etapa por vez.
 
 ## O problema
 
@@ -42,6 +50,51 @@ flowchart LR
    com quais parâmetros. Ele não roda comando livre no terminal.
 5. **Voz**: resposta em SSML com voz neural pt-BR diferente da Alexa.
    Depois, MP3 pré-gerado com voz própria para frases fixas.
+
+## Features
+
+Separadas por camada, na ordem em que entram no roadmap. Cada feature
+só entra com teste e com a trava de segurança dela.
+
+### Controle do PC por voz
+
+- [ ] `open_app`: abrir programa da allowlist, VS Code, PhpStorm, Chrome
+- [ ] `open_url`: abrir site, só `https://`
+- [ ] `start_work_setup`: modo trabalho, IDE, Docker e Chrome prontos
+- [ ] `start_game_mode`: modo jogo, fecha trabalho e abre a Steam
+- [ ] `lock_computer`: bloquear a tela do Windows
+- [ ] `arrived_home`: rotina de chegada, setup e boas-vindas
+- [ ] `create_project`: criar pasta de projeto numa pasta fixa
+
+### Claude como cérebro
+
+- [ ] Frase livre vira escolha de ferramenta, via tool use
+- [ ] Parâmetros validados pelo meu código antes de executar
+- [ ] Frase sem ação correspondente: responde que não sabe, não executa
+- [ ] Frase perigosa: recusada e registrada no log
+- [ ] Conversa com contexto do PC, resposta mais assertiva que a Alexa
+
+### Voz e presença
+
+- [ ] Resposta em SSML com voz neural pt-BR diferente da Alexa
+- [ ] MP3 pré-gerado com voz própria para frases fixas
+- [ ] Confirmação falada quando a ação termina no PC
+
+### Infra e confiabilidade
+
+- [ ] Skill própria pt-BR publicando comando JSON no broker MQTT
+- [ ] Agente Python no PC, conexão só de saída, sem porta aberta
+- [ ] Usuários separados no broker, skill publica, PC lê e responde
+- [ ] Agente iniciando com o Windows e reconectando sozinho
+- [ ] Log de toda decisão e execução
+- [ ] Segredos em `.env`, fora do Git
+
+### Depois, se fizer sentido
+
+- [ ] Wake-on-LAN: ligar o PC por voz
+- [ ] Echo avisando evento do PC, build terminou, impressão acabou
+- [ ] Home Assistant como ponte para a casa
+- [ ] Windows-MCP com ferramentas limitadas, fase avançada
 
 ## Comandos planejados
 
@@ -145,6 +198,11 @@ escrever skill e agente aproveitando peças prontas onde faz sentido:
 - [AlbertMN/AssistantComputerControl](https://github.com/AlbertMN/AssistantComputerControl):
   lista pronta de ações de PC para copiar ideias. A ligação usa IFTTT,
   não serve como base.
+- [majorminorlabs/hermes-voice](https://github.com/majorminorlabs/hermes-voice):
+  troca a Alexa de dentro do Echo por um agente próprio, Whisper,
+  Piper e Home Assistant. Só 8 modelos servem e gravar o software pode
+  inutilizar o aparelho. Referência da alternativa radical. Aqui a
+  escolha é a rota segura: skill própria, sem mexer no firmware.
 
 ## Ideias para depois
 
