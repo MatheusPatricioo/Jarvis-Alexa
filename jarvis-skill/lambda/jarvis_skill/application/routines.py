@@ -12,6 +12,6 @@ class Routine:
 
 
 START_WORK_SETUP = Routine("start_work_setup", "Modo trabalho. Abrindo tudo no PC.")
-START_GAME_MODE = Routine("start_game_mode", "Modo jogo. Fechando o trabalho e abrindo a Steam.")
+START_GAME_MODE = Routine("start_game_mode", "Modo jogo. Preparando o PC para jogar.")
 LOCK_COMPUTER = Routine("lock_computer", "Bloqueando o PC.")
 ARRIVED_HOME = Routine("arrived_home", "Bem-vindo de volta, papai. Já estou preparando tudo.")
