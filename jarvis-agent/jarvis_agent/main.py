@@ -33,9 +33,11 @@ def main() -> None:
     config = load_config(os.environ)
     configure_logging(config)
 
-    action_registry = ActionRegistry([
-        OpenAppAction(JsonAppCatalog.from_file(config.apps_file), SubprocessAppLauncher()),
-    ])
+    action_registry = ActionRegistry(
+        [
+            OpenAppAction(JsonAppCatalog.from_file(config.apps_file), SubprocessAppLauncher()),
+        ]
+    )
 
     mqtt_client = create_mqtt_client(config)
     process_command = ProcessCommandUseCase(

@@ -18,4 +18,6 @@ class JsonCommandParser:
         if not isinstance(action, str) or not action.strip():
             raise InvalidCommandError("field 'action' is required")
 
-        return Command(action=action.strip(), target=data.get("target"), request_id=data.get("request_id"))
+        return Command(
+            action=action.strip(), target=data.get("target"), request_id=data.get("request_id")
+        )

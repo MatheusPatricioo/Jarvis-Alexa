@@ -7,11 +7,11 @@ from tests.fakes import FixedResultAction
 
 
 class ActionRegistryTest(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.say_hello = FixedResultAction("say_hello", ActionResult.done("hello"))
         self.action_registry = ActionRegistry([self.say_hello])
 
-    def test_executes_registered_action(self):
+    def test_executes_registered_action(self) -> None:
         command = Command(action="say_hello")
 
         result = self.action_registry.execute(command)
@@ -19,7 +19,7 @@ class ActionRegistryTest(unittest.TestCase):
         self.assertEqual(ActionResult.done("hello"), result)
         self.assertEqual([command], self.say_hello.received_commands)
 
-    def test_refuses_action_outside_allowlist(self):
+    def test_refuses_action_outside_allowlist(self) -> None:
         result = self.action_registry.execute(Command(action="delete_files"))
 
         self.assertEqual(ActionResult.failed("action 'delete_files' is not allowed"), result)

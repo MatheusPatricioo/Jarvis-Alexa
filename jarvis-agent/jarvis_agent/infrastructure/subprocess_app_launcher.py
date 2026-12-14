@@ -1,6 +1,6 @@
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 from jarvis_agent.domain.errors import AppLaunchError
 

@@ -28,7 +28,9 @@ class ProcessCommandUseCase:
         try:
             command = self._command_parser.parse(payload)
         except InvalidCommandError as error:
-            return CommandOutcome(request_id=None, action=None, result=ActionResult.failed(str(error)))
+            return CommandOutcome(
+                request_id=None, action=None, result=ActionResult.failed(str(error))
+            )
 
         result = self._action_registry.execute(command)
         return CommandOutcome(request_id=command.request_id, action=command.action, result=result)
