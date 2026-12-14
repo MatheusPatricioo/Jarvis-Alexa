@@ -4,3 +4,15 @@ class InvalidCommandError(ValueError):
 
 class AppLaunchError(RuntimeError):
     """The operating system could not start the app."""
+
+
+class UrlOpenError(RuntimeError):
+    """The operating system could not open the URL."""
+
+
+class ScreenLockError(RuntimeError):
+    """The operating system could not lock the screen."""
+
+
+class ProjectAlreadyExistsError(RuntimeError):
+    """A project folder with this name already exists."""

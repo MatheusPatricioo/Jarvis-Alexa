@@ -23,5 +23,8 @@ class JsonAppCatalog:
             raise ConfigError("apps file must map app names to executable paths")
         return cls(app_paths)
 
+    def app_names(self) -> list[str]:
+        return sorted(self._app_paths)
+
     def find_executable(self, app_name: str) -> str | None:
         return self._app_paths.get(app_name)

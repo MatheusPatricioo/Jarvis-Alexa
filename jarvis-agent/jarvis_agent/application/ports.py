@@ -1,5 +1,6 @@
 from typing import Protocol
 
+from jarvis_agent.domain.action_plan import ActionPlan
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.command_outcome import CommandOutcome
 
@@ -22,3 +23,25 @@ class CommandOutcomeListener(Protocol):
     """Observer: told about every outcome, whatever it was."""
 
     def on_outcome(self, outcome: CommandOutcome) -> None: ...
+
+
+class UrlOpener(Protocol):
+    def open(self, url: str) -> None:
+        """Raises UrlOpenError when the URL cannot be opened."""
+
+
+class ProjectWorkspace(Protocol):
+    def create(self, project_name: str) -> str:
+        """Creates the project folder and returns its path.
+
+        Raises ProjectAlreadyExistsError when the folder already exists.
+        """
+
+
+class ScreenLocker(Protocol):
+    def lock(self) -> None:
+        """Raises ScreenLockError when the screen cannot be locked."""
+
+
+class ActionPlanner(Protocol):
+    def plan(self, text: str) -> ActionPlan: ...

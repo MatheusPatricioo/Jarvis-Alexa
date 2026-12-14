@@ -45,6 +45,22 @@ jarvis_agent/
 - **Observer:** `ProcessCommandUseCase` avisa todos os `CommandOutcomeListener`. Hoje são dois: um publica no MQTT, outro grava no log. Avisar a Alexa depois é só mais um listener.
 - **Ports and adapters:** a aplicação depende de interfaces (`ports.py`); JSON, MQTT e `subprocess` ficam na infraestrutura e entram pelo construtor (inversão de dependência).
 
+## jarvis-brain: frase livre com Claude
+
+O comando `{"action": "free_text", "text": "abre o YouTube"}` passa pelo Claude,
+que só escolhe uma ferramenta da allowlist: `open_app`, `open_url` (só
+`https://`) ou `create_project` (só dentro de `PROJECTS_ROOT`, sem sobrescrever).
+
+- **Modelo rápido primeiro:** `CLAUDE_FAST_MODEL` (padrão `claude-haiku-5-5`)
+  responde tudo. Se a frase for ambígua, ele chama `ask_stronger_model` e só então
+  o `CLAUDE_STRONG_MODEL` (padrão `claude-opus-5-5`) entra. Isso é a corrente do
+  `EscalatingActionPlanner`.
+- **O Claude só propõe:** cada ação valida o próprio parâmetro antes de rodar, e
+  ação fora da allowlist é recusada e fica no log.
+- **Sem ação que sirva:** a resposta é "não sei fazer isso ainda" e nada roda.
+- **Sem chave:** com `ANTHROPIC_API_KEY` vazio, o `free_text` fica desligado e o
+  resto do agente funciona igual.
+
 ## Rodando no Windows, passo a passo
 
 ### 1. Clonar no D:
@@ -82,6 +98,26 @@ copy apps.example.json apps.json
 
 Edite `apps.json` com o caminho real de cada `.exe`. Só os nomes que
 estiverem nesse arquivo podem ser abertos.
+
+Depois as rotinas, que são as frases fixas da Alexa:
+
+```powershell
+copy routines.example.json routines.json
+```
+
+Cada rotina é uma lista de passos, e cada passo é uma ação que já está na lista
+permitida (`open_app`, `open_url`, `create_project`, `lock_computer`). Uma rotina
+nunca chama outra rotina nem frase livre. Se um passo falhar, os outros continuam,
+e o evento diz qual falhou.
+
+| Rotina | Frase na Alexa | Exemplo de passos |
+|---|---|---|
+| `start_work_setup` | "modo trabalho" | VS Code, PhpStorm e Chrome |
+| `start_game_mode` | "modo jogo" | Steam |
+| `arrived_home` | "papai chegou" | Chrome e YouTube |
+
+"Bloquear o PC" não é rotina: é a ação `lock_computer`, que trava o Windows
+como o Win+L. Ela não fecha nada nem desliga o PC.
 
 ### 6. Configurar o broker
 

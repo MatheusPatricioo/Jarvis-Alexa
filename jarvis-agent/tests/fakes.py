@@ -1,7 +1,14 @@
+from jarvis_agent.domain.action_plan import ActionPlan
 from jarvis_agent.domain.action_result import ActionResult
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.command_outcome import CommandOutcome
-from jarvis_agent.domain.errors import AppLaunchError, InvalidCommandError
+from jarvis_agent.domain.errors import (
+    AppLaunchError,
+    InvalidCommandError,
+    ProjectAlreadyExistsError,
+    ScreenLockError,
+    UrlOpenError,
+)
 
 
 class FixedResultAction:
@@ -55,3 +62,53 @@ class DictionaryAppCatalog:
 
     def find_executable(self, app_name: str) -> str | None:
         return self._app_paths.get(app_name)
+
+
+class RecordingUrlOpener:
+    def __init__(self) -> None:
+        self.opened_urls: list[str] = []
+
+    def open(self, url: str) -> None:
+        self.opened_urls.append(url)
+
+
+class FailingUrlOpener:
+    def open(self, url: str) -> None:
+        raise UrlOpenError("no browser accepted the URL")
+
+
+class RecordingProjectWorkspace:
+    def __init__(self) -> None:
+        self.created_projects: list[str] = []
+
+    def create(self, project_name: str) -> str:
+        self.created_projects.append(project_name)
+        return f"D:/dev/jarvis-projects/{project_name}"
+
+
+class FullProjectWorkspace:
+    def create(self, project_name: str) -> str:
+        raise ProjectAlreadyExistsError(project_name)
+
+
+class FixedPlanner:
+    def __init__(self, plan: ActionPlan) -> None:
+        self._plan = plan
+        self.received_texts: list[str] = []
+
+    def plan(self, text: str) -> ActionPlan:
+        self.received_texts.append(text)
+        return self._plan
+
+
+class RecordingScreenLocker:
+    def __init__(self) -> None:
+        self.lock_count = 0
+
+    def lock(self) -> None:
+        self.lock_count += 1
+
+
+class FailingScreenLocker:
+    def lock(self) -> None:
+        raise ScreenLockError("session is not interactive")
