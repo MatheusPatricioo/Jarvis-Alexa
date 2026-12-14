@@ -21,3 +21,9 @@ jobs:
       python-version: "3.13"
       working-directory: jarvis-agent
       install-command: pip install -r requirements.txt --group dev
+  jarvis-skill:
+    uses: MatheusPatricioo/ci-templates/.github/workflows/python.yml@v1
+    with:
+      python-version: "3.12"
+      working-directory: jarvis-skill/lambda
+      install-command: pip install -r requirements.txt --group dev

@@ -1,0 +1,149 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "meu jarvis",
+      "intents": [
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NavigateHomeIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.FallbackIntent",
+          "samples": []
+        },
+        {
+          "name": "OpenAppIntent",
+          "slots": [
+            {
+              "name": "AppName",
+              "type": "AppName"
+            }
+          ],
+          "samples": [
+            "abre o {AppName}",
+            "abrir o {AppName}",
+            "abre {AppName}",
+            "abrir {AppName}",
+            "abre a {AppName}",
+            "abrir a {AppName}",
+            "liga o {AppName}",
+            "inicia o {AppName}",
+            "abre o programa {AppName}"
+          ]
+        },
+        {
+          "name": "StartWorkSetupIntent",
+          "samples": [
+            "modo trabalho",
+            "ativa o modo trabalho",
+            "liga o modo trabalho",
+            "prepara o trabalho",
+            "bora trabalhar",
+            "hora de trabalhar"
+          ]
+        },
+        {
+          "name": "StartGameModeIntent",
+          "samples": [
+            "modo jogo",
+            "ativa o modo jogo",
+            "liga o modo jogo",
+            "bora jogar",
+            "hora de jogar"
+          ]
+        },
+        {
+          "name": "LockComputerIntent",
+          "samples": [
+            "bloqueia o pc",
+            "bloquear o pc",
+            "bloqueia o computador",
+            "trava o pc",
+            "trava a tela"
+          ]
+        },
+        {
+          "name": "ArrivedHomeIntent",
+          "samples": [
+            "papai chegou",
+            "cheguei",
+            "cheguei em casa",
+            "o papai chegou"
+          ]
+        },
+        {
+          "name": "FreeCommandIntent",
+          "slots": [
+            {
+              "name": "Phrase",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "faz {Phrase}",
+            "pede {Phrase}",
+            "manda {Phrase}",
+            "quero {Phrase}",
+            "preciso {Phrase}"
+          ]
+        }
+      ],
+      "types": [
+        {
+          "name": "AppName",
+          "values": [
+            {
+              "id": "vscode",
+              "name": {
+                "value": "vs code",
+                "synonyms": [
+                  "visual studio code",
+                  "code",
+                  "vscode"
+                ]
+              }
+            },
+            {
+              "id": "phpstorm",
+              "name": {
+                "value": "php storm",
+                "synonyms": [
+                  "phpstorm",
+                  "storm"
+                ]
+              }
+            },
+            {
+              "id": "chrome",
+              "name": {
+                "value": "chrome",
+                "synonyms": [
+                  "google chrome",
+                  "navegador"
+                ]
+              }
+            },
+            {
+              "id": "steam",
+              "name": {
+                "value": "steam"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
