@@ -1,0 +1,14 @@
+{
+  "start_work_setup": [
+    {"action": "open_app", "target": "vscode"},
+    {"action": "open_app", "target": "phpstorm"},
+    {"action": "open_app", "target": "chrome"}
+  ],
+  "start_game_mode": [
+    {"action": "open_app", "target": "steam"}
+  ],
+  "arrived_home": [
+    {"action": "open_app", "target": "chrome"},
+    {"action": "open_url", "target": "https://www.youtube.com"}
+  ]
+}

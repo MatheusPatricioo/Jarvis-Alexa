@@ -4,3 +4,4 @@ jarvis-agent/logs/
 .venv/
 __pycache__/
 .pytest_cache/
+jarvis-agent/routines.json

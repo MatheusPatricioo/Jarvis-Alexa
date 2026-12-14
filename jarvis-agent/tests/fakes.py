@@ -6,6 +6,7 @@ from jarvis_agent.domain.errors import (
     AppLaunchError,
     InvalidCommandError,
     ProjectAlreadyExistsError,
+    ScreenLockError,
     UrlOpenError,
 )
 
@@ -98,3 +99,16 @@ class FixedPlanner:
     def plan(self, text: str) -> ActionPlan:
         self.received_texts.append(text)
         return self._plan
+
+
+class RecordingScreenLocker:
+    def __init__(self) -> None:
+        self.lock_count = 0
+
+    def lock(self) -> None:
+        self.lock_count += 1
+
+
+class FailingScreenLocker:
+    def lock(self) -> None:
+        raise ScreenLockError("session is not interactive")

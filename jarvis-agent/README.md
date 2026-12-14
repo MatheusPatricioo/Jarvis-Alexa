@@ -99,6 +99,26 @@ copy apps.example.json apps.json
 Edite `apps.json` com o caminho real de cada `.exe`. Só os nomes que
 estiverem nesse arquivo podem ser abertos.
 
+Depois as rotinas, que são as frases fixas da Alexa:
+
+```powershell
+copy routines.example.json routines.json
+```
+
+Cada rotina é uma lista de passos, e cada passo é uma ação que já está na lista
+permitida (`open_app`, `open_url`, `create_project`, `lock_computer`). Uma rotina
+nunca chama outra rotina nem frase livre. Se um passo falhar, os outros continuam,
+e o evento diz qual falhou.
+
+| Rotina | Frase na Alexa | Exemplo de passos |
+|---|---|---|
+| `start_work_setup` | "modo trabalho" | VS Code, PhpStorm e Chrome |
+| `start_game_mode` | "modo jogo" | Steam |
+| `arrived_home` | "papai chegou" | Chrome e YouTube |
+
+"Bloquear o PC" não é rotina: é a ação `lock_computer`, que trava o Windows
+como o Win+L. Ela não fecha nada nem desliga o PC.
+
 ### 6. Configurar o broker
 
 ```powershell
