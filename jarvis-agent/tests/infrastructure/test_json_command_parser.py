@@ -16,6 +16,15 @@ class JsonCommandParserTest(unittest.TestCase):
 
         self.assertEqual(Command(action="open_app", target="vscode", request_id="a1b2c3"), command)
 
+    def test_reads_text_of_free_text_command(self) -> None:
+        command = self.parser.parse(b'{"action": "free_text", "text": "abre o YouTube"}')
+
+        self.assertEqual(Command(action="free_text", text="abre o YouTube"), command)
+
+    def test_rejects_text_that_is_not_a_string(self) -> None:
+        with self.assertRaises(InvalidCommandError):
+            self.parser.parse(b'{"action": "free_text", "text": 42}')
+
     def test_rejects_payload_that_is_not_json(self) -> None:
         with self.assertRaises(InvalidCommandError):
             self.parser.parse(b"open vscode")
