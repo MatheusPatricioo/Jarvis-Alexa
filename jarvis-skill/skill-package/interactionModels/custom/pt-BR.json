@@ -37,6 +37,7 @@
             "abre {AppName}",
             "abrir {AppName}",
             "abre a {AppName}",
+            "abrir a {AppName}",
             "liga o {AppName}",
             "inicia o {AppName}",
             "abre o programa {AppName}"
@@ -132,6 +133,12 @@
                   "google chrome",
                   "navegador"
                 ]
+              }
+            },
+            {
+              "id": "steam",
+              "name": {
+                "value": "steam"
               }
             }
           ]
