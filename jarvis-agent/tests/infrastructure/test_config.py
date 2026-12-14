@@ -11,6 +11,7 @@ class LoadConfigTest(unittest.TestCase):
             "MQTT_USERNAME": "jarvis-pc",
             "MQTT_PASSWORD": "secret",
             "APPS_FILE": "D:/dev/jarvis-alexa/jarvis-agent/apps.json",
+            "ROUTINES_FILE": "D:/dev/jarvis-alexa/jarvis-agent/routines.json",
             "LOG_DIRECTORY": "D:/dev/jarvis-alexa/jarvis-agent/logs",
         }
 
@@ -19,6 +20,19 @@ class LoadConfigTest(unittest.TestCase):
 
         self.assertEqual(Path("D:/dev/jarvis-alexa/jarvis-agent/apps.json"), config.apps_file)
         self.assertEqual(Path("D:/dev/jarvis-alexa/jarvis-agent/logs"), config.log_directory)
+
+    def test_reads_routines_file_on_drive_d(self) -> None:
+        config = load_config(self.environment)
+
+        self.assertEqual(
+            Path("D:/dev/jarvis-alexa/jarvis-agent/routines.json"), config.routines_file
+        )
+
+    def test_missing_routines_file_setting_is_an_error(self) -> None:
+        del self.environment["ROUTINES_FILE"]
+
+        with self.assertRaisesRegex(ConfigError, "ROUTINES_FILE"):
+            load_config(self.environment)
 
     def test_uses_default_port_and_topics(self) -> None:
         config = load_config(self.environment)

@@ -16,6 +16,7 @@ class AgentConfig:
     commands_topic: str
     events_topic: str
     apps_file: Path
+    routines_file: Path
     log_directory: Path
     projects_root: Path
     anthropic_api_key: str | None
@@ -28,7 +29,14 @@ DEFAULT_PROJECTS_ROOT = "D:/dev/jarvis-projects"
 DEFAULT_CLAUDE_FAST_MODEL = "claude-haiku-5-5"
 DEFAULT_CLAUDE_STRONG_MODEL = "claude-opus-5-5"
 
-REQUIRED_VARIABLES = ("MQTT_HOST", "MQTT_USERNAME", "MQTT_PASSWORD", "APPS_FILE", "LOG_DIRECTORY")
+REQUIRED_VARIABLES = (
+    "MQTT_HOST",
+    "MQTT_USERNAME",
+    "MQTT_PASSWORD",
+    "APPS_FILE",
+    "ROUTINES_FILE",
+    "LOG_DIRECTORY",
+)
 
 
 def load_config(environment: Mapping[str, str]) -> AgentConfig:
@@ -44,6 +52,7 @@ def load_config(environment: Mapping[str, str]) -> AgentConfig:
         commands_topic=environment.get("MQTT_COMMANDS_TOPIC", "jarvis/pc/commands"),
         events_topic=environment.get("MQTT_EVENTS_TOPIC", "jarvis/pc/events"),
         apps_file=Path(environment["APPS_FILE"]),
+        routines_file=Path(environment["ROUTINES_FILE"]),
         log_directory=Path(environment["LOG_DIRECTORY"]),
         projects_root=Path(environment.get("PROJECTS_ROOT", DEFAULT_PROJECTS_ROOT)),
         anthropic_api_key=environment.get("ANTHROPIC_API_KEY") or None,

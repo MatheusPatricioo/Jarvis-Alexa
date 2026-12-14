@@ -38,5 +38,10 @@ class ProjectWorkspace(Protocol):
         """
 
 
+class ScreenLocker(Protocol):
+    def lock(self) -> None:
+        """Raises ScreenLockError when the screen cannot be locked."""
+
+
 class ActionPlanner(Protocol):
     def plan(self, text: str) -> ActionPlan: ...
