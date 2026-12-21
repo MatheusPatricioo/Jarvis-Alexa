@@ -91,7 +91,8 @@ function renderGallery() {
     }
     text.append(name, tag);
     button.append(picture, text);
-    button.addEventListener("click", () => select(preset.id));
+    // Picking a preset puts it on the avatar at once, like the owner expects.
+    button.addEventListener("click", () => { select(preset.id); useSelected(); });
     item.append(button);
     list.append(item);
   }
@@ -102,10 +103,19 @@ function renderGallery() {
   $("use").textContent = selected && selected.id === activeId ? "Já está no avatar" : "Usar no avatar";
 }
 
+/** A preset with every body control filled: older presets (or an older server) have none. */
+function withBody(preset) {
+  const body = preset.body || {};
+  const fields = BODY_GROUPS.flatMap((group) => group.fields.map(([key, , , , value]) => [key, body[key] ?? value]));
+  const regions = Object.fromEntries(BODY_REGIONS.map(([region]) => [region,
+    Object.fromEntries(REGION_FIELDS.map(([key, , , , value]) => [key, body.regions?.[region]?.[key] ?? value]))]));
+  return { ...preset, body: { ...body, ...Object.fromEntries(fields), regions } };
+}
+
 function select(id) {
   const found = presets.find((preset) => preset.id === id);
   if (!found) return;
-  selected = clone(found);
+  selected = withBody(clone(found));
   $("builtin-note").hidden = editable(selected);
   renderer.setPreset(selected);
   renderGallery();
@@ -416,7 +426,8 @@ $("save").addEventListener("click", async () => {
   }
   if (await save()) toast(`"${selected.name}" salvo.`);
 });
-$("use").addEventListener("click", async () => {
+async function useSelected() {
+  if (!selected || selected.id === activeId) return;
   try {
     // Anything still waiting to be saved goes first, so the avatar shows what is on screen.
     if (editable(selected) && !(await save())) return;
@@ -425,7 +436,8 @@ $("use").addEventListener("click", async () => {
     renderGallery();
     toast(`"${selected.name}" está no avatar.`);
   } catch (error) { toast(error.message, true); }
-});
+}
+$("use").addEventListener("click", useSelected);
 $("show-avatar").addEventListener("click", () =>
   api("/api/window", { method: "POST", body: { command: "show" } }).catch((e) => toast(e.message, true)));
 
