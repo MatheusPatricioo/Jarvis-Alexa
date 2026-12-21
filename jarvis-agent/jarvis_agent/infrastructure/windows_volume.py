@@ -7,6 +7,7 @@ from collections.abc import Callable
 VK_VOLUME_MUTE = 0xAD
 VK_VOLUME_DOWN = 0xAE
 VK_VOLUME_UP = 0xAF
+MEDIA_KEYS = {"next": 0xB0, "previous": 0xB1, "play_pause": 0xB3}
 KEYEVENTF_KEYUP = 0x0002
 STEP_PERCENT = 2  # one media key press moves Windows' volume by 2%
 PRESSES_PER_CHANGE = 5  # "aumenta o volume" moves 10%, enough to hear the difference
@@ -19,6 +20,11 @@ def _press(key: int) -> None:
         raise OSError("volume keys only work on Windows")
     ctypes.windll.user32.keybd_event(key, 0, 0, 0)
     ctypes.windll.user32.keybd_event(key, 0, KEYEVENTF_KEYUP, 0)
+
+
+def press_media_key(name: str) -> None:
+    """play_pause, next or previous, for whatever app is playing."""
+    _press(MEDIA_KEYS[name])
 
 
 class WindowsMediaKeyVolume:

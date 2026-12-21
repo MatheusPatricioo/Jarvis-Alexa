@@ -161,6 +161,19 @@ próxima frase sem precisar repetir "Jarvis". Fechar app, apagar, encerrar proce
 desligar sempre pergunta "confirma?": `CONFIRM_DESTRUCTIVE` e `CONFIRM_ELEVATED` aceitam
 só `ask` ou `deny`.
 
+### Conversa
+
+- Depois de cada resposta, a próxima frase em até 20 s não precisa de "Jarvis".
+- Ele lembra as últimas 6 trocas (só na memória; esquece depois de 5 min parado), então
+  "quem foi Santos Dumont?" e depois "e o que ele inventou?" funciona. Uma continuação vai
+  para o mesmo modelo da pergunta que ela segue.
+- Conversa livre: perguntas, explicações, papo, piada, "o que você sabe fazer?". Resposta
+  curta, feita para ser falada. Nunca diz que fez algo no PC sem ter uma ação para isso.
+- Mídia: "pausa a música", "continua", "próxima música", "música anterior" (teclas de mídia
+  do Windows, valem para Spotify, YouTube etc.).
+- Lembrete e timer: "me lembra de tirar a pizza daqui a 10 minutos", "timer de 5 minutos"
+  (até 24 h). Fica na memória: fechar o Jarvis cancela os lembretes pendentes.
+
 ## Avatar na tela
 
 Enquanto o canal de voz roda, o avatar mostra o que o Jarvis está fazendo:

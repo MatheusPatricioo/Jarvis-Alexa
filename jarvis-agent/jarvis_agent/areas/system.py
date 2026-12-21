@@ -5,8 +5,9 @@ come from CONFIRM_SENSITIVE / CONFIRM_DESTRUCTIVE / CONFIRM_ELEVATED.
 """
 
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
+from jarvis_agent.application.actions.media_control import MediaControlAction
 from jarvis_agent.application.actions.open_settings import PAGES, OpenSettingsAction, find_page
 from jarvis_agent.application.actions.optimize_pc import OptimizePcAction, PcCleaner
 from jarvis_agent.application.actions.set_volume import SetVolumeAction, VolumeControl
@@ -26,7 +27,7 @@ from jarvis_agent.infrastructure.portuguese_command_matcher import PhraseRule
 from jarvis_agent.infrastructure.webbrowser_url_opener import WebbrowserUrlOpener
 from jarvis_agent.infrastructure.windows_pc_cleaner import WindowsPcCleaner
 from jarvis_agent.infrastructure.windows_terminal import WindowsTerminal
-from jarvis_agent.infrastructure.windows_volume import WindowsMediaKeyVolume
+from jarvis_agent.infrastructure.windows_volume import WindowsMediaKeyVolume, press_media_key
 
 OPEN = r"(?:abre|abra|abrir|abri|inicia|iniciar|mostra)"
 ADMIN = r"(?P<admin> como (?:administrador|admin)| elevado)?"
@@ -117,7 +118,28 @@ def _optimize(phrase: str) -> Command | None:
     return Command("optimize_pc") if OPTIMIZE.match(phrase) else None
 
 
-RULES: tuple[PhraseRule, ...] = (_time, _lock, _volume, _terminal, _settings, _optimize)
+MEDIA_WHAT = r"(?: (?:a |o |essa |esse )?(?:musica|video|faixa|som|spotify))?"
+PLAY_PAUSE = re.compile(
+    rf"^(?:pausa|pause|pausar|despausa|despausar|continua|continuar|retoma|retomar|"
+    rf"da play|da pause|play){MEDIA_WHAT}$"
+)
+NEXT = re.compile(rf"^(?:proxima|proximo|pula|pular|passa|avanca){MEDIA_WHAT}$")
+PREVIOUS = re.compile(
+    r"^(?:(?:volta|voltar)(?: a| pra| para a)? )?(?:musica|faixa|video) anterior$"
+    r"|^volta (?:a musica|o video)$"
+)
+
+
+def _media(phrase: str) -> Command | None:
+    for pattern, target in ((PLAY_PAUSE, "play_pause"), (NEXT, "next"), (PREVIOUS, "previous")):
+        if pattern.match(phrase):
+            return Command("media_control", target=target)
+    return None
+
+
+RULES: tuple[PhraseRule, ...] = (
+    _time, _lock, _volume, _terminal, _settings, _optimize, _media,
+)  # fmt: skip
 
 
 def _volume_target(target: str) -> bool:
@@ -134,6 +156,9 @@ PLANNER_ACTIONS = (
     PlannerAction("optimize_pc", "delete temporary files and caches and empty the recycle "
                   "bin; the owner is asked first. target is \"\"", needs_target=False),
     PlannerAction("open_terminal", "open a terminal window. target is \"\"", needs_target=False),
+    PlannerAction("media_control", "pause or resume, skip to the next or back to the previous "
+                  "song or video playing. target is play_pause, next or previous",
+                  lambda target: target in ("play_pause", "next", "previous")),
     # No run_in_terminal here: a command the model invents must never run; only the
     # owner's exact words ("roda o comando ... no terminal") do.
     PlannerAction("open_settings", "open a Windows settings page. target is one of: "
@@ -151,6 +176,7 @@ def build_system_area(
     terminal: Terminal | None = None,
     settings_opener: UrlOpener | None = None,
     cleaner: PcCleaner | None = None,
+    media_key: Callable[[str], None] | None = None,
 ) -> ActionArea:
     """`gate` defaults to a Yes/No box until the voice confirmer replaces it."""
     gate = gate or ConfirmationGate(MessageBoxConfirmer("Jarvis"), load_policies(environment))
@@ -159,6 +185,7 @@ def build_system_area(
         actions=(
             TellTimeAction(clock) if clock else TellTimeAction(),
             SetVolumeAction(volume or WindowsMediaKeyVolume()),
+            MediaControlAction(media_key or press_media_key),
             OpenTerminalAction(terminal, gate, elevated=False),
             OpenTerminalAction(terminal, gate, elevated=True),
             RunInTerminalAction(terminal, gate, elevated=False),

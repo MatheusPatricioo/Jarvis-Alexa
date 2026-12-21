@@ -19,6 +19,7 @@ from jarvis_agent.application.confirmation_gate import (
     Risk,
     load_policies,
 )
+from jarvis_agent.application.conversation import Conversation
 from jarvis_agent.application.echo_guard import EchoGuard
 from jarvis_agent.application.manual_activation import ManualActivation
 from jarvis_agent.application.notifying_outcome_listener import NotifyingOutcomeListener
@@ -31,6 +32,7 @@ from jarvis_agent.application.voice_loop import VoiceLoop
 from jarvis_agent.application.voice_output import VoiceOutput
 from jarvis_agent.areas import build_areas
 from jarvis_agent.areas.avatar import avatar_area
+from jarvis_agent.areas.reminders import reminders_area
 from jarvis_agent.areas.session import session_area
 from jarvis_agent.composition import (
     build_action_registry,
@@ -81,6 +83,9 @@ from jarvis_agent.infrastructure.windows_monitors import list_monitors
 from jarvis_agent.infrastructure.windows_session import watch_session_lock
 
 logger = logging.getLogger(__name__)
+# After Jarvis answers (the window opens when his voice ends), the reply needs no "Jarvis":
+# long enough to think of the next question in a conversation.
+CONVERSATION_WINDOW_S = 20.0
 
 
 def voice_level(rms: float) -> float:
@@ -266,7 +271,8 @@ def build_voice_channel(
         monitors=lambda: [monitor.to_json() for monitor in list_monitors()],
         port=config.avatar_port,
     )
-    manual_activation = ManualActivation()
+    manual_activation = ManualActivation(CONVERSATION_WINDOW_S)
+    conversation = Conversation()
 
     guard = EchoGuard(config.silence_ms / 1000, config.tts.echo_tail_ms / 1000, PRE_ROLL_MS / 1000)
     notifier = build_voice_output(config.tts, notifier or LoggingNotifier(), guard, avatar)
@@ -285,6 +291,7 @@ def build_voice_channel(
     areas = [
         *build_areas(os.environ, ConfirmationGate(confirmer, confirm_policies(os.environ))),
         avatar_area(AvatarRemote(server)),
+        reminders_area(notifier.notify),
         *([session_area(quit_app)] if quit_app else []),
     ]
     # The registry is built with this action in it, so the action reaches it later.
@@ -299,7 +306,10 @@ def build_voice_channel(
         lambda command: registry[0].execute(command),
     )
     action_registry, app_catalog, routine_names = build_action_registry(
-        config, [*build_pilot_actions(config), *project_actions, open_in_context], areas
+        config,
+        [*build_pilot_actions(config), *project_actions, open_in_context],
+        areas,
+        conversation,
     )
     registry.append(action_registry)
     rules = [rule for area in areas for rule in area.phrase_rules]
@@ -323,6 +333,7 @@ def build_voice_channel(
         ],
         avatar=avatar,
         manual_activation=manual_activation,
+        conversation=conversation,
     )
 
     def on_hotkey() -> None:

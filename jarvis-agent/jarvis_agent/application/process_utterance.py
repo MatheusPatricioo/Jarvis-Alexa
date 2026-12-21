@@ -5,6 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from jarvis_agent.application.action_registry import ActionRegistry
+from jarvis_agent.application.conversation import Conversation
 from jarvis_agent.application.manual_activation import ManualActivation
 from jarvis_agent.application.ports import (
     AvatarDisplay,
@@ -79,7 +80,9 @@ class ProcessUtteranceUseCase:
         avatar: AvatarDisplay,
         manual_activation: ManualActivation | None = None,
         clock: Callable[[], float] = time.monotonic,
+        conversation: Conversation | None = None,
     ) -> None:
+        self._conversation = conversation
         self._clock = clock
         self._last: _LastRequest | None = None
         self._wake_word = normalize_phrase(wake_word)
@@ -130,7 +133,9 @@ class ProcessUtteranceUseCase:
         command = known_command or Command(FREE_TEXT_ACTION, text=phrase)
         return self._run(command, phrase, source)
 
-    def _run(self, command: Command, phrase: str, source: str) -> CommandOutcome:
+    def _run(
+        self, command: Command, phrase: str, source: str, said: str | None = None
+    ) -> CommandOutcome:
         request_id = f"voice:{source}"
         command = replace(command, request_id=request_id)
         outcome = CommandOutcome(
@@ -142,6 +147,8 @@ class ProcessUtteranceUseCase:
             # Only a request that worked can be adjusted ("mas ...", "agora pesquisa ..."): after a
             # failure, "mas eu não te pedi nada" is a complaint, not a new order for the AI.
             self._last = _LastRequest(self._clock(), phrase, outcome.result.detail)
+        if self._conversation is not None:
+            self._conversation.add(said or phrase, outcome.result.detail)
         for listener in self._listeners:
             listener.on_outcome(outcome)  # the spoken answer: the window opens after it
         if outcome.result.status != STATUS_FAILED:
@@ -207,7 +214,7 @@ class ProcessUtteranceUseCase:
             "outra aba, outro assunto ou outro site"
         )
         logger.info("correction on %s of %r", source, last.phrase)
-        return self._run(Command(FREE_TEXT_ACTION, text=text), last.phrase, source)
+        return self._run(Command(FREE_TEXT_ACTION, text=text), last.phrase, source, phrase)
 
     def _addressed_phrase(self, text: str) -> str | None:
         """The phrase after the wake word, or None when it was not said first.

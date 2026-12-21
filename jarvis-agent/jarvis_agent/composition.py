@@ -12,6 +12,7 @@ from jarvis_agent.application.actions.lock_computer import LockComputerAction
 from jarvis_agent.application.actions.open_app import OpenAppAction
 from jarvis_agent.application.actions.open_url import OpenUrlAction
 from jarvis_agent.application.actions.run_routine import RunRoutineAction
+from jarvis_agent.application.conversation import Conversation
 from jarvis_agent.application.model_router import ModelRouter
 from jarvis_agent.application.ports import TextModel
 from jarvis_agent.areas import ActionArea
@@ -96,6 +97,7 @@ def build_action_registry(
     settings: ActionSettings,
     channel_actions: Sequence[Action] = (),
     areas: Sequence[ActionArea] = (),
+    conversation: Conversation | None = None,
 ) -> tuple[ActionRegistry, InstalledAppCatalog, list[str]]:
     """The allowlist, the app catalog and the routine names (the voice matcher needs them).
 
@@ -115,7 +117,8 @@ def build_action_registry(
         *default_planner_actions(app_catalog.app_names()),
         *(action for area in areas for action in area.planner_actions),
     ]
-    planner = ModelActionPlanner(build_model_router(settings.ai), planner_actions)
+    # `conversation` gives the planner the last exchanges, for follow-ups.
+    planner = ModelActionPlanner(build_model_router(settings.ai), planner_actions, conversation)
     free_text = FreeTextAction(planner, ActionRegistry(allowed_actions))
     registry = ActionRegistry([*allowed_actions, *routine_actions, free_text, *channel_actions])
     return registry, app_catalog, [routine.name for routine in routine_actions]

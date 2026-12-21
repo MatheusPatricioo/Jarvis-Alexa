@@ -9,6 +9,7 @@ import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
+from jarvis_agent.application.conversation import Conversation, Turn
 from jarvis_agent.application.model_router import ModelRouter
 from jarvis_agent.domain.action_plan import MAX_PLAN_STEPS, ActionPlan, PlannedStep
 
@@ -42,7 +43,9 @@ ACTIONS
 - none: nothing above fits. target is ""
 - escalate: you are not sure what the phrase means. target is ""
 
-Never invent a program name, folder or URL the user did not ask for."""
+Never invent a program name, folder or URL the user did not ask for.
+The recent conversation, when given, is context only: use it to understand a follow-up
+("e para amanhã?", "abre ele", "explica melhor") and act only on the current phrase."""
 
 
 def default_planner_actions(app_names: Sequence[str]) -> list[PlannerAction]:
@@ -113,8 +116,14 @@ def parse_action_reply(reply: str, actions: Sequence[PlannerAction]) -> ActionPl
 
 
 class ModelActionPlanner:
-    def __init__(self, router: ModelRouter, actions: Sequence[PlannerAction]) -> None:
+    def __init__(
+        self,
+        router: ModelRouter,
+        actions: Sequence[PlannerAction],
+        conversation: Conversation | None = None,
+    ) -> None:
         self._router = router
+        self._conversation = conversation
         self._actions = list(actions)
         lines = "\n".join(f"- {action.name}: {action.description}" for action in self._actions)
         self._system = SYSTEM_PROMPT.replace("ACTIONS", lines).replace(
@@ -122,7 +131,22 @@ class ModelActionPlanner:
         )
 
     def plan(self, text: str) -> ActionPlan:
+        turns = self._conversation.turns() if self._conversation else []
+        # A follow-up is as complex as what it follows: after "quem foi Santos Dumont" (Claude),
+        # the local model answered "e o que ele inventou?" with an invented fact.
+        request = f"{turns[-1].said} {text}" if turns else text
         plan = self._router.ask(
-            TASK, text, self._system, text, lambda reply: parse_action_reply(reply, self._actions)
+            TASK,
+            request,
+            self._system,
+            self._prompt(text, turns),
+            lambda reply: parse_action_reply(reply, self._actions),
         )
         return plan or ActionPlan.no_matching_action()
+
+    @staticmethod
+    def _prompt(text: str, turns: list[Turn]) -> str:
+        if not turns:
+            return text
+        lines = "\n".join(f"Dono: {turn.said}\nJarvis: {turn.replied}" for turn in turns)
+        return f"Conversa recente:\n{lines}\n\nFrase atual: {text}"
