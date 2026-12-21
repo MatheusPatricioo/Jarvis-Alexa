@@ -49,7 +49,7 @@ MUTE = re.compile(r"^(?:muta|mutar|mute|silencia|silenciar|tira o som|corta o so
 UNMUTE = re.compile(r"^(?:desmuta|desmutar|desmute|volta o som|liga o som|tira do mudo)$")
 VOLUME_LEVEL = re.compile(
     r"^(?:(?:coloca|poe|bota|deixa|muda) )?(?:o )?volume (?:em|para|pra|no|a) "
-    r"(?P<level>\d{1,3})(?: por cento)?$"
+    r"(?P<level>\d{1,3})(?: ?%| por cento)?$"
 )
 OPEN_TERMINAL = re.compile(rf"^{OPEN} (?:o |a |um |uma )?{TERMINAL_WORDS}{ADMIN}$")
 RUN_IN_TERMINAL = re.compile(

@@ -50,7 +50,8 @@ DEFAULT_SIMPLE_ORDER = "local,claude_code"
 DEFAULT_COMPLEX_ORDER = "claude_code,local"
 # Starting point, not a measured value: tune it in .env after a few days of use.
 DEFAULT_COMPLEX_MIN_WORDS = "20"
-DEFAULT_COMPLEX_KEYWORDS = "passo a passo,em seguida,depois disso"
+# Facts and math go to the stronger model first: the local 8B model invents facts.
+DEFAULT_COMPLEX_KEYWORDS = "passo a passo,em seguida,depois disso,quem foi,quem e,quando foi,o que e,o que significa,explica,por que,quanto e"
 
 REQUIRED_VARIABLES = (
     "MQTT_HOST",

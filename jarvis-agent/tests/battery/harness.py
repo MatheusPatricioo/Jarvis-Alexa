@@ -77,8 +77,11 @@ class VoicePath:
 
 
 def build_voice_path(
-    areas: Sequence[ActionArea] = (), channel_actions: Sequence[Action] = ()
+    areas: Sequence[ActionArea] = (),
+    channel_actions: Sequence[Action] = (),
+    router: ModelRouter | None = None,
 ) -> VoicePath:
+    """`router`: the real models, for a live run; by default a scripted fake."""
     model = ScriptedModel("local", None)
     launcher, urls, locker = RecordingAppLauncher(), RecordingUrlOpener(), RecordingScreenLocker()
     catalog = DictionaryAppCatalog(APPS)
@@ -89,7 +92,7 @@ def build_voice_path(
         LockComputerAction(locker),
         *(action for area in areas for action in area.actions),
     ]
-    router = ModelRouter({"local": model}, ["local"], ["local"], ComplexityRule())
+    router = router or ModelRouter({"local": model}, ["local"], ["local"], ComplexityRule())
     planner = ModelActionPlanner(
         router,
         [
