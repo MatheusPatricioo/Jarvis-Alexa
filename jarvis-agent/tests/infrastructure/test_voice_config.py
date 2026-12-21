@@ -1,0 +1,43 @@
+import unittest
+from pathlib import Path
+
+from jarvis_agent.infrastructure.config import ConfigError
+from jarvis_agent.infrastructure.voice_config import load_voice_config
+
+
+class LoadVoiceConfigTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.environment = {
+            "APPS_FILE": "D:/dev/jarvis-alexa/jarvis-agent/apps.json",
+            "ROUTINES_FILE": "D:/dev/jarvis-alexa/jarvis-agent/routines.json",
+            "LOG_DIRECTORY": "D:/dev/jarvis-alexa/jarvis-agent/logs",
+            "WHISPER_MODEL_DIRECTORY": "D:/dev/models/whisper",
+            "VOICE_PHONE_TOKEN": "a-long-pairing-token",
+        }
+
+    def test_needs_no_mqtt_settings_and_keeps_models_on_drive_d(self) -> None:
+        config = load_voice_config(self.environment)
+
+        self.assertEqual(Path("D:/dev/models/whisper"), config.whisper_model_directory)
+        self.assertEqual("jarvis", config.wake_word)
+        self.assertEqual(8765, config.phone_port)
+        self.assertEqual([], config.microphones)
+
+    def test_reads_extra_room_microphones(self) -> None:
+        self.environment["VOICE_MICROPHONES"] = "default, USB Mic ,3"
+
+        config = load_voice_config(self.environment)
+
+        self.assertEqual(["default", "USB Mic", "3"], config.microphones)
+
+    def test_refuses_short_phone_token(self) -> None:
+        self.environment["VOICE_PHONE_TOKEN"] = "1234"
+
+        with self.assertRaisesRegex(ConfigError, "at least 16"):
+            load_voice_config(self.environment)
+
+    def test_refuses_nothing_to_listen_to(self) -> None:
+        del self.environment["VOICE_PHONE_TOKEN"]
+
+        with self.assertRaisesRegex(ConfigError, "nothing to listen to"):
+            load_voice_config(self.environment)

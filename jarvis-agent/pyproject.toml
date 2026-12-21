@@ -11,8 +11,9 @@ dev = ["mypy==2.4.1", "pytest==9.2.0", "ruff==0.17.7"]
 line-length = 100
 
 [tool.ruff.lint.per-file-ignores]
-# S101 forbids assert, which is how pytest tests check results.
-"tests/**" = ["S101"]
+# S101 forbids assert, which is how pytest tests check results. S105 flags the fake
+# pairing tokens the tests use.
+"tests/**" = ["S101", "S105"]
 
 [tool.mypy]
 files = ["."]
@@ -21,3 +22,8 @@ strict = true
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[[tool.mypy.overrides]]
+# Neither ships type hints; both are only used behind the SpeechToText and microphone adapters.
+module = ["faster_whisper", "sounddevice"]
+ignore_missing_imports = true

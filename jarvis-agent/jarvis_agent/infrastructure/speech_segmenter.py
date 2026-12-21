@@ -1,0 +1,68 @@
+from collections.abc import Iterable, Iterator
+
+import numpy as np
+
+from jarvis_agent.domain.audio_clip import SAMPLE_RATE, AudioClip
+
+FRAME_MS = 30
+FRAME_BYTES = SAMPLE_RATE * FRAME_MS // 1000 * 2
+
+
+class SpeechSegmenter:
+    """Cuts a continuous PCM stream into clips of speech, using loudness only.
+
+    A clip starts on the first loud frame and ends after `silence_ms` of quiet. Clips
+    shorter than `min_speech_ms` (a cough, a click) are dropped; clips are cut at
+    `max_clip_s` so a TV left on cannot grow one clip forever.
+    shortcut: a loudness threshold, not a VAD model; move to Silero VAD if the room is noisy.
+    """
+
+    def __init__(
+        self,
+        threshold: float = 500.0,
+        silence_ms: int = 700,
+        min_speech_ms: int = 300,
+        max_clip_s: int = 15,
+        pre_roll_ms: int = 300,
+    ) -> None:
+        self._threshold = threshold
+        self._silence_frames = silence_ms // FRAME_MS
+        self._min_speech_frames = min_speech_ms // FRAME_MS
+        self._max_frames = max_clip_s * 1000 // FRAME_MS
+        # Keeps the quiet start of the first word; always at least the loud frame itself.
+        self._pre_roll_frames = max(pre_roll_ms // FRAME_MS, 1)
+
+    def clips(self, chunks: Iterable[bytes], source: str) -> Iterator[AudioClip]:
+        pre_roll: list[bytes] = []
+        speech: list[bytes] = []
+        loud_frames = quiet_run = 0
+        for frame in self._frames(chunks):
+            loud = self._rms(frame) >= self._threshold
+            if not speech:
+                pre_roll = [*pre_roll, frame][-self._pre_roll_frames :]
+                if loud:
+                    speech, pre_roll, loud_frames, quiet_run = [*pre_roll], [], 1, 0
+                continue
+
+            speech.append(frame)
+            loud_frames += loud
+            quiet_run = 0 if loud else quiet_run + 1
+            if quiet_run >= self._silence_frames or len(speech) >= self._max_frames:
+                if loud_frames >= self._min_speech_frames:
+                    yield AudioClip(b"".join(speech), source)
+                speech, loud_frames, quiet_run = [], 0, 0
+
+    @staticmethod
+    def _frames(chunks: Iterable[bytes]) -> Iterator[bytes]:
+        """Regroups chunks of any size into whole 30 ms frames."""
+        buffer = b""
+        for chunk in chunks:
+            buffer += chunk
+            while len(buffer) >= FRAME_BYTES:
+                yield buffer[:FRAME_BYTES]
+                buffer = buffer[FRAME_BYTES:]
+
+    @staticmethod
+    def _rms(frame: bytes) -> float:
+        samples = np.frombuffer(frame, dtype="<i2").astype(np.float32)
+        return float(np.sqrt(np.mean(samples * samples)))

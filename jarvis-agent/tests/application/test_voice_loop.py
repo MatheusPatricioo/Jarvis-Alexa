@@ -1,0 +1,39 @@
+import unittest
+
+from jarvis_agent.application.action_registry import ActionRegistry
+from jarvis_agent.application.process_utterance import ProcessUtteranceUseCase
+from jarvis_agent.application.voice_loop import VoiceLoop
+from jarvis_agent.domain.action_result import ActionResult
+from jarvis_agent.domain.audio_clip import AudioClip
+from jarvis_agent.domain.errors import TranscriptionError
+from tests.fakes import FixedResultAction
+
+
+class ScriptedSpeechToText:
+    """Returns one scripted text per clip; a None entry fails like a broken GPU call."""
+
+    def __init__(self, texts: list[str | None]) -> None:
+        self._texts = iter(texts)
+
+    def transcribe(self, clip: AudioClip) -> str:
+        text = next(self._texts)
+        if text is None:
+            raise TranscriptionError("CUDA out of memory")
+        return text
+
+
+class NoMatch:
+    def match(self, phrase: str) -> None:
+        return None
+
+
+class VoiceLoopTest(unittest.TestCase):
+    def test_keeps_listening_after_a_failed_transcription(self) -> None:
+        free_text = FixedResultAction("free_text", ActionResult.done("ok"))
+        process = ProcessUtteranceUseCase("jarvis", NoMatch(), ActionRegistry([free_text]), [])
+        clips = [AudioClip(b"\x00\x00", "phone")] * 3
+        speech = ScriptedSpeechToText([None, "", "jarvis que horas sao"])
+
+        VoiceLoop(clips, speech, process).run()
+
+        self.assertEqual(["que horas sao"], [c.text for c in free_text.received_commands])

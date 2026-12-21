@@ -1,6 +1,7 @@
 from typing import Protocol
 
 from jarvis_agent.domain.action_plan import ActionPlan
+from jarvis_agent.domain.audio_clip import AudioClip
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.command_outcome import CommandOutcome
 
@@ -41,6 +42,16 @@ class ProjectWorkspace(Protocol):
 class ScreenLocker(Protocol):
     def lock(self) -> None:
         """Raises ScreenLockError when the screen cannot be locked."""
+
+
+class SpeechToText(Protocol):
+    def transcribe(self, clip: AudioClip) -> str:
+        """Returns the spoken text ("" for none). Raises TranscriptionError on failure."""
+
+
+class KnownCommandMatcher(Protocol):
+    def match(self, phrase: str) -> Command | None:
+        """Returns the command for a simple, known phrase, or None to ask the model."""
 
 
 class ActionPlanner(Protocol):

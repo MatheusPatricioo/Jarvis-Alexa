@@ -1,0 +1,56 @@
+import logging
+import threading
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from jarvis_agent.domain.audio_clip import AudioClip
+from jarvis_agent.domain.errors import TranscriptionError
+
+logger = logging.getLogger(__name__)
+
+
+class FasterWhisperTranscriber:
+    """Speech to text on the PC's GPU with faster-whisper (CTranslate2).
+
+    float16 on CUDA; int8 on the CPU when the GPU cannot load the model. The model is
+    downloaded once into `model_directory` (on drive D) and loaded on the first clip.
+    """
+
+    def __init__(self, model_size: str, model_directory: Path, language: str = "pt") -> None:
+        self._model_size = model_size
+        self._model_directory = model_directory
+        self._language = language
+        self._model: Any = None
+        self._lock = threading.Lock()
+
+    def transcribe(self, clip: AudioClip) -> str:
+        samples = np.frombuffer(clip.pcm, dtype="<i2").astype(np.float32) / 32768.0
+        try:
+            segments, _ = self._loaded_model().transcribe(
+                samples, language=self._language, beam_size=5, condition_on_previous_text=False
+            )
+            return " ".join(segment.text.strip() for segment in segments).strip()
+        except Exception as error:
+            raise TranscriptionError(str(error)) from error
+
+    def _loaded_model(self) -> Any:
+        with self._lock:
+            if self._model is None:
+                self._model = self._load()
+            return self._model
+
+    def _load(self) -> Any:
+        from faster_whisper import WhisperModel
+
+        root = str(self._model_directory)
+        try:
+            return WhisperModel(
+                self._model_size, device="cuda", compute_type="float16", download_root=root
+            )
+        except (RuntimeError, ValueError):
+            logger.warning("GPU unavailable for Whisper, using the CPU", exc_info=True)
+            return WhisperModel(
+                self._model_size, device="cpu", compute_type="int8", download_root=root
+            )

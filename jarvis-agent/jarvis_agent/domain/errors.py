@@ -18,5 +18,9 @@ class ProjectAlreadyExistsError(RuntimeError):
     """A project folder with this name already exists."""
 
 
+class TranscriptionError(RuntimeError):
+    """The speech-to-text model could not transcribe a clip."""
+
+
 class PlannerUnavailableError(RuntimeError):
     """The model that plans free-text phrases could not answer (outage, network, quota)."""
