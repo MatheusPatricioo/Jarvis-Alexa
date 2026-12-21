@@ -1,4 +1,5 @@
 import logging
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -10,6 +11,7 @@ from jarvis_agent.application.ports import (
     CommandOutcomeListener,
     KnownCommandMatcher,
 )
+from jarvis_agent.domain.action_result import STATUS_FAILED, ActionResult
 from jarvis_agent.domain.avatar_state import AvatarState
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.command_outcome import CommandOutcome
@@ -20,11 +22,15 @@ FREE_TEXT_ACTION = "free_text"
 # "o" stays out so "o Jarvis abre o Chrome" (talking about him) is still ignored.
 LEAD_INS = frozenset({"nao", "e", "ei", "oi", "ok", "mas", "entao", "po", "ah", "opa", "acorda",
                       "acorde", "ola", "fala", "hey", "alo", "bom", "dia", "boa", "tarde", "noite"})  # fmt: skip
-# Said to wake him, with nothing to do yet: "Jarvis, acorda", "acorda, Jarvis", "tá aí?".
-# They open the listening window for the command that follows, without any model.
-WAKE_UPS = frozenset({"", "acorda", "acorde", "ta ai", "esta ai", "voce ta ai", "voce esta ai",
-                      "me escuta", "voce me escuta", "me ouve", "voce me ouve", "oi", "ola",
-                      "bom dia", "boa tarde", "boa noite", "fala", "e ai"})  # fmt: skip
+# Said to wake him or to check he is there: "Jarvis, acorda", "acorda, Jarvis", "tá aí?",
+# "você tá me escutando?". He answers at once and listens for the command that follows,
+# without any model (a model took 24 s for "você tá me escutando" with CS2 on the GPU).
+WAKE_UP = re.compile(
+    r"^(?:(?:e )?(?:ai|oi|ola|fala|acorda|acorde|desperta|bom dia|boa tarde|boa noite)"
+    r"|(?:voce |tu )?(?:ta |esta )?(?:ai|ligado|acordado|online|me (?:escutando|ouvindo|escuta|ouve)"
+    r"|(?:escutando|ouvindo)(?: eu| me)?)(?: ai)?)$"
+)
+LISTENING_REPLY = "Estou ouvindo."
 # How a correction or adjustment of the last request starts, after an optional wake word.
 FOLLOW_UP_STARTS = (
     "nao", "na verdade", "mas ", "e mas", "errado", "eu quis dizer", "quis dizer", "so que",
@@ -99,8 +105,12 @@ class ProcessUtteranceUseCase:
         if is_owner is not None and not is_owner():
             logger.info("ignored on %s: not the owner's voice", source)
             return None
-        if phrase in WAKE_UPS:
+        if not phrase or WAKE_UP.match(phrase):
             # "Jarvis..." and a pause, or "Jarvis, acorda": the command comes in the next clip.
+            if normalize_phrase(text) not in ("", self._wake_word):
+                # Asked out loud, so answered out loud; a bare "Jarvis" stays silent, or the
+                # answer would talk over the command said right after the pause.
+                self._tell(LISTENING_REPLY, source)
             self._manual_activation.arm()
             self._avatar.show(AvatarState.LISTENING)
             logger.info("wake word alone on %s: listening for the command", source)
@@ -123,11 +133,20 @@ class ProcessUtteranceUseCase:
             action=command.action,
             result=self._action_registry.execute(command),
         )
-        self._last = _LastRequest(self._clock(), phrase, outcome.result.detail)
+        if outcome.result.status != STATUS_FAILED:
+            # Only a request that worked can be adjusted ("mas ...", "agora pesquisa ..."): after a
+            # failure, "mas eu não te pedi nada" is a complaint, not a new order for the AI.
+            self._last = _LastRequest(self._clock(), phrase, outcome.result.detail)
         for listener in self._listeners:
             listener.on_outcome(outcome)
         self._avatar.show(AvatarState.SPEAKING)
         return outcome
+
+    def _tell(self, answer: str, source: str) -> None:
+        """A reply that is not a command: spoken and shown, never a request to adjust."""
+        outcome = CommandOutcome(f"voice:{source}", "answer", ActionResult.reply(answer))
+        for listener in self._listeners:
+            listener.on_outcome(outcome)
 
     def _on_open_site(self, command: Command | None) -> Command | None:
         """ "abre o youtube" then "agora pesquisa x": the search goes to the site just opened."""

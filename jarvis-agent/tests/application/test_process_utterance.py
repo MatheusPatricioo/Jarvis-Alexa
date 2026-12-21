@@ -74,6 +74,31 @@ class ProcessUtteranceUseCaseTest(unittest.TestCase):
         self.assertEqual(4, len(self.open_app.received_commands))
         self.assertEqual([], self.free_text.received_commands)
 
+    def test_asked_if_he_is_listening_he_answers_without_any_model(self) -> None:
+        # Live, with CS2 on the GPU, the local model took 24 s to fail on this.
+        self.use_case.execute("Acorda Jarvis", "pc-mic-1")
+        self.use_case.execute("Você tá me escutando?", "pc-mic-1")
+        self.use_case.execute("Abre o Chrome.", "pc-mic-1")
+
+        self.assertEqual([], self.free_text.received_commands)
+        self.assertEqual(1, len(self.open_app.received_commands))
+        replies = [o.result.detail for o in self.listener.outcomes if o.action == "answer"]
+        self.assertEqual(["Estou ouvindo.", "Estou ouvindo."], replies)
+
+    def test_a_bare_jarvis_stays_silent(self) -> None:
+        self.use_case.execute("Jarvis...", "pc-mic-1")
+
+        self.assertEqual([], self.listener.outcomes)
+
+    def test_a_complaint_after_a_failure_is_not_a_correction(self) -> None:
+        self.free_text._result = ActionResult.failed("não sei fazer isso ainda")
+        self.use_case.execute("Jarvis, faz uma coisa estranha", "pc-mic-1")
+
+        outcome = self.use_case.execute("mas eu não te pedi nada", "pc-mic-1")
+
+        self.assertIsNone(outcome)
+        self.assertEqual(1, len(self.free_text.received_commands))
+
     def test_whisper_misspellings_of_jarvis_still_wake_him(self) -> None:
         self.use_case.execute("Javis, abre o Chrome", "pc-mic-1")
 
