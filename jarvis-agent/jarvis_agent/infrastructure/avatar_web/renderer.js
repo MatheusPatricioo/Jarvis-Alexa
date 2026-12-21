@@ -64,7 +64,7 @@ uniform vec4 uRegion[5];  // per region: stretch, squeeze, twist, inflate
 #define B_TRAIL_LEN uBody2.y
 #define B_TRAIL_TWIST uBody2.z
 #define B_HALO uBody2.w
-const float FIGURE_SCALE = 1.08;
+const float FIGURE_SCALE = 0.97;
 const float FLOOR_Y = -0.44;
 // Regions (head/halo, shoulders/arms, chest, waist, trail): centre height and half span.
 const float REGION_Y[5] = float[5](0.31, 0.17, 0.03, -0.17, -0.38);
@@ -110,43 +110,52 @@ vec3 strandPath(float u, float t, float asc, float full, float phase) {
   flow += sin(t * 3.0 - phase * 0.4 + u * 9.0) * 0.014 * t;
   float neck = headY() - headRadius();
   float sh = B_SHOULDERS;
-  vec2 a, b, c, d;
   float light, delay = h * 0.35, armWeight = 0.0;
-  if (v < 0.58) {  // body: from the neck, over the shoulders, gathering into the trail
-    float s = v / 0.58;
-    float x0 = side * mix(-0.015, 0.3, s) * (0.9 + 0.2 * h) * sh;
+  vec2 at;
+  if (v < 0.58) {  // body: a neck of strands, rounded shoulders, a ribcage narrowing to the waist, the trail
+    float s = v / 0.58;  // 0 centre .. 1 outer edge
+    float x0 = side * mix(0.01, 0.25, s) * (0.92 + 0.16 * h) * sh;
+    float nx = side * 0.018 * s;
+    float top = 0.185 + 0.03 * h - 0.02 * s * s;  // varied, so the shoulder line is soft, not a wire
+    vec2 cap = vec2(x0, top - 0.05 * s * s);  // where the strand turns down: outer ones lower, so the shoulder is round
+    vec2 waist = vec2(side * (0.012 + 0.06 * s) * B_WAIST, -0.19 - 0.02 * h);
     float twist = sin(h * 6.283 + phase * 0.25) * 0.035 * B_TRAIL_TWIST;
-    a = vec2(side * (0.006 + 0.03 * s * h), neck - 0.012 - 0.03 * s);
-    b = vec2(x0 * 1.6, 0.2 + 0.05 * h);
-    c = vec2(x0 * 0.05 * B_WAIST + side * 0.07 * (B_WAIST - 1.0) * s - side * 0.02 * h, -0.05 - 0.04 * h);
-    d = vec2(twist - side * 0.02 * s * B_TRAIL_TWIST, FLOOR_Y * B_TRAIL_LEN + 0.02);
+    vec2 end = vec2(twist - side * 0.015 * s * B_TRAIL_TWIST, FLOOR_Y * B_TRAIL_LEN + 0.02);
+    if (t < 0.24) {
+      at = bezier(vec2(nx, neck), vec2(nx, top + 0.005), vec2(x0 * 0.75, top + 0.01), cap, t / 0.24);
+    } else if (t < 0.62) {
+      // A ribcage: the sides hold their width down the chest, then pinch into the waist.
+      at = bezier(cap, cap + vec2(x0 * 0.06, -0.14), vec2(x0 * 0.72, -0.15), waist, (t - 0.24) / 0.38);
+    } else {
+      at = bezier(waist, waist + vec2(0.0, -0.07), vec2(end.x * 0.6, -0.32), end, (t - 0.62) / 0.38);
+    }
     // The silhouette's own strands (outer) are brighter than the ones crossing the heart.
-    light = mix(0.3, 1.0, s * s) * (1.0 - smoothstep(0.72, 1.0, t) * 0.75);
-  } else if (v < 0.86) {  // arms: bundles that fall from the shoulders and open like a cloak
-    float s = (v - 0.58) / 0.28;
-    float open = (0.55 + 0.45 * full) * (0.4 + 0.6 * s) * B_ARM_SPREAD;
-    float outward = (sh - 1.0) * 0.25;
-    a = vec2(side * ((0.15 + 0.07 * s) * sh), 0.18 - 0.03 * s - 0.02 * h);
-    b = vec2(side * (0.27 + 0.03 * s + outward), 0.15 - 0.02 * h);
-    c = vec2(side * (0.3 + 0.16 * open + outward), -0.08 - 0.04 * s);
-    d = vec2(side * (0.25 + 0.26 * open + outward), -0.3 - 0.08 * s);
+    light = mix(0.35, 1.0, pow(s, 1.5)) * (1.0 - smoothstep(0.8, 1.0, t) * 0.7);
+  } else if (v < 0.86) {  // arms: bundles that curve over the shoulder, fall, and fan out like a cloak
+    float s = (v - 0.58) / 0.28;  // 0 inner .. 1 outer strand of the bundle
+    float open = (0.8 + 0.2 * full) * B_ARM_SPREAD;
+    float outward = (sh - 1.0) * 0.22;
+    vec2 a = vec2(side * (0.215 + 0.02 * h) * sh, 0.15 - 0.01 * h);
+    vec2 b = vec2(side * (0.3 + outward), 0.1);
+    vec2 c = vec2(side * (0.31 + outward + 0.04 * open * s), -0.1);
+    vec2 d = vec2(side * (0.3 + outward + (0.06 + 0.3 * s) * open), -0.34 + 0.06 * s);
     b.x = a.x + (b.x - a.x) * B_ARM_CURVE;
     c = a + (c - a) * B_ARM_LEN;
     d = a + (d - a) * B_ARM_LEN;
     c.x += side * 0.05 * (B_ARM_CURVE - 1.0);
-    light = 0.8 * (1.0 - smoothstep(0.5, 1.0, t));
+    at = bezier(a, b, c, d, t);
+    light = 0.75 * (1.0 - smoothstep(0.55, 1.0, t));
     delay = 0.25 + h * 0.3;
     armWeight = 1.0;
   } else {  // halo: arcs of strands behind the head (full presence)
     float s = (v - 0.86) / 0.14;
     float r = (0.075 + 0.11 * s + 0.012 * h) * B_HALO + headRadius() - 0.04;
     float angle = side * mix(-0.12, 1.9 - 0.3 * s, t);
-    vec2 at = vec2(0.0, headY()) + vec2(sin(angle) * r, cos(angle) * r * 0.92 - 0.01);
+    vec2 arc = vec2(0.0, headY()) + vec2(sin(angle) * r, cos(angle) * r * 0.92 - 0.01);
     float shown = smoothstep(t, t + 0.15, full * 1.2 - h * 0.2) * step(0.01, B_HALO);
-    return vec3(shape(at + flow * 0.4, z, 0.0), 0.45 * shown * (1.0 - smoothstep(0.6, 1.0, t)));
+    return vec3(shape(arc + flow * 0.4, z, 0.0), 0.45 * shown * (1.0 - smoothstep(0.6, 1.0, t)));
   }
   float shown = smoothstep(t, t + 0.12, (asc - delay) / (1.0 - delay) * 1.15);
-  vec2 at = bezier(a, b, c, d, t);
   return vec3(shape(vec2(at.x + flow * (side + 0.4), at.y), z * t, armWeight), light * shown);
 }
 `;
@@ -262,7 +271,7 @@ vec4 ascension(vec2 uv, float e2, float e3) {
             + edgeCol * exp(-max(hr - 1.0, 0.0) * 1.6) * 0.22 * (1.0 - headIn);
   // A pool of light where the trail meets the floor, like a reflection.
   vec2 f = (p - trailEnd()) * vec2(1.0, 6.0);
-  float pool = exp(-length(f) * 9.0) * 0.5 + exp(-length(f) * 3.0) * 0.08;
+  float pool = exp(-length(f) * 6.0) * 0.9 + exp(-length(f) * 2.2) * 0.16;
   vec3 col = head * smoothstep(0.2, 0.7, e2) + edgeCol * pool * smoothstep(0.5, 1.0, e2) * (0.6 + 0.4 * e3);
   if (e3 > 0.0 && uv.y < -0.3) {
     float far = 0.32 / (-uv.y);
@@ -284,7 +293,16 @@ vec3 background(vec2 uv) {
     float depth = 0.35 / (-uv.y);
     vec2 floorUv = vec2(uv.x * depth, depth + uPhase * 0.15);
     float lines = max(gridLine(floorUv.x * 2.0, 0.03), gridLine(floorUv.y * 2.0, 0.03));
-    base += uC1 * lines * 0.22 * exp(-depth * 0.45);
+    base += uC1 * lines * 0.22 * exp(-depth * 0.45) * (1.0 - 0.85 * clamp(uForm - 1.0, 0.0, 1.0));
+  }
+  // Ascended, the space around the figure turns dark navy with small, slowly twinkling stars.
+  float asc = clamp(uForm - 1.0, 0.0, 1.0);
+  if (asc > 0.0) {
+    base = mix(base, vec3(0.006, 0.012, 0.03), 0.75 * asc);
+    vec2 g = uv * 230.0;
+    float seed = hash(vec3(floor(g), 3.0));
+    float star = step(0.986, seed) * smoothstep(0.4, 0.0, length(fract(g) - 0.5));
+    base += vec3(0.75, 0.9, 1.0) * star * (0.55 + 0.45 * sin(uTime * 1.5 + seed * 60.0)) * 0.4 * asc;
   }
   return base;
 }
@@ -413,7 +431,13 @@ void main() {
   // Bloom stays controlled as the figure grows; the core gets a near-white heart instead.
   float halo = exp(-max(closest - R, 0.0) * 6.0 / (0.25 + uBloom)) * 0.5 * uBloom * uGlow * (1.0 - 0.45 * e2);
   col += mix(uC1, uC2, 0.3) * halo * (uFamily == 2 ? 1.4 : 1.0);
-  col += mix(uC3, vec3(1.0), 0.65) * exp(-closest / R * 6.0) * 0.35 * e2 * uGlow * uBright;
+  // Ascended, the core is the heart: a near-white centre and spirals of light inside it.
+  if (e2 > 0.0 && closest < R * 1.2) {
+    float cr = closest / R;
+    float spin = atan(uv.y, uv.x);
+    float spiral = pow(0.5 + 0.5 * sin(spin * 3.0 + log(max(cr, 0.02)) * 7.0 - uPhase * 1.6), 6.0) * (1.0 - smoothstep(0.55, 1.0, cr));
+    col += mix(uC3, vec3(1.0), 0.75) * (exp(-cr * 5.0) * 0.9 + spiral * 0.35) * e2 * uGlow * uBright;
+  }
 
   vec4 figure = e2 > 0.0 ? ascension(uv, e2, e3) : vec4(0.0);
   col += figure.rgb * uBright;
@@ -455,7 +479,9 @@ void main() {
   }
 
   for (int i = 0; i < 4; i++) {
-    if (i >= uRings) break;
+    // Ascended, the heart always keeps two tilted rings of its own.
+    if (i >= (e2 > 0.0 ? max(uRings, 2) : uRings)) break;
+    float own = i < uRings ? 1.0 : e2;
     float fi = float(i);
     float tilt = 1.05 + 0.32 * fi + sin(uPhase * 0.25 + fi) * 0.08;
     float turn = fi * 1.3;
@@ -476,6 +502,8 @@ void main() {
     // Only the thin line is dashed: a dashed soft glow shows as hard-edged blocks.
     float ring = exp(-abs(r - ringR) * 110.0) * mix(0.35, 1.0, dash) + exp(-abs(r - ringR) * 20.0) * 0.12;
     if (t > hitT) ring *= 0.15 * (1.0 - surface.a);
+    if (hp.z < 0.0) ring *= 1.0 - 0.6 * e2;  // the far half passes behind the body
+    ring *= own;
     col += mix(uC1, uC3, 0.35) * ring * (0.55 + uRingBoost * 0.9) * (1.0 - 0.3 * e2) * uBright;
     // Ascended, small spheres ride the tilted rings, passing in front of and behind the core.
     for (int k = 0; k < 2; k++) {
@@ -483,8 +511,8 @@ void main() {
       float a = float(k) * PI + fi * 0.9 - uRingSpin * (1.0 + fi * 0.4) * (mod(fi, 2.0) < 1.0 ? 1.0 : -1.0);
       vec3 at = (side * cos(a) + up * sin(a)) * ringR;
       vec2 seen = uZoom * 1.8 * at.xy / (3.0 - at.z);
-      float hiddenByCore = at.z < 0.0 && length(at.xy) < R ? 0.15 : 1.0;
-      col += uC3 * exp(-length(uv - seen) * 150.0) * 1.3 * e2 * hiddenByCore * uBright;
+      float depth = at.z < 0.0 ? (length(at.xy) < R ? 0.12 : 0.35) : 1.0;  // dim behind, bright in front
+      col += mix(uC3, vec3(1.0), 0.4) * exp(-length(uv - seen) * 150.0) * 1.5 * e2 * depth * own * uBright;
     }
   }
 
@@ -882,8 +910,9 @@ export class OrbRenderer {
     const expanded = Math.min(Math.max(this.form, 0), 1);
     const ascended = Math.min(Math.max(this.form - 1, 0), 1);
     const full = Math.min(Math.max(this.form - 2, 0), 1);
-    // Ascended, the core shrinks to a heart that fits inside the chest, between the shoulders.
-    const size = c.size * (1 - 0.2 * expanded) * (1 - 0.5 * ascended);
+    const compact = c.size * (1 - 0.2 * expanded);
+    // Ascended, every preset's core becomes the same heart size (state and voice still pulse it).
+    const size = compact + (0.32 * (c.size / p.look.size) - compact) * ascended;
 
     const orb = this.orb;
     gl.useProgram(orb.program);
