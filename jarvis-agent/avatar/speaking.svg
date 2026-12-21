@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+<!-- Placeholder avatar: replace this file with your own drawing (any name stem speaking). -->
+<defs><radialGradient id="g" cx="50%" cy="45%" r="55%">
+<stop offset="0" stop-color="#bff0ff"/><stop offset=".45" stop-color="#3fb6f2"/>
+<stop offset="1" stop-color="#0b3a5c"/></radialGradient>
+<filter id="glow"><feGaussianBlur stdDeviation="6"/></filter></defs>
+<style>.m{transform-origin:200px 232px;animation:t .32s ease-in-out infinite alternate}@keyframes t{from{transform:scaleY(.25)}to{transform:scaleY(1)}}.bar{transform-origin:center;transform-box:fill-box;animation:t .4s ease-in-out infinite alternate;fill:#5cc8ff}</style>
+<circle cx="200" cy="200" r="150" fill="none" stroke="#1d4a6b" stroke-width="2"/>
+<rect class="bar" x="36" y="185" width="8" height="30" rx="4" style="animation-delay:0s"/><rect class="bar" x="52" y="185" width="8" height="30" rx="4" style="animation-delay:0.15s"/><rect class="bar" x="68" y="185" width="8" height="30" rx="4" style="animation-delay:0.3s"/><rect class="bar" x="324" y="185" width="8" height="30" rx="4" style="animation-delay:0.3s"/><rect class="bar" x="340" y="185" width="8" height="30" rx="4" style="animation-delay:0.15s"/><rect class="bar" x="356" y="185" width="8" height="30" rx="4" style="animation-delay:0s"/><g class="core"><circle cx="200" cy="200" r="92" fill="#3fb6f2" opacity=".35" filter="url(#glow)"/>
+<circle cx="200" cy="200" r="80" fill="url(#g)"/>
+<ellipse cx="172" cy="190" rx="9" ry="9" fill="#06263d"/><ellipse cx="228" cy="190" rx="9" ry="9" fill="#06263d"/>
+<ellipse class="m" cx="200" cy="232" rx="20" ry="12" fill="#06263d"/></g>
+</svg>

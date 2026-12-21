@@ -1,7 +1,12 @@
 from dataclasses import replace
 
 from jarvis_agent.application.action_registry import ActionRegistry
-from jarvis_agent.application.ports import CommandOutcomeListener, KnownCommandMatcher
+from jarvis_agent.application.ports import (
+    AvatarDisplay,
+    CommandOutcomeListener,
+    KnownCommandMatcher,
+)
+from jarvis_agent.domain.avatar_state import AvatarState
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.command_outcome import CommandOutcome
 from jarvis_agent.domain.phrase import normalize_phrase
@@ -23,17 +28,20 @@ class ProcessUtteranceUseCase:
         matcher: KnownCommandMatcher,
         action_registry: ActionRegistry,
         listeners: list[CommandOutcomeListener],
+        avatar: AvatarDisplay,
     ) -> None:
         self._wake_word = normalize_phrase(wake_word)
         self._matcher = matcher
         self._action_registry = action_registry
         self._listeners = listeners
+        self._avatar = avatar
 
     def execute(self, text: str, source: str) -> CommandOutcome | None:
         phrase = self._addressed_phrase(text)
         if not phrase:
             return None
 
+        self._avatar.show(AvatarState.THINKING)
         request_id = f"voice:{source}"
         known_command = self._matcher.match(phrase)
         command = (
@@ -49,6 +57,7 @@ class ProcessUtteranceUseCase:
         )
         for listener in self._listeners:
             listener.on_outcome(outcome)
+        self._avatar.show(AvatarState.SPEAKING)
         return outcome
 
     def _addressed_phrase(self, text: str) -> str | None:

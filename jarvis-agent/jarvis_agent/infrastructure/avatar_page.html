@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis</title>
+<style>
+  :root { color-scheme: dark; --accent: #5cc8ff; --muted: #8a94a6; }
+  html, body { margin: 0; height: 100%; background: #070b12; color: #e6edf7;
+    font-family: "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  main { height: 100%; display: grid; grid-template-rows: 1fr auto; place-items: center; }
+  #stage { position: relative; width: min(80vmin, 640px); aspect-ratio: 1; }
+  #stage > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+    opacity: 0; transition: opacity 180ms ease; }
+  #stage > .on { opacity: 1; }
+  .missing { display: grid; place-items: center; font-size: 2rem; color: var(--muted); }
+  #status { padding: 0 0 6vh; font-size: 1.4rem; letter-spacing: .08em; color: var(--accent);
+    text-transform: lowercase; min-height: 2em; }
+  #status.offline { color: #ff8a65; }
+  @media (prefers-reduced-motion: reduce) { #stage > * { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div id="stage" role="img" aria-label="Avatar do Jarvis"></div>
+  <p id="status" aria-live="polite">conectando…</p>
+</main>
+<script>
+// The look comes from the avatar folder (/avatar.json); this page only switches layers.
+const LABELS = { idle: "parado", listening: "ouvindo", thinking: "pensando", speaking: "falando" };
+const stage = document.getElementById("stage");
+const status = document.getElementById("status");
+const layers = {};
+let current = null;
+
+async function loadAvatar() {
+  const manifest = await (await fetch("/avatar.json")).json();
+  stage.replaceChildren();
+  for (const [state, asset] of Object.entries(manifest)) {
+    let layer;
+    if (!asset) {
+      layer = document.createElement("div");
+      layer.className = "missing";
+      layer.textContent = LABELS[state] || state;
+    } else if (asset.kind === "video") {
+      layer = Object.assign(document.createElement("video"),
+        { src: asset.url, muted: true, loop: true, autoplay: true, playsInline: true });
+    } else {
+      layer = Object.assign(document.createElement("img"), { src: asset.url, alt: "" });
+    }
+    layers[state] = layer;
+    stage.append(layer);
+  }
+  current = null;
+}
+
+function show(state) {
+  if (state === current) return;
+  for (const [name, layer] of Object.entries(layers)) layer.classList.toggle("on", name === state);
+  status.textContent = LABELS[state] || state;
+  status.classList.remove("offline");
+  current = state;
+}
+
+async function poll() {
+  try {
+    const { state } = await (await fetch("/state")).json();
+    if (!Object.keys(layers).length) await loadAvatar();
+    show(state);
+  } catch {
+    status.textContent = "Jarvis desligado";
+    status.classList.add("offline");
+    current = null;
+  }
+  setTimeout(poll, 150);
+}
+
+poll();
+</script>
+</body>
+</html>

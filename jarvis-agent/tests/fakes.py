@@ -1,5 +1,6 @@
 from jarvis_agent.domain.action_plan import ActionPlan
 from jarvis_agent.domain.action_result import ActionResult
+from jarvis_agent.domain.avatar_state import AvatarState
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.command_outcome import CommandOutcome
 from jarvis_agent.domain.errors import (
@@ -118,3 +119,11 @@ class RecordingScreenLocker:
 class FailingScreenLocker:
     def lock(self) -> None:
         raise ScreenLockError("session is not interactive")
+
+
+class RecordingAvatar:
+    def __init__(self) -> None:
+        self.states: list[AvatarState] = []
+
+    def show(self, state: AvatarState) -> None:
+        self.states.append(state)

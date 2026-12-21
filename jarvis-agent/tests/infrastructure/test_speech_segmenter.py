@@ -44,3 +44,16 @@ class SpeechSegmenterTest(unittest.TestCase):
 
         self.assertEqual(2, len(clips))
         self.assertTrue(all(len(clip.pcm) / 2 / SAMPLE_RATE <= 2.0 for clip in clips))
+
+    def test_reports_speech_start_and_dropped_clicks(self) -> None:
+        events: list[str] = []
+        segmenter = SpeechSegmenter(
+            on_speech_start=lambda: events.append("start"),
+            on_speech_dropped=lambda: events.append("dropped"),
+        )
+        stream = silence(1) + tone(0.1) + silence(1) + tone(1.0) + silence(1)
+
+        clips = list(segmenter.clips(in_chunks(stream), "phone"))
+
+        self.assertEqual(1, len(clips))
+        self.assertEqual(["start", "dropped", "start"], events)

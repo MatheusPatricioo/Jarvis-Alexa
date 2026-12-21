@@ -1,4 +1,4 @@
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 
 import numpy as np
 
@@ -14,6 +14,8 @@ class SpeechSegmenter:
     A clip starts on the first loud frame and ends after `silence_ms` of quiet. Clips
     shorter than `min_speech_ms` (a cough, a click) are dropped; clips are cut at
     `max_clip_s` so a TV left on cannot grow one clip forever.
+    `on_speech_start` runs on the first loud frame of a clip and `on_speech_dropped` when
+    that clip turns out too short to keep, so the avatar can show it is listening.
     shortcut: a loudness threshold, not a VAD model; move to Silero VAD if the room is noisy.
     """
 
@@ -24,6 +26,8 @@ class SpeechSegmenter:
         min_speech_ms: int = 300,
         max_clip_s: int = 15,
         pre_roll_ms: int = 300,
+        on_speech_start: Callable[[], None] = lambda: None,
+        on_speech_dropped: Callable[[], None] = lambda: None,
     ) -> None:
         self._threshold = threshold
         self._silence_frames = silence_ms // FRAME_MS
@@ -31,6 +35,8 @@ class SpeechSegmenter:
         self._max_frames = max_clip_s * 1000 // FRAME_MS
         # Keeps the quiet start of the first word; always at least the loud frame itself.
         self._pre_roll_frames = max(pre_roll_ms // FRAME_MS, 1)
+        self._on_speech_start = on_speech_start
+        self._on_speech_dropped = on_speech_dropped
 
     def clips(self, chunks: Iterable[bytes], source: str) -> Iterator[AudioClip]:
         pre_roll: list[bytes] = []
@@ -42,6 +48,7 @@ class SpeechSegmenter:
                 pre_roll = [*pre_roll, frame][-self._pre_roll_frames :]
                 if loud:
                     speech, pre_roll, loud_frames, quiet_run = [*pre_roll], [], 1, 0
+                    self._on_speech_start()
                 continue
 
             speech.append(frame)
@@ -50,6 +57,8 @@ class SpeechSegmenter:
             if quiet_run >= self._silence_frames or len(speech) >= self._max_frames:
                 if loud_frames >= self._min_speech_frames:
                     yield AudioClip(b"".join(speech), source)
+                else:
+                    self._on_speech_dropped()
                 speech, loud_frames, quiet_run = [], 0, 0
 
     @staticmethod

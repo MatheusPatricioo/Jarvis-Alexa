@@ -10,6 +10,8 @@ from jarvis_agent.infrastructure.config import (
 )
 
 MIN_PHONE_TOKEN_LENGTH = 16
+# The placeholder drawings shipped with the agent; AVATAR_DIRECTORY points to your own.
+DEFAULT_AVATAR_DIRECTORY = Path(__file__).resolve().parents[2] / "avatar"
 
 REQUIRED_VARIABLES = ("APPS_FILE", "ROUTINES_FILE", "LOG_DIRECTORY", "WHISPER_MODEL_DIRECTORY")
 
@@ -30,6 +32,8 @@ class VoiceConfig:
     phone_port: int
     phone_token: str | None
     microphones: list[str]
+    avatar_directory: Path
+    avatar_port: int
     """PC microphones by sounddevice name or index; "default" is the Windows default."""
 
 
@@ -65,4 +69,6 @@ def load_voice_config(environment: Mapping[str, str]) -> VoiceConfig:
         phone_port=int(environment.get("VOICE_PHONE_PORT", "8765")),
         phone_token=phone_token,
         microphones=microphones,
+        avatar_directory=Path(environment.get("AVATAR_DIRECTORY") or DEFAULT_AVATAR_DIRECTORY),
+        avatar_port=int(environment.get("AVATAR_PORT", "8766")),
     )

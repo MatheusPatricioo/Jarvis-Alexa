@@ -2,6 +2,7 @@ from typing import Protocol
 
 from jarvis_agent.domain.action_plan import ActionPlan
 from jarvis_agent.domain.audio_clip import AudioClip
+from jarvis_agent.domain.avatar_state import AvatarState
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.command_outcome import CommandOutcome
 
@@ -57,3 +58,9 @@ class KnownCommandMatcher(Protocol):
 class ActionPlanner(Protocol):
     def plan(self, text: str) -> ActionPlan:
         """Raises PlannerUnavailableError when the model cannot be reached."""
+
+
+class AvatarDisplay(Protocol):
+    """Shows Jarvis's state on screen; the look itself lives behind the adapter."""
+
+    def show(self, state: AvatarState) -> None: ...

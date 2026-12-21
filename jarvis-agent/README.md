@@ -101,6 +101,36 @@ rede privada.
 Ideias do Open Ultron (Apache-2.0) usadas aqui: o celular pareado por chave e o
 faster-whisper como transcrição local. Nenhum arquivo dele foi copiado.
 
+## Avatar na tela
+
+Enquanto o canal de voz roda, o avatar mostra o que o Jarvis está fazendo:
+
+| Estado | Quando |
+|---|---|
+| parado | esperando |
+| ouvindo | alguém começou a falar perto de um microfone |
+| pensando | ouviu "Jarvis" e está decidindo o que fazer |
+| falando | terminou e mostra a resposta (por enquanto 3 s, até existir voz de resposta) |
+
+Para ver: ligue o `voice_main` e abra `http://127.0.0.1:8766` no navegador. A página só
+aceita conexões deste PC.
+
+O desenho fica em `avatar/`, um arquivo por estado (`idle`, `listening`, `thinking`,
+`speaking`), em imagem ou vídeo. Para trocar, substitua os arquivos e aperte F5. Veja
+`avatar/README.md`. Para usar outra pasta, aponte `AVATAR_DIRECTORY` para ela.
+
+Para conferir um desenho novo sem microfone nem Whisper, rode a prévia. Ela abre o
+navegador e troca de estado a cada 3 s:
+
+```powershell
+.venv\Scripts\python.exe -m jarvis_agent.avatar_preview            # pasta avatar/
+.venv\Scripts\python.exe -m jarvis_agent.avatar_preview D:\meu-avatar
+```
+
+No código, o avatar é a porta `AvatarDisplay`. O pipeline de voz só diz o estado; quem
+desenha é o adaptador (`HeldAvatarState` + `AvatarServer`). A ideia do avatar com estados
+vem do Open Ultron (Apache-2.0); nenhum arquivo dele foi copiado.
+
 ## Rodando no Windows, passo a passo
 
 ### 1. Clonar no D:
