@@ -119,11 +119,11 @@ def load_voice_config(environment: Mapping[str, str]) -> VoiceConfig:
         whisper_model_directory=Path(environment["WHISPER_MODEL_DIRECTORY"]),
         # All interfaces: the phone reaches the PC over the home Wi-Fi. The token guards it.
         phone_host=environment.get("VOICE_PHONE_HOST", "0.0.0.0"),  # noqa: S104
-        phone_port=int(environment.get("VOICE_PHONE_PORT", "8765")),
+        phone_port=int(environment.get("VOICE_PHONE_PORT", "8775")),
         phone_token=phone_token,
         microphones=microphones,
         avatar_directory=Path(environment.get("AVATAR_DIRECTORY") or DEFAULT_AVATAR_DIRECTORY),
-        avatar_port=int(environment.get("AVATAR_PORT", "8766")),
+        avatar_port=int(environment.get("AVATAR_PORT", "8776")),
         hotkey=hotkey,
         code_projects_root=Path(code_projects_root) if code_projects_root else None,
         projects_excluded=tuple(

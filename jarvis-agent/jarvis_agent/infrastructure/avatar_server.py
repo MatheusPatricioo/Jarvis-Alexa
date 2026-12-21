@@ -65,7 +65,7 @@ class AvatarServer:
         current_state: Callable[[], AvatarState],
         assets_directory: Path,
         host: str = "127.0.0.1",
-        port: int = 8766,
+        port: int = 8776,
     ) -> None:
         page = resources.files("jarvis_agent.infrastructure").joinpath("avatar_page.html")
         handler = _handler(current_state, assets_directory, page.read_bytes())

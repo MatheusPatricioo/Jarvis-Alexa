@@ -103,7 +103,7 @@ uv pip install --python .venv\Scripts\python.exe -r requirements-gpu.txt
 ```
 
 O modelo (cerca de 1,6 GB) é baixado na primeira frase para `WHISPER_MODEL_DIRECTORY`.
-A porta `VOICE_PHONE_PORT` (8765) precisa estar liberada no firewall do Windows só para a
+A porta `VOICE_PHONE_PORT` (8775) precisa estar liberada no firewall do Windows só para a
 rede privada.
 
 Ideias do Open Ultron (Apache-2.0) usadas aqui: o celular pareado por chave e o
@@ -152,7 +152,7 @@ Enquanto o canal de voz roda, o avatar mostra o que o Jarvis está fazendo:
 | pensando | ouviu "Jarvis" e está decidindo o que fazer |
 | falando | terminou e mostra a resposta (por enquanto 3 s, até existir voz de resposta) |
 
-Para ver: ligue o `voice_main` e abra `http://127.0.0.1:8766` no navegador. A página só
+Para ver: ligue o `voice_main` e abra `http://127.0.0.1:8776` no navegador. A página só
 aceita conexões deste PC.
 
 O desenho fica em `avatar/`, um arquivo por estado (`idle`, `listening`, `thinking`,
