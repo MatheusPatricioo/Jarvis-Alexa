@@ -61,6 +61,46 @@ que só escolhe uma ferramenta da allowlist: `open_app`, `open_url` (só
 - **Sem chave:** com `ANTHROPIC_API_KEY` vazio, o `free_text` fica desligado e o
   resto do agente funciona igual.
 
+## Canal de voz: celular e microfones do quarto
+
+`python -m jarvis_agent.voice_main` liga o segundo canal de entrada, ao lado do MQTT.
+
+```
+celular (Termux) ──TCP + token──┐
+microfones do PC ───────────────┼─> corte por silêncio ─> Whisper na GPU ─> "jarvis ..."?
+                                                                                  │
+                         frase conhecida ("abre o chrome") ─> ação direto, sem IA │
+                         qualquer outra frase ──────────────> free_text (Claude) ─┘
+```
+
+- **O celular só escuta.** `phone/stream-mic.sh` manda o microfone para o PC pela rede
+  de casa; a primeira linha é o `VOICE_PHONE_TOKEN`, e conexão com token errado é fechada.
+- **O PC transcreve e decide.** Whisper (`faster-whisper`, modelo `large-v3-turbo`)
+  roda na GPU; sem as DLLs CUDA, cai para a CPU.
+- **Sem IA para o simples:** abrir app do `apps.json`, abrir um domínio falado
+  ("abre o site youtube ponto com"), bloquear o PC e rodar uma rotina pelo nome.
+  O resto vai para o Claude, e só se `ANTHROPIC_API_KEY` estiver preenchida.
+- **Só fala com "jarvis" no começo** vira comando (`VOICE_WAKE_WORD`).
+- **Mais microfones no quarto:** `VOICE_MICROPHONES=default,USB Mic`; cada um aparece
+  no log com o próprio nome (`pc-mic-1`, `pc-mic-2`).
+
+Instalação, tudo no D:
+
+```powershell
+cd D:\projetos\jarvis-alexa\jarvis-agent
+uv venv --python 3.13 .venv
+uv pip install --python .venv\Scripts\python.exe -r requirements-gpu.txt
+# .env: WHISPER_MODEL_DIRECTORY, VOICE_PHONE_TOKEN e/ou VOICE_MICROPHONES (veja .env.example)
+.venv\Scripts\python.exe -m jarvis_agent.voice_main
+```
+
+O modelo (cerca de 1,6 GB) é baixado na primeira frase para `WHISPER_MODEL_DIRECTORY`.
+A porta `VOICE_PHONE_PORT` (8765) precisa estar liberada no firewall do Windows só para a
+rede privada.
+
+Ideias do Open Ultron (Apache-2.0) usadas aqui: o celular pareado por chave e o
+faster-whisper como transcrição local. Nenhum arquivo dele foi copiado.
+
 ## Rodando no Windows, passo a passo
 
 ### 1. Clonar no D:

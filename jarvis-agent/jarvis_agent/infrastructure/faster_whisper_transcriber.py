@@ -1,4 +1,7 @@
 import logging
+import os
+import site
+import sys
 import threading
 from pathlib import Path
 from typing import Any
@@ -44,13 +47,27 @@ class FasterWhisperTranscriber:
     def _load(self) -> Any:
         from faster_whisper import WhisperModel
 
+        _add_nvidia_dll_directories()
         root = str(self._model_directory)
         try:
-            return WhisperModel(
+            model = WhisperModel(
                 self._model_size, device="cuda", compute_type="float16", download_root=root
             )
+            # CUDA libraries load lazily: a missing cuBLAS/cuDNN only shows on the first encode.
+            list(model.transcribe(np.zeros(16_000, dtype=np.float32), language=self._language)[0])
+            return model
         except (RuntimeError, ValueError):
             logger.warning("GPU unavailable for Whisper, using the CPU", exc_info=True)
             return WhisperModel(
                 self._model_size, device="cpu", compute_type="int8", download_root=root
             )
+
+
+def _add_nvidia_dll_directories() -> None:
+    """On Windows, makes the cuBLAS/cuDNN DLLs of the nvidia-* pip packages findable."""
+    if sys.platform != "win32":
+        return
+    for site_packages in map(Path, site.getsitepackages()):
+        for bin_directory in site_packages.glob("nvidia/*/bin"):
+            os.add_dll_directory(str(bin_directory))
+            os.environ["PATH"] = f"{bin_directory}{os.pathsep}{os.environ['PATH']}"
