@@ -139,6 +139,31 @@ class WebWeatherBatteryTest(unittest.TestCase):
                     ["https://www.youtube.com/results?search_query=lo+fi"], self.urls.opened_urls
                 )
 
+    def test_video_requests_search_youtube_with_the_whole_subject_without_ai(self) -> None:
+        path = self.build()
+        for phrase, query in (
+            ("abre um vídeo de cachorro", "cachorro"),
+            ("abre um vídeo de CFG do CS2", "cfg+do+cs2"),
+            ("no YouTube eu quero que você pesquise um vídeo sobre CFG do CS2", "cfg+do+cs2"),
+            ("dentro do YouTube eu quero um vídeo sobre skins de faca", "skins+de+faca"),
+            ("coloca uns vídeos de lo-fi no youtube", "lo+fi"),
+        ):
+            with self.subTest(phrase=phrase):
+                self.urls.opened_urls.clear()
+                path.say(phrase)
+
+                self.assertFalse(path.asked_ai)
+                self.assertEqual(
+                    [f"https://www.youtube.com/results?search_query={query}"], self.urls.opened_urls
+                )
+
+    def test_the_videos_folder_is_not_a_video_search(self) -> None:
+        path = self.build()
+
+        path.say("abre a pasta vídeos")
+
+        self.assertEqual([], self.urls.opened_urls)
+
     def test_procura_without_web_place_is_not_a_web_search(self) -> None:
         path = self.build()
 

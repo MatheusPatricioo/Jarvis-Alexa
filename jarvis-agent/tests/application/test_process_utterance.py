@@ -86,6 +86,12 @@ class ProcessUtteranceUseCaseTest(unittest.TestCase):
         self.assertEqual([], self.open_app.received_commands)
         self.assertEqual(['Diga "Jarvis" antes do comando: Abre o Chrome.'], self.avatar.heard_texts)
 
+    def test_a_short_interjection_may_come_before_the_wake_word(self) -> None:
+        self.use_case.execute("Ei, Jarvis, abre o Chrome.", "pc-mic-1")
+        self.use_case.execute("O Jarvis abre o Chrome.", "pc-mic-1")
+
+        self.assertEqual(1, len(self.open_app.received_commands))
+
     def test_hotkey_makes_the_wake_word_optional_for_one_phrase(self) -> None:
         self.activation.arm()
         self.use_case.execute("abre o Chrome", "pc-mic-1")
@@ -98,6 +104,42 @@ class ProcessUtteranceUseCaseTest(unittest.TestCase):
         self.use_case.execute("Jarvis, abre o Chrome", "pc-mic-1")
 
         self.assertEqual("open_app", self.open_app.received_commands[0].action)
+
+
+class CorrectionTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.now = 100.0
+        self.free_text = FixedResultAction("free_text", ActionResult.done("opened search cfg"))
+        self.use_case = ProcessUtteranceUseCase(
+            "jarvis",
+            FixedMatcher({}),
+            ActionRegistry([self.free_text]),
+            [],
+            RecordingAvatar(),
+            clock=lambda: self.now,
+        )
+        self.use_case.execute("Jarvis, no YouTube pesquise um vídeo sobre CFG.", "pc-mic-1")
+
+    def test_a_correction_right_after_goes_to_the_ai_with_the_request_it_fixes(self) -> None:
+        self.now += 10
+        outcome = self.use_case.execute("Não, Jarvis, não só CFG, tem que ser CFG do CS2.", "pc-mic-1")
+
+        self.assertIsNotNone(outcome)
+        text = self.free_text.received_commands[-1].text or ""
+        self.assertIn("no youtube pesquise um video sobre cfg", text)
+        self.assertIn("opened search cfg", text)
+        self.assertIn("tem que ser cfg do cs2", text)
+
+    def test_the_wake_word_is_optional_for_the_correction(self) -> None:
+        self.now += 5
+        self.assertIsNotNone(self.use_case.execute("É, mas você colocou só skin", "pc-mic-1"))
+
+    def test_too_late_or_not_a_correction_is_ignored_without_the_wake_word(self) -> None:
+        self.now += 5
+        self.assertIsNone(self.use_case.execute("hoje vai chover", "pc-mic-1"))
+        self.now += 60
+        self.assertIsNone(self.use_case.execute("não, tem que ser CFG do CS2", "pc-mic-1"))
+        self.assertEqual(1, len(self.free_text.received_commands))
 
 
 class SpeakerCheckTest(unittest.TestCase):

@@ -63,11 +63,24 @@ NOT_A_CITY = {
     "proxima semana",
     "minha cidade",
 }
-SEARCH_PLACE = r"(?:(?:no|na) (?:google|internet|web|youtube))"
+FULL_QUERY = (
+    "target is the whole subject the user asked for, every word kept "
+    '(asked for "cfg do cs2", target is "cfg do cs2", never just "cfg")'
+)
+SEARCH_PLACE =r"(?:(?:no|na) (?:google|internet|web|youtube))"
 SEARCH_PATTERN = re.compile(
     r"^(?P<verb>pesquisa|pesquise|pesquisar|procura|procure|procurar|busca|busque|buscar)"
     rf"(?: (?P<before>{SEARCH_PLACE}))?(?: (?:por|sobre))? (?P<query>.+?)"
     rf"(?: (?P<after>{SEARCH_PLACE}))?$"
+)
+
+VIDEO_VERBS = (
+    "abre|abra|abrir|coloca|coloque|colocar|bota|bote|poe|ponha|toca|toque|mostra|mostre|"
+    "pesquisa|pesquise|pesquisar|procura|procure|busca|busque|acha|ache|quero|queria"
+)
+VIDEO_PATTERN = re.compile(
+    rf"^(?:.*?\b(?:{VIDEO_VERBS})\b.*?\s)?(?:um |uns |o |os |algum |alguns )?videos? "
+    r"(?:de|do|da|dos|das|sobre|com) (?P<query>.+?)(?: (?:no|do|pelo) youtube)?$"
 )
 
 
@@ -90,6 +103,13 @@ def search_phrase(phrase: str) -> Command | None:
     return Command(action, target=found["query"])
 
 
+def video_phrase(phrase: str) -> Command | None:
+    """ "abre um video de cfg do cs2", "no youtube quero um video sobre skins": a YouTube
+    search with everything after "video de/sobre", never just its first word."""
+    found = VIDEO_PATTERN.match(phrase)
+    return Command("search_youtube", target=found["query"]) if found else None
+
+
 def site_phrase(phrase: str) -> Command | None:
     found = SITE_PATTERN.match(phrase)
     url = KNOWN_SITES.get(found["name"].replace(" ", "")) if found else None
@@ -108,14 +128,14 @@ def web_weather_area(
             SearchWebAction("search_web", GOOGLE_SEARCH, urls),
             SearchWebAction("search_youtube", YOUTUBE_SEARCH, urls),
         ),
-        phrase_rules=(search_phrase, site_phrase, weather_phrase),
+        phrase_rules=(search_phrase, video_phrase, site_phrase, weather_phrase),
         planner_actions=(
             PlannerAction(
                 "weather",
                 'tell the weather forecast. target is the city only if the user named one, else ""',
                 needs_target=False,
             ),
-            PlannerAction("search_web", "search the web on Google. target is the search text"),
-            PlannerAction("search_youtube", "search videos on YouTube. target is the search text"),
+            PlannerAction("search_web", f"search the web on Google. {FULL_QUERY}"),
+            PlannerAction("search_youtube", f"search videos on YouTube. {FULL_QUERY}"),
         ),
     )

@@ -1,6 +1,7 @@
 import logging
+import time
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from jarvis_agent.application.action_registry import ActionRegistry
 from jarvis_agent.application.manual_activation import ManualActivation
@@ -15,8 +16,21 @@ from jarvis_agent.domain.command_outcome import CommandOutcome
 from jarvis_agent.domain.phrase import normalize_phrase
 
 FREE_TEXT_ACTION = "free_text"
+# Said before the wake word without making the phrase about Jarvis ("não, Jarvis, ...");
+# "o" stays out so "o Jarvis abre o Chrome" (talking about him) is still ignored.
+LEAD_INS = frozenset({"nao", "e", "ei", "oi", "ok", "mas", "entao", "po", "ah", "opa"})
+# How a correction of the last request starts, after an optional wake word.
+CORRECTION_STARTS = ("nao", "na verdade", "mas ", "e mas", "errado", "eu quis dizer", "quis dizer")
+FOLLOW_UP_S = 20.0
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class _LastRequest:
+    at: float
+    phrase: str
+    detail: str
 
 
 class ProcessUtteranceUseCase:
@@ -36,7 +50,10 @@ class ProcessUtteranceUseCase:
         listeners: list[CommandOutcomeListener],
         avatar: AvatarDisplay,
         manual_activation: ManualActivation | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        self._clock = clock
+        self._last: _LastRequest | None = None
         self._wake_word = normalize_phrase(wake_word)
         self._matcher = matcher
         self._action_registry = action_registry
@@ -49,6 +66,9 @@ class ProcessUtteranceUseCase:
     ) -> CommandOutcome | None:
         """`is_owner` checks the speaker's voice; it runs only for addressed phrases."""
         phrase = self._addressed_phrase(text)
+        correction = self._correction(text) if phrase != "" else None
+        if correction is not None:
+            return self._correct(correction, phrase or normalize_phrase(text), source, is_owner)
         if phrase is None:
             # A known command without "Jarvis" first is still ignored, but never silently.
             if self._matcher.match(normalize_phrase(text)):
@@ -66,36 +86,74 @@ class ProcessUtteranceUseCase:
             return None
 
         self._avatar.heard(text)
-        request_id = f"voice:{source}"
         known_command = self._matcher.match(phrase)
         if known_command:
             self._avatar.doing(known_command.action)
         else:
             self._avatar.show(AvatarState.THINKING)
-        command = (
-            replace(known_command, request_id=request_id)
-            if known_command
-            else Command(FREE_TEXT_ACTION, request_id=request_id, text=phrase)
-        )
+        command = known_command or Command(FREE_TEXT_ACTION, text=phrase)
+        return self._run(command, phrase, source)
 
+    def _run(self, command: Command, phrase: str, source: str) -> CommandOutcome:
+        request_id = f"voice:{source}"
+        command = replace(command, request_id=request_id)
         outcome = CommandOutcome(
             request_id=request_id,
             action=command.action,
             result=self._action_registry.execute(command),
         )
+        self._last = _LastRequest(self._clock(), phrase, outcome.result.detail)
         for listener in self._listeners:
             listener.on_outcome(outcome)
         self._avatar.show(AvatarState.SPEAKING)
         return outcome
 
+    def _correction(self, text: str) -> "_LastRequest | None":
+        """The request a phrase corrects: it starts like "não, ..." or "mas ..." and comes
+        within FOLLOW_UP_S of the last command; the wake word is optional then."""
+        last = self._last
+        if last is None or self._clock() - last.at > FOLLOW_UP_S:
+            return None
+        words = normalize_phrase(text).split()
+        wake_words = self._wake_word.split()
+        if words[: len(wake_words)] == wake_words:
+            words = words[len(wake_words) :]
+        start = " ".join(words[:3])
+        return last if any(start.startswith(marker) for marker in CORRECTION_STARTS) else None
+
+    def _correct(
+        self,
+        last: "_LastRequest",
+        phrase: str,
+        source: str,
+        is_owner: Callable[[], bool] | None,
+    ) -> CommandOutcome | None:
+        if is_owner is not None and not is_owner():
+            logger.info("ignored on %s: not the owner's voice", source)
+            return None
+        self._manual_activation.consume()
+        self._avatar.heard(phrase)
+        self._avatar.show(AvatarState.THINKING)
+        # Only the AI can merge a correction with the request it fixes.
+        text = (
+            f'correcao do pedido anterior "{last.phrase}" (o que foi feito: {last.detail}). '
+            f"refaca o pedido com esta correcao: {phrase}"
+        )
+        logger.info("correction on %s of %r", source, last.phrase)
+        return self._run(Command(FREE_TEXT_ACTION, text=text), last.phrase, source)
+
     def _addressed_phrase(self, text: str) -> str | None:
         """The phrase after the wake word, or None when it was not said first.
 
-        Right after the activation hotkey the wake word is optional.
+        A short interjection may come before it ("não, Jarvis, ..."). Right after the
+        activation hotkey the wake word is optional.
         """
         words = normalize_phrase(text).split()
         wake_words = self._wake_word.split()
         manual = self._manual_activation.consume()
-        if words[: len(wake_words)] == wake_words:
-            return " ".join(words[len(wake_words) :])
+        for skip in (0, 1):
+            if skip and (not words or words[0] not in LEAD_INS):
+                break
+            if words[skip : skip + len(wake_words)] == wake_words:
+                return " ".join(words[skip + len(wake_words) :])
         return " ".join(words) if manual else None
