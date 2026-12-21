@@ -2,8 +2,8 @@
 
 > "Alexa, pede pro meu jarvis abrir o VS Code."
 
-**Control a Windows PC by voice through an Amazon Echo, with Claude choosing the
-action for free-form phrases and a closed allowlist deciding what can run.**
+**Control a Windows PC by voice — through an Amazon Echo or other input adapters —
+with the local Jarvis core as the brain and orchestrator, optional model adapters for free-form phrases, and a closed allowlist deciding what can run.**
 
 [![CI](https://github.com/MatheusPatricioo/Jarvis-Alexa/actions/workflows/ci.yml/badge.svg)](https://github.com/MatheusPatricioo/Jarvis-Alexa/actions/workflows/ci.yml)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
@@ -14,11 +14,11 @@ action for free-form phrases and a closed allowlist deciding what can run.**
 [Troubleshooting](#troubleshooting) · [Roadmap](#roadmap) ·
 [References](#reference-projects)
 
-Alexa is only the ears and the mouth. Fixed commands run directly, Claude interprets
-free-form phrases, and an agent on the PC executes the result. Jarvis answers through
+Alexa is only an optional input/output adapter — the ears and the mouth when it
+is enabled, never the brain and never required for the core to run. The local Jarvis core on the PC is the brain and orchestrator: it receives input, keeps state and context, decides the flow, validates actions against the allowlist and coordinates adapters. Fixed commands run directly in the core; free-form phrases may be routed to a replaceable model adapter. Jarvis answers through
 the Echo, in a voice different from Alexa's.
 
-**Status:** the PC agent and the Alexa skill are implemented and covered by unit tests.
+**Status:** the local core (the PC agent) and the optional Alexa skill adapter are implemented and covered by unit tests.
 Starting with Windows, the spoken confirmation when an action finishes, and the PC
 microphone are still planned. See the [roadmap](#roadmap).
 
@@ -32,24 +32,24 @@ hand. The goal is to say one phrase and have the PC set itself up.
 
 ```mermaid
 flowchart LR
-    USER([User]) -- voice --> ECHO[Echo / Alexa]
-    ECHO -- intent --> SKILL[Custom skill in the cloud]
+    USER([User]) -- voice --> ECHO[Optional Echo / Alexa adapter]
+    ECHO -- intent --> SKILL[Optional custom skill in the cloud]
     SKILL -- publishes JSON command --> BROKER[Cloud MQTT broker]
-    BROKER -- outbound connection, no open port --> AGENT[Python agent on the PC]
+    BROKER -- outbound connection, no open port --> AGENT[Local Jarvis core / orchestrator on the PC]
     AGENT -- fixed command --> ALLOW[Action allowlist]
-    AGENT -. free-form phrase .-> CLAUDE[Claude proposes one action]
+    AGENT -. free-form phrase .-> CLAUDE[Optional Claude API adapter proposes one action]
     CLAUDE -. validated tool .-> ALLOW
 ```
 
-1. **[`jarvis-skill`](jarvis-skill/README.md)** (Alexa-hosted, Python) understands the
+1. **[`jarvis-skill`](jarvis-skill/README.md)** (optional Alexa input/output adapter; Alexa-hosted, Python) understands the
    phrase, publishes a short command to the broker and answers right away, without
    waiting for the PC.
 2. **The cloud MQTT broker** is the meeting point. The PC only makes an outbound
    connection, so no router port is opened.
-3. **[`jarvis-agent`](jarvis-agent/README.md)** (Python, on the PC) runs the command only
+3. **[`jarvis-agent`](jarvis-agent/README.md)** (Python, on the PC) is the local core and orchestrator — the brain. It receives input, keeps state and context, decides the flow, coordinates adapters, and runs the command only
    if its action is in the allowlist, then publishes the result.
-4. **`jarvis-brain`** (Claude, inside the agent) handles only free-form phrases. It picks
-   one allowlisted tool and its parameter. It never runs terminal commands.
+4. **Model routing inside the local core** (`jarvis-brain` module, not a separate brain) handles only free-form phrases. Local rules and fixed commands need no model; a local model via Ollama is the planned free default when model help is needed, and the Claude API is an optional, replaceable adapter the core may call by routing for complex phrases (off, with no key, by default). The chosen model only proposes
+   one allowlisted tool and its parameter; the core validates it against the allowlist before anything runs. No model, local or external, runs free commands or grants itself permission.
 
 A command on `jarvis/pc/commands`, and the result on `jarvis/pc/events`:
 
@@ -75,16 +75,16 @@ Checked items are implemented in this repository. Unchecked items are planned.
       configured in `routines.json`
 - [ ] Game mode also closes the work apps
 
-### Claude as the brain
+### Local core and model adapters
 
-- [x] Free-form phrases become a tool choice, through tool use
-- [x] Parameters are validated by the agent's own code before anything runs
+- [x] Free-form phrases become a proposed tool choice through the optional Claude API adapter's tool use; the local core remains the brain and orchestrator
+- [x] Parameters are validated by the local core's own code (the allowlist) before anything runs; no model, local or external, grants itself permission
 - [x] A phrase with no matching action runs nothing
 - [x] Model routing: known commands run directly, with no AI call and no AI cost. Other
-      phrases go to the fast, cheap model, which escalates to the stronger one only when
-      the phrase is ambiguous or complex
-- [ ] Two input channels, same brain: the Echo in any room and the PC microphone when in
-      front of it, both going through the same agent and the same allowlist
+      phrases may go to a replaceable model adapter — today the optional Claude API adapter, fast and cheap model first, escalating to the stronger one only when
+      the phrase is ambiguous or complex. Claude is never required for the core to run; a local model via Ollama is the planned free default model adapter, not implemented yet
+- [ ] More input adapters, same local core: text, the PC microphone when in
+      front of it, the optional Echo/Alexa adapter in any room, and future channels such as a phone call, all going through the same local core and the same allowlist
 - [ ] Spoken confirmation before any destructive or irreversible action
 - [ ] Conversation with context from the PC
 
@@ -106,7 +106,7 @@ Checked items are implemented in this repository. Unchecked items are planned.
 ### Later, if it makes sense
 
 - [ ] Wake-on-LAN: turn the PC on by voice
-- [ ] Echo announcing PC events: build finished, 3D print done, long Claude task done
+- [ ] Echo announcing PC events: build finished, 3D print done, long task done (including an optional Claude task)
 - [ ] Home Assistant as a bridge to the rest of the house
 - [ ] Windows-MCP with a limited set of tools
 - [ ] Screen vision with a local model, so screenshots never leave the machine
@@ -121,7 +121,7 @@ Checked items are implemented in this repository. Unchecked items are planned.
 | MQTT broker with TLS, for example HiveMQ Cloud | Connecting the skill to the PC |
 | Two broker users | Skill: publish commands. PC: read commands, publish events |
 | Amazon developer account and an Echo on the same account | Running `jarvis-skill` |
-| Anthropic API key, optional | Free-form phrases. Fixed commands work without it |
+| Anthropic API key, optional and off by default | Only if the core routes a complex free-form phrase to the optional Claude API adapter. Fixed commands and the local core work without it |
 
 ### 1. Install the agent
 
@@ -142,7 +142,7 @@ copy routines.example.json routines.json
 ```
 
 - `.env`: the broker credentials of the PC user, and the file and folder paths on this
-  machine. The example paths point to drive `D:`. `ANTHROPIC_API_KEY` is optional.
+  machine. The example paths point to drive `D:`. `ANTHROPIC_API_KEY` is optional and off by default; it only enables the optional Claude API adapter, and the local core runs without it.
 - `apps.json`: the real path of each `.exe`. Only these programs can be opened.
 - `routines.json`: the steps of each routine.
 
@@ -163,7 +163,7 @@ With a client such as MQTT Explorer, publish this to `jarvis/pc/commands`:
 VS Code should open, and `jarvis/pc/events` should receive a `done` result. Then try
 `{ "action": "run_shell" }`: it must come back as `failed`, with nothing executed.
 
-### 5. Connect Alexa
+### 5. Connect Alexa (optional adapter)
 
 Follow the [skill deployment steps](jarvis-skill/README.md#como-subir-passo-a-passo).
 The guides inside each component are in Portuguese.
@@ -179,10 +179,10 @@ Start with **"Alexa, pede pro meu jarvis..."**. Phrases are in Brazilian Portugu
 | "modo jogo" | `start_game_mode` | Example config: Steam |
 | "bloquear o PC" | `lock_computer` | Locks the Windows screen |
 | "papai chegou" | `arrived_home` | Example config: Chrome and YouTube, with a welcome reply |
-| "quero abrir o YouTube" | `free_text` → Claude → `open_url` | Opens YouTube in the browser |
+| "quero abrir o YouTube" | `free_text` → local core routing → optional model adapter → `open_url` | Opens YouTube in the browser |
 
 Free-form phrases start with "quero", "preciso", "faz", "manda" or "pede". That is what
-routes them to Claude instead of to a fixed command.
+routes them through the local core's model routing (today, the optional Claude API adapter when enabled) instead of to a fixed command.
 
 ## Security
 
@@ -190,7 +190,7 @@ A voice assistant that controls a PC is an attack surface. The rules:
 
 - The agent only runs actions from the **allowlist**. Spoken text never becomes a
   terminal command.
-- Claude **proposes** a tool. The agent checks the tool and its parameter, then executes.
+- A model adapter only **proposes** a tool. The local core checks the tool and its parameter against the allowlist, then executes. No model, local or external, executes free commands or grants itself permission.
 - No action deletes, moves or overwrites files.
 - `open_url` only accepts `https://`. `create_project` only creates folders inside one
   fixed root, and fails if the name already exists.
@@ -199,18 +199,18 @@ A voice assistant that controls a PC is an attack surface. The rules:
   `commands` and writes to `events`. These permissions are set in the broker.
 - Passwords and the API key stay in `.env`, outside Git. No router port is opened.
 
-**What leaves the PC:** the text of free-form phrases and the names listed in `apps.json`
-go to the Claude API. Results go to the MQTT broker. Voice is processed by Alexa.
+**What leaves the PC:** only when the optional Claude API adapter is enabled and the core routes a phrase to it, the text of that free-form phrase and the names listed in `apps.json`
+go to the Claude API; with no key, nothing is sent there. Results go to the MQTT broker. Voice is processed by Alexa.
 
 ## Platform limits that shape the design
 
 - **About 8 seconds** is what a skill has to answer. That is why it publishes the command
-  and replies immediately, without waiting for the PC or Claude.
+  and replies immediately, without waiting for the PC core or any model adapter.
 - **The wake word** must be one of Amazon's options, so it cannot be "Jarvis". The skill's
   invocation name is "meu jarvis", because a single word is not accepted.
 - **A skill in development** is only available on Echos of the same account. It does not
   need to be published to the store.
-- **The PC has no speakers**, so spoken feedback always comes from the Echo.
+- **The PC has no speakers**, so spoken feedback through the Alexa adapter comes from the Echo; the local core itself does not depend on it.
 
 ## Troubleshooting
 
@@ -222,7 +222,7 @@ The agent logs to the terminal and to `jarvis-agent.log` inside `LOG_DIRECTORY`.
 | `routines file not found` | Copy `routines.example.json` and check `ROUTINES_FILE` |
 | `connection refused` in the log | Check the broker username, password and permissions |
 | `app '...' is not in the allowlist` | Add the program to `apps.json` and restart the agent |
-| `action 'free_text' is not allowed` | `ANTHROPIC_API_KEY` is empty, so free-form phrases are off |
+| `action 'free_text' is not allowed` | `ANTHROPIC_API_KEY` is empty, so the optional Claude API adapter is off; fixed commands and the local core still work |
 | `action 'start_work_setup' is not allowed` | That routine is missing from `routines.json` |
 | Jarvis says "Não consegui falar com o PC agora" | The skill could not reach the broker. Check `lambda/.env` |
 | Jarvis confirms, but nothing happens | The skill does not wait for the PC. Check that the agent is running, then its log |
@@ -250,11 +250,11 @@ Checked means the code is in this repository with unit tests.
 - [ ] **Stage 0, optional**: try the idea in 30 minutes with TRIGGERcmd.
 - [x] **Stage 1**: the PC obeys a message, without Alexa.
 - [x] **Stage 2**: first real action, `open_app`, with an allowlist and published results.
-- [x] **Stage 3**: Alexa joins, with a pt-BR custom skill and `OpenAppIntent`.
+- [x] **Stage 3**: Alexa joins as an optional input/output adapter, with a pt-BR custom skill and `OpenAppIntent`. The local core remains the brain and does not depend on it.
 - [ ] **Stage 4**: more fixed actions. Work mode, game mode and screen lock are done.
       Closing the work apps in game mode is missing.
 - [x] **Stage 5**: custom SSML voice and the "papai chegou" routine.
-- [x] **Stage 6**: Claude handles free-form phrases.
+- [x] **Stage 6**: the local core routes free-form phrases to the optional Claude API adapter, which only proposes an allowlisted action. Claude is a routed tool here, not the brain, the center of the system, or a required dependency; a local model via Ollama is the planned free default model adapter.
 - [ ] **Stage 7**: reconnection is done. Starting with Windows, the execution
       confirmation and a short portfolio video are missing.
 - [ ] **Stage 8, cinematic command center**: a full-screen Jarvis interface for the monitors, with a locked/standby state, a zoom-in activation animation, live transcription of the conversation, the action being executed and a clear result state. Voice or gesture can wake the interface and open dashboards, but never replaces Windows PIN, password or biometrics.
@@ -266,9 +266,9 @@ Checked means the code is in this repository with unit tests.
   - **Privacy and safety**: sensitive content is not dumped on the main screen; email, calendar and memory are optional sources, off until the user connects them; clicking a tool never runs a dangerous action without confirmation; the panel grants no new permission; camera/gestures are optional and off by default; and if the panel freezes, Jarvis keeps working by voice/text.
   - **Backend event contract**: the Python backend sends the interface state, voice amplitude, transcript, current action, action status, active node and active model, extending the Stage 9 visual contract. States are `idle`, `listening`, `thinking`, `speaking`, `executing`, `error` and `locked`.
   - **Suggested panel build order**: Cinema Mode; static graph of skills/tools/projects/devices; node details and connections; 3D viewing/manipulation (Object Studio); calendar/goals/status; authorized memory and search; optional integrations, with the 3D-printer integration later as an optional adapter; then gestures and multi-device scenes.
-- [ ] **Call Jarvis**: an authenticated phone-call channel, so Jarvis appears as a contact and can be called from outside the room. The call reaches the same brain and allowlist as Alexa and the PC microphone; caller identity is verified by the channel, voice alone is not authentication, and sensitive actions still require confirmation.
+- [ ] **Call Jarvis**: an authenticated phone-call channel, so Jarvis appears as a contact and can be called from outside the room. The call reaches the same local core (the brain) and allowlist as Alexa and the PC microphone; caller identity is verified by the channel, voice alone is not authentication, and sensitive actions still require confirmation.
 - [ ] **Multi-device scenes**: one command can wake the PC monitors, brighten the room lights and ask paired phones or tablets to open an approved app or play the same favorite song. Each device runs only its own allowlisted actions, reports success or failure separately, and locked phones are never bypassed: they wake and continue only after the owner unlocks them or through an operating-system feature that already authorizes the action.
-- [ ] **Stage 9 — Avatar Studio**: a customization screen with a live preview for choosing and mixing how Jarvis looks, without changing the brain, voice, memory or allowlist. The avatar is a skin over the same assistant, so swapping it never grants new actions.
+- [ ] **Stage 9 — Avatar Studio**: a customization screen with a live preview for choosing and mixing how Jarvis looks, without changing the local core (the brain), voice, memory, permissions or allowlist. The avatar is a skin over the same assistant, so swapping it never grants new actions.
   - **Visual families** (swappable): holographic orb, liquid glass, particle sphere, Circuit, Membrane, Shards, Iris and minimal marble. A future Capivara Mode may join as an optional themed variation.
   - **Customization menu**: colors, brightness/bloom, transparency, core size, particles, wireframe, rings/shells, rotation, deformation, background, voice reaction, per-state behavior, visible transcript/action, position/monitor, cinema/discreet/always-visible modes and performance/FPS/quality.
   - **Starter presets**: Jarvis Classic, Ultron, Samantha, Circuit, Membrane, Shards, Focus Mode and Cinema Mode. Presets can be duplicated, renamed, edited, exported and imported as validated JSON. A preset is data, not executable code: importing one must never run arbitrary script or grant any new permission.
@@ -286,10 +286,10 @@ Checked means the code is in this repository with unit tests.
 
 | Part | Technology |
 |---|---|
-| PC agent | Python, paho-mqtt, subprocess, Anthropic SDK |
-| Skill | Alexa-hosted, Python, ASK SDK, pt-BR |
+| Local core / orchestrator (PC agent) | Python, paho-mqtt, subprocess; Anthropic SDK only for the optional Claude API adapter |
+| Optional Alexa adapter (skill) | Alexa-hosted, Python, ASK SDK, pt-BR |
 | Broker | Managed MQTT with TLS, for example HiveMQ Cloud |
-| Brain | Claude with tool use: a fast model first, a stronger one on escalation |
+| Brain / orchestrator + model adapter | The local Jarvis core on the PC: input, state/context, flow, allowlist validation and adapter coordination. Model adapter (replaceable): Local rules first; a local model via Ollama is the planned free default. Optional Claude API adapter with tool use (fast model first, stronger one on escalation), off with no key by default |
 | Voice | SSML with an Amazon Polly pt-BR voice |
 
 ## Why this approach
@@ -298,11 +298,11 @@ Checked means the code is in this repository with unit tests.
 |---|---|---|---|
 | TRIGGERcmd (ready-made agent and skill) | Low, works in 30 min | Low | Fixed phrases. The free plan has 1 PC and 1 command per minute |
 | Home Assistant + HASS.Agent | Medium | Medium | Without Nabu Casa it needs public HTTPS on port 443 plus a Lambda. Too much infrastructure just for this |
-| **Custom skill + MQTT + Claude** | High | **High** | Everything is written from scratch, but phrases, voice and actions are fully controlled |
+| **Local core + optional Alexa skill + MQTT + optional Claude API adapter** | High | **High** | Everything is written from scratch, but phrases, voice and actions are fully controlled |
 
 ## Reference projects
 
-None of them delivers the whole package of Alexa, PC and Claude. The skill and the agent
+None of them delivers the whole package of a local core, an optional Alexa adapter and PC control. The skill and the agent
 are written here, borrowing ideas where they fit:
 
 - [codeWithNitish01/OpenUltron](https://github.com/codeWithNitish01/OpenUltron): voice
@@ -311,9 +311,9 @@ are written here, borrowing ideas where they fit:
   as a base. Ideas credited to it: an instant local path with no model call, confirmation
   before destructive actions, local screen vision, and parts of this README's structure.
   The difference here: it listens through the Echo in any room, not only in front of the
-  PC, and the brain is Claude inside an allowlist.
+  PC, and the brain is the local Jarvis core, with any model adapter kept behind its allowlist.
 - [CursorTouch/Windows-MCP](https://github.com/CursorTouch/Windows-MCP): MCP server that
-  lets Claude control Windows. Base for a later phase, always with limited tools, because
+  could let an optional Claude tool control Windows. Base for a later phase, always behind the local core's allowlist and with limited tools, because
   its access is total.
 - [awilhelmer/alexa-mqtt-skill](https://github.com/awilhelmer/alexa-mqtt-skill): the same
   idea of a skill publishing to MQTT. Old, so it is a design reference and not a base.
