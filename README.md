@@ -280,7 +280,42 @@ Checked means the code is in this repository with unit tests.
     - Samantha UI — state/voice-amplitude integration over WebSocket: https://github.com/desertcache/samantha-ui
     - Ship Notes — orb variations: https://github.com/aqualang89/shipnotes-components
     - Talking Marble — lightweight component: https://github.com/imjustinliao/Talking-Marble
-  - **Suggested build order**: MVP with one family, the main controls, four presets and local saving; then real states over WebSocket; then new families; optional gestures; monitors and cinema mode; export/import and a local gallery.
+  
+  -	**Dust	mode	reference**	(unchecked	—	reference	only,	not	implemented):
+        Matheus	wants	a	dust/particle-nebula	presence	mode	in	Avatar	Studio,	as	an	alternative	to	the	compact	orb	and	the	Orb	Ascension	deity	form.	It	is	visual	presentation	only	and	must	not	change	the	brain,	memory,	personality,	tools,	allowlist,	authentication	or	confirmation.
+      -	**Primary	reference**:	https://github.com/aqualang89/shipnotes-components	—	specifically	**Dust	Orb**:	a	moving	dust	cloud	with	an	inner	light,	five	assistant	states,	bundled	Three.js,	automatic	particle	density,	Canvas	fallback	and	MIT	license.	Adapt	selectively,	with	credit	and	the	license	notice	preserved;	do	not	import	the	whole	repository	or	unrelated	components.
+      -	**Audio	behavior	reference**	(same	repository):	**Voice	Orb**	—	12,000	WebGL	particles	reacting	to	live	microphone/page	audio;	bass	moves	the	whole	sphere,	highs	throw	sparks	from	the	edge;	idle/listening/thinking/speaking	states;	one	JavaScript	file,	no	libraries;	audio	stays	in	the	browser.	Use	it	as	a	behavior	reference	for	amplitude/frequency	mapping,	not	as	a	mandatory	dependency.
+      -	**Secondary	shader-lab	reference**:	https://github.com/abektes/lumaform-orb	—	Nebula/Gyroid	Nebula	engine	and	many	assistant-orb	shader	engines;	microphone	amplitude	reduced	locally,	but	the	pre-1.0	API	may	change.	Study	only;	do	not	adopt	it	as	a	core	dependency	without	an	audit	and	Matheus	approval.
+      -	**Required	Jarvis	states**:	idle/rest,	listening,	thinking,	speaking,	executing/tool,	error	and	muted/locked.	Dust	density,	swirl	speed,	inner	light,	expansion	and	spark	emission	change	by	state;	muted	must	be	unmistakable	and	must	stop	listening.	Speaking/listening	amplitude	comes	from	local	audio	analysis	or	a	backend	amplitude	value;	raw	audio	is	not	stored	or	sent	for	the	visual	effect.
+      -	**Performance/accessibility**:	automatic	particle	count	by	device/GPU;	a	frame-time	guard	that	reduces	particles	before	dropping	voice	responsiveness;	pause/reduce	when	hidden;	Canvas	or	static	fallback;	a	reduced-motion	option;	and	a	form	lock	so	the	user	can	stay	in	Dust,	the	compact	orb	or	Orb	Ascension	and	disable	auto-switching.
+      -	**Avatar	Studio	preset	fields**:	`mode=dust`,	palette,	density,	swirl,	inner-light	intensity,	audio	reactivity,	spark	threshold,	state	mapping	and	reduced	motion.	A	preset	remains	validated	JSON	data	only	—	no	executable	code	and	no	permission	grant.
+      -	**Dust	mode	acceptance	criteria**:
+      -	[	]	Dust	mode	is	selectable	in	Avatar	Studio.
+      -	[	]	State	changes	are	visible	without	a	label.
+      -	[	]	Voice	amplitude	moves	the	dust	without	raw-audio	storage.
+      -	[	]	The	muted	state	is	clear.
+      -	[	]	Weak-GPU	fallback	keeps	the	core	responsive.
+      -	[	]	Switching	between	Dust,	compact	orb	and	Orb	Ascension	does	not	change	permissions	or	personality.
+      -	[	]	MIT	credit/license	notice	is	preserved	for	adapted	code.
+      -	**Optional	humanoid	mode**	(unchecked	—	reference	only,	not	implemented):
+      -	A	user-selectable	Avatar	Studio	family,	off	by	default,	as	an	alternative	to	Dust,	the	compact	orb	and	Orb	Ascension.	Visual	presentation	only;	no	change	to	brain,	memory,	personality,	tools,	allowlist,	authentication	or	confirmation.	The	user	can	lock	the	form	and	disable	auto-switching.
+      -	**Desired	look**:	a	faceless	luminous	humanoid	silhouette/contour	in	neon	lines	and	particles,	with	a	smoke/energy	background	and	an	optional	purple/orange	palette	preset,	while	the	Jarvis	default	green-cyan	identity	remains	available.	Do	not	copy	a	specific	person's	likeness	or	import	a	sexualized	ready-made	avatar/model	without	a	clear	license	and	Matheus	approval.
+      -	**Transition**:	Dust	particles	gather	into	the	humanoid	contour	for	conversation,	dissolve	back	to	Dust	at	rest,	and	can	ascend	to	the	approved	Orb	Ascension	form	for	important	moments.	Transitions	must	be	interruptible	and	reduced-motion	friendly.
+      -	**Reference	1**:	https://github.com/aqualang89/shipnotes-components	—	**AI	Face	Flow**:	a	180,000	particle	stream	flows	into	a	talking	face,	turns/looks	and	dissolves	after	the	reply;	API	`beginResponse`/`setLevel`/`endResponse`;	Three.js,	about	8	MB	of	particle	data,	MIT.	Adapt	selectively	with	credit/license	notice;	do	not	import	the	whole	repository.
+      -	**Reference	2**:	https://github.com/pixiv/three-vrm/	—	a	VRM	humanoid	avatar	runtime	for	Three.js,	with	expressions,	gaze/look-at	and	spring	bones;	MIT	library.	A	model/VRM	asset	license	is	separate	and	must	be	verified	before	inclusion/redistribution.
+      -	**Reference	3**:	https://github.com/interviewflowai/talking-avatar	—	ready	female/male	3D	avatars	and	real-time	lip	sync	from	any	audio	in	the	browser;	MIT	code/model/avatars	according	to	the	repository.	Use	as	a	lip-sync/avatar	reference;	verify	the	exact	asset	terms	before	adapting.
+      -	**States**:	idle,	listening,	thinking,	speaking,	executing,	error	and	muted.	Speaking	uses	local	amplitude/viseme	data;	raw	audio	is	not	stored/sent	for	the	visual	effect.	Camera/gesture	is	optional	and	off	by	default;	face/presence	never	replaces	the	Windows	PIN/password/biometrics	or	action	confirmation.
+      -	**Performance**:	particle/model	quality	scales	by	GPU,	with	a	frame-time	guard,	pause	when	hidden	and	fallback	to	Dust/compact	orb/static	silhouette;	no	renderer	failure	may	stop	the	voice/text	core.
+      -	**Avatar	Studio	preset	fields**:	`mode=humanoid`,	model	reference,	palette,	contour	intensity,	particle	density,	dissolve	amount,	lip-sync	sensitivity,	gaze	on/off,	auto-transition	rules	and	reduced	motion.	A	preset	is	validated	JSON	only	—	no	executable	code	and	no	permission	grant.
+      -	**Humanoid	mode	acceptance	criteria**:
+      -	[	]	Humanoid	mode	is	selectable	as	an	optional	mode.
+      -	[	]	Dust-to-humanoid	dissolve	works.
+      -	[	]	Lip	sync	follows	TTS	amplitude/viseme.
+      -	[	]	The	muted	state	is	clear.
+      -	[	]	Weak-GPU	fallback	works.
+      -	[	]	Model	and	code	licenses	are	recorded.
+      -	[	]	Switching	form	does	not	change	permissions	or	personality.
+      - **Suggested build order**: MVP with one family, the main controls, four presets and local saving; then real states over WebSocket; then new families; optional gestures; monitors and cinema mode; export/import and a local gallery.
 
 - [ ] **Stage 10 — Orb Ascension / deity form**: an advanced visual mode where the spherical Jarvis orb evolves from a compact core into a complete, deity-like presence. This extends Stage 9 Avatar Studio; it is not a realistic human avatar and not a new brain. The local Jarvis core remains the brain/orchestrator, the model remains replaceable, and the allowlist still validates every real action. Ascension is presentation only: it must not change memory, personality, permissions, tools, authentication or confirmation rules.
   - **Form progression**: design the avatar as a transformation ladder, not a single static model: (1) compact orb/core for Focus Mode; (2) expanded orb with rings, shells, particles and orbiting nodes for Panel Mode; (3) ascended form where the core opens into a luminous upper-body/deity silhouette made of light, particles, wireframe, glass or energy, with the orb remaining visible as the heart/core; (4) full cinematic presence for major moments, filling the screen with halo, wings/rings, orbiting glyphs/nodes and the command graph around it. The user can lock any form, disable auto-ascension, or return instantly to the compact orb.
@@ -343,8 +378,27 @@ The preset is data-only: it does not change the brain, memory, permissions, allo
 | Local core / orchestrator (PC agent) | Python, paho-mqtt, subprocess; Anthropic SDK only for the optional Claude API adapter |
 | Optional Alexa adapter (skill) | Alexa-hosted, Python, ASK SDK, pt-BR |
 | Broker | Managed MQTT with TLS, for example HiveMQ Cloud |
-| Brain / orchestrator + model adapter | The local Jarvis core on the PC: input, state/context, flow, allowlist validation and adapter coordination. Model adapter (replaceable): Local rules first; a local model via Ollama is the planned free default. Optional Claude API adapter with tool use (fast model first, stronger one on escalation), off with no key by default |
+| Brain / orchestrator + model adapter | The local Jarvis core on the PC: input, state/context, flow, allowlist validation and adapter coordination. Model adapter	(replaceable): Local rules first; a local model via Ollama is the planned free default. Optional Claude API adapter with tool use (fast model first, stronger one on escalation), off with no key by default |
 | Voice | SSML with an Amazon Polly pt-BR voice |
+
+
+###	Local	voice	studio	adapter	reference	(unchecked	—	reference	only,	not	implemented)
+-	**Purpose**:	Jarvis	needs	a	real	local	voice	path	so	the	project	is	not	voiceless.	VoiceStudio	is	a	candidate	local	TTS/voice	studio	adapter,	not	the	brain	and	not	a	permission	layer.	The	local	core	remains	the	orchestrator,	Alexa	is	an	optional	adapter,	Ollama	is	the	planned	free	default,	the	Claude	API	is	an	optional	routed	tool,	and	the	allowlist	validates	actions.
+-	**Reference**:	https://github.com/debpalash/VoiceStudio	—	fully	local	voice	cloning,	voice	design,	video	dubbing,	dictation,	transcription	and	audiobook	creation,	a	646-language	catalogue,	multiple	TTS/ASR	engines,	and	Windows/macOS/Linux/Docker	support.	Treat	646	as	a	catalogue/model	claim;	pt-BR	quality	must	be	measured,	not	assumed.
+-	**Integration	design**:	the	Jarvis	core	sends	text	+	voice	profile	+	emotion/style	parameters	to	a	local	VoiceStudio/API/MCP	adapter	if	available	and	audited;	it	receives	an	audio	stream/file	plus	amplitude/viseme	timing	for	Dust/humanoid/Orb	lip	sync.	The	adapter	must	be	replaceable	with	Piper/other	local	TTS	and	optional	cloud	TTS.	No	raw	microphone	audio	leaves	the	machine	for	the	visual	effect	or	TTS	unless	the	user	explicitly	enables	a	cloud	provider.
+-	**Voice	profile**:	an	original	fictional	Jarvis	voice	designed	from	parameters,	or	cloned	only	from	Matheus's	own	voice	or	a	voice	with	explicit	permission.	Do	not	clone	third-party/celebrity	voices.	Store	reference	clips	locally,	label	provenance/consent,	and	allow	delete/export.
+-	**License	guardrails**:	the	VoiceStudio	app	is	AGPL-3.0;	model	weights	have	separate	licenses	and	the	default	OmniVoice	weights	are	CC-BY-NC	non-commercial.	Before	bundling,	redistributing,	monetizing	or	using	it	in	client/commercial	work,	audit	the	app	license,	each	engine/model	license,	voice	consent	and	output	rights.	Prefer	calling	it	as	an	external	local	adapter	rather	than	vendoring	code	until	the	license	review	and	Matheus	approval.
+-	**Evaluation	before	adoption**:	pt-BR	intelligibility/pronunciation,	first-audio	latency	and	realtime	factor	on	the	RTX	4060,	VRAM/RAM,	streaming/chunking,	interruption/barge-in,	emotion/style	control,	long-form	stability,	install/update	reliability,	offline	operation,	API/MCP	stability,	and	fallback	to	Piper	when	VoiceStudio/model	is	unavailable.
+-	**Safety**:	the	TTS	adapter	cannot	execute	tools,	change	personality	permissions,	or	speak	confirmations	that	bypass	core	validation.	The	muted/locked	state	stops	listening	and	speaking	according	to	the	user	setting.	Generated	voice	must	be	labeled	as	synthetic	where	disclosure	is	required.
+-	**VoiceStudio	acceptance	criteria**:
+-	[	]	Local	Jarvis	speaks	pt-BR	offline.
+-	[	]	First-audio	latency	is	measured.
+-	[	]	Amplitude/viseme	drives	the	avatar.
+-	[	]	Interruption	works.
+-	[	]	Voice	profile	provenance/consent	is	recorded.
+-	[	]	The	license	matrix	is	recorded.
+-	[	]	Fallback	TTS	works.
+-	[	]	No	cloud/key	is	required	for	the	default	path.
 
 ## Why this approach
 
