@@ -22,4 +22,8 @@ class ActionArea:
 
 def build_areas(environment: Mapping[str, str]) -> list[ActionArea]:
     """Every area, in the order their phrase rules are tried."""
-    return []
+    from jarvis_agent.areas.system import build_system_area  # each area imports ActionArea
+
+    return [
+        build_system_area(environment),
+    ]
