@@ -152,6 +152,19 @@ class WebWeatherBatteryTest(unittest.TestCase):
                     ["https://www.youtube.com/results?search_query=lo+fi"], self.urls.opened_urls
                 )
 
+    def test_youtube_then_a_search_stays_on_youtube_without_ai(self) -> None:
+        path = self.build()
+        kpop = "https://www.youtube.com/results?search_query=k+pop"
+
+        path.say("agora eu quero que você abra o YouTube")
+        # The follow-up needs no "Jarvis" and lands on the site just opened.
+        path.use_case.execute("Agora faça uma pesquisa sobre K-pop.", "pc-mic-1")
+        path.say("abre o YouTube e pesquisa sobre K-pop")
+
+        self.assertEqual(["https://www.youtube.com"], path.urls.opened_urls)
+        self.assertEqual([kpop, kpop], self.urls.opened_urls)
+        self.assertFalse(path.asked_ai)
+
     def test_video_requests_search_youtube_with_the_whole_subject_without_ai(self) -> None:
         path = self.build()
         for phrase, query in (

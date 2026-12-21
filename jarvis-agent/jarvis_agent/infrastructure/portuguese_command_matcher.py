@@ -11,6 +11,22 @@ POLITENESS = re.compile(
     r"^(?:(?:voce |tu )?(?:pode|poderia|podia|consegue|conseguiria) |por favor )+"
     r"|\b(?:pra mim|para mim|por favor)\b"
 )
+# "agora eu quero que voce abra o youtube" is the order "abra o youtube".
+PREAMBLE = re.compile(
+    r"^(?:agora |entao |e |ai |dai )?"
+    r"(?:(?:eu )?(?:quero|queria|preciso|gostaria) (?:que )?(?:voce |tu )?)?"
+)
+# "faca uma pesquisa sobre x" is "pesquisa sobre x".
+SEARCH_REQUEST = re.compile(r"\b(?:faca|faz|fazer|faco) (?:uma |a )?(?:pesquisa|busca)\b")
+
+
+def plain_request(phrase: str) -> str:
+    """The order itself, without politeness or "agora eu quero que voce" before it."""
+    phrase = " ".join(POLITENESS.sub(" ", phrase).split())
+    phrase = SEARCH_REQUEST.sub("pesquisa", PREAMBLE.sub("", phrase, count=1))
+    return phrase.strip()
+
+
 ARTICLE = r"(?:o |a |os |as |um |uma )?"
 OPEN_PATTERN = re.compile(rf"^{OPEN_VERBS} {ARTICLE}(?P<name>.+)$")
 SITE_PATTERN = re.compile(r"^(?:site |pagina )(?:do |da |de )?(?P<site>.+)$")
@@ -78,7 +94,7 @@ class PortugueseCommandMatcher:
             return project_command
         phrase = normalize_phrase(phrase.replace(" ponto ", "."))
         # "pode abrir o chrome pra mim" is the same order as "abre o chrome".
-        phrase = " ".join(POLITENESS.sub(" ", phrase).split())
+        phrase = plain_request(phrase)
         for rule in self._rules:
             if command := rule(phrase):
                 return command
@@ -110,7 +126,7 @@ class PortugueseCommandMatcher:
     def _open_in_project(self, phrase: str) -> Command | None:
         """ "abre o godot na capivara ...": an app opened on a project wins over the project
         and area phrases."""
-        phrase = " ".join(POLITENESS.sub(" ", normalize_phrase(phrase)).split())
+        phrase = plain_request(normalize_phrase(phrase))
         opened = OPEN_PATTERN.match(phrase)
         command = self._app_with_rest(opened["name"]) if opened else None
         place = ON_PROJECT.search(command.text or "") if command else None
@@ -120,7 +136,7 @@ class PortugueseCommandMatcher:
 
     def _open_project(self, phrase: str) -> Command | None:
         """ "abre o projeto jarvis": the project in the owner's editor (PhpStorm)."""
-        found = OPEN_PROJECT.match(" ".join(POLITENESS.sub(" ", normalize_phrase(phrase)).split()))
+        found = OPEN_PROJECT.match(plain_request(normalize_phrase(phrase)))
         if not self._editor or not found or not matching_projects(found["name"], self._projects):
             return None
         return Command("open_app_context", target=self._editor, text=f"no projeto {found['name']}")

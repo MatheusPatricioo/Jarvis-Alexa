@@ -75,11 +75,15 @@ FULL_QUERY = (
     "target is the whole subject the user asked for, every word kept "
     '(asked for "cfg do cs2", target is "cfg do cs2", never just "cfg")'
 )
-SEARCH_PLACE =r"(?:(?:no|na) (?:google|internet|web|youtube))"
+SEARCH_PLACE = r"(?:(?:no|na) (?:google|internet|web|youtube))"
 SEARCH_PATTERN = re.compile(
     r"^(?P<verb>pesquisa|pesquise|pesquisar|procura|procure|procurar|busca|busque|buscar)"
-    rf"(?: (?P<before>{SEARCH_PLACE}))?(?: (?:por|sobre))? (?P<query>.+?)"
+    rf"(?: (?P<before>{SEARCH_PLACE}))?(?: (?:por|sobre|de))? (?P<query>.+?)"
     rf"(?: (?P<after>{SEARCH_PLACE}))?$"
+)
+OPEN_YOUTUBE_FIRST = re.compile(
+    r"^(?:abre|abra|abrir|entra|entre) (?:o |no )?youtube (?:e |e ai |e la |pra |para )?"
+    r"(?P<search>(?:pesquisa|pesquise|procura|procure|busca|busque) .+)$"
 )
 
 VIDEO_VERBS = (
@@ -100,6 +104,9 @@ def weather_phrase(phrase: str) -> Command | None:
 
 
 def search_phrase(phrase: str) -> Command | None:
+    # "abre o youtube e pesquisa x" is one order: the search on YouTube.
+    if opened := OPEN_YOUTUBE_FIRST.match(phrase):
+        phrase = f"{opened['search']} no youtube"
     found = SEARCH_PATTERN.match(phrase)
     if not found:
         return None

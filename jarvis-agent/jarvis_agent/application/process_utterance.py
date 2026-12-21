@@ -30,6 +30,7 @@ EDIT_WORDS = frozenset({"edita", "edite", "editar", "muda", "mude", "mudar", "tr
                         "trocar", "altera", "altere", "alterar"})  # fmt: skip
 SEARCH_WORDS = frozenset({"pesquisa", "busca", "procura", "video", "videos"})
 FOLLOW_UP_S = 60.0
+YOUTUBE = "youtube.com"
 
 logger = logging.getLogger(__name__)
 
@@ -98,7 +99,7 @@ class ProcessUtteranceUseCase:
             return None
 
         self._avatar.heard(text)
-        known_command = self._matcher.match(phrase)
+        known_command = self._on_open_site(self._matcher.match(phrase))
         if known_command:
             self._avatar.doing(known_command.action)
         else:
@@ -119,6 +120,20 @@ class ProcessUtteranceUseCase:
             listener.on_outcome(outcome)
         self._avatar.show(AvatarState.SPEAKING)
         return outcome
+
+    def _on_open_site(self, command: Command | None) -> Command | None:
+        """ "abre o youtube" then "agora pesquisa x": the search goes to the site just opened."""
+        last = self._last
+        recent = last is not None and self._clock() - last.at <= FOLLOW_UP_S
+        if (
+            command
+            and command.action == "search_web"
+            and recent
+            and last
+            and YOUTUBE in last.detail
+        ):
+            return replace(command, action="search_youtube")
+        return command
 
     def _correction(self, text: str) -> "_LastRequest | None":
         """The request a phrase corrects: it starts like "não, ..." or "mas ..." and comes
