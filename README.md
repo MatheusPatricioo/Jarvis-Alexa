@@ -312,6 +312,30 @@ Matheus approved the included reference image as the exact visual target for the
 
 The preset is data-only: it does not change the brain, memory, permissions, allowlist, Windows authentication, or action confirmation.
 
+- [ ] **Stage 11 — Command center operations**: Make Jarvis operable as a product, not only a cinematic presence. The local core remains the brain and orchestrator, Alexa stays an optional adapter, Ollama is the planned free default model path, and the Claude API is an optional routed tool rather than the brain. As everywhere else in this roadmap, the model only proposes and the core validates every proposal against the allowlist before anything runs.
+  - **Clear presence state**: Show one explicit state at a time — `idle`, `listening`, `thinking`, `speaking`, `executing`, `error`, `locked`, or `muted` — with a readable label and a matching visual change inside the approved Orb Ascension deity form (see the approved visual target above), never by replacing that form with a simpler orb. `muted` must be unmistakable at a glance and privacy-preserving: while muted, Jarvis is visibly not listening and the microphone path stays off until Matheus unmutes it.
+  - **Command palette**: One search/ask field over a searchable command list generated from the allowlist and the installed adapters. Each command shows its description, required permission, confirmation level, estimated cost and latency when known, and its last result. Running a command from the palette goes through the same core validation, confirmation, and logging as a voice command; there is no free terminal command from the palette.
+  - **Plugin / tool center**: A panel inside Jarvis to enable or disable adapters and plugins, showing health, version, permissions requested, data accessed, cost, last error, and whether an update is available. Installing or updating a third-party plugin or skill requires explicit approval, a pinned version, and a readable diff or changelog, with no remote installer script run without verification. A plugin cannot grant itself permission or bypass the allowlist, and the dashboard stays inside Jarvis instead of scattering across browser pages.
+  - **Briefing (optional)**: An optional daily briefing built only from connected sources: agenda, email that requires action, weather or news only if those sources are enabled, goals and reminders, and system alerts. Sources stay off until connected, sensitive content is not dumped on the main screen, and the briefing is summary first with details on click. It never sends or acts on anything without confirmation, and it stays a compact summary rather than competing with the presence.
+  - **System and cost monitor**: Show CPU, RAM, GPU and VRAM, network and disk, Ollama and model status, latency by stage (wake, VAD, STT, model, tool, TTS), and tokens and cost by provider, tool, day, and month, with budget alerts. The local/free path is clearly separated from the paid API path, and every metric is measured rather than decorative.
+  - **Onboarding and health checklist**: Check microphone, speakers, camera (optional and off by default), local model, wake word, Alexa (optional), API keys in secure storage, allowlist loaded, printer (optional), and backup/export of settings. Each item shows ready, missing, or error, with a fix action. Camera or presence convenience never replaces Windows PIN, password, or biometrics, and never replaces action confirmation.
+  - **Profile and persona screen**: Edit the personality profile, voice, verbosity, swearing and tone, nickname, avatar preset, and form lock or auto-ascension. Personality changes tone only, never permissions, and presets are validated JSON data only.
+  - **Layout rules**: Cinema Mode is presence-first with minimal state and briefing; Panel Mode shows the graph plus command palette, plugin, cost, and health information; Focus Mode keeps only a discreet status. Avoid a cluttered widget wall and a generic liquid-glass look, and do not let secondary information compete with the presence. The approved Orb Ascension reference above remains the visual target.
+  - **Acceptance criteria** (all unchecked until proven in use):
+    - [ ] A command can be found in the palette and run only through allowlist validation.
+    - [ ] A disabled plugin cannot execute.
+    - [ ] Cost and latency are visible per action.
+    - [ ] The briefing uses only connected sources.
+    - [ ] Onboarding identifies a missing microphone, model, or key.
+    - [ ] The muted state visibly stops listening.
+    - [ ] Editing the persona does not change permissions.
+    - [ ] A renderer failure does not stop the voice/text core.
+  - **References for Claude (study only)**: These are references to study, not dependency approval. Do not import or copy a whole product or its code without a license, maintenance, security, and cost review plus Matheus's approval.
+    - Raycast — https://www.raycast.com/
+    - Home Assistant dashboards — https://www.home-assistant.io/dashboards/
+    - Grafana — https://grafana.com/docs/grafana/latest/
+    - OpenTelemetry — https://opentelemetry.io/docs/
+
 ## Stack
 
 | Part | Technology |
