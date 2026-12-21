@@ -1,4 +1,4 @@
-"""System area: time and date, volume, lock variants, terminal, Windows settings.
+"""System area: time and date, volume, lock variants, terminal, Windows settings, cleanup.
 
 Risky steps (a spoken command, admin rights) go through the ConfirmationGate; its policies
 come from CONFIRM_SENSITIVE / CONFIRM_DESTRUCTIVE / CONFIRM_ELEVATED.
@@ -8,6 +8,7 @@ import re
 from collections.abc import Mapping
 
 from jarvis_agent.application.actions.open_settings import PAGES, OpenSettingsAction, find_page
+from jarvis_agent.application.actions.optimize_pc import OptimizePcAction, PcCleaner
 from jarvis_agent.application.actions.set_volume import SetVolumeAction, VolumeControl
 from jarvis_agent.application.actions.tell_time import Clock, TellTimeAction
 from jarvis_agent.application.actions.terminal import (
@@ -23,6 +24,7 @@ from jarvis_agent.infrastructure.message_box_confirmer import MessageBoxConfirme
 from jarvis_agent.infrastructure.model_action_planner import PlannerAction
 from jarvis_agent.infrastructure.portuguese_command_matcher import PhraseRule
 from jarvis_agent.infrastructure.webbrowser_url_opener import WebbrowserUrlOpener
+from jarvis_agent.infrastructure.windows_pc_cleaner import WindowsPcCleaner
 from jarvis_agent.infrastructure.windows_terminal import WindowsTerminal
 from jarvis_agent.infrastructure.windows_volume import WindowsMediaKeyVolume
 
@@ -104,7 +106,18 @@ def _settings(phrase: str) -> Command | None:
     return None
 
 
-RULES: tuple[PhraseRule, ...] = (_time, _lock, _volume, _terminal, _settings)
+OPTIMIZE = re.compile(
+    r"^(?:otimiza|otimizar|otimize|limpa|limpar|limpe|faz uma limpeza n)(?:o|a)? "
+    r"(?:(?:o |a )?(?:pc|computador|maquina)|(?:os )?arquivos temporarios|(?:o )?cache)$"
+    r"|^(?:esvazia|esvaziar|esvazie|limpa|limpar) a lixeira$"
+)
+
+
+def _optimize(phrase: str) -> Command | None:
+    return Command("optimize_pc") if OPTIMIZE.match(phrase) else None
+
+
+RULES: tuple[PhraseRule, ...] = (_time, _lock, _volume, _terminal, _settings, _optimize)
 
 
 def _volume_target(target: str) -> bool:
@@ -118,6 +131,8 @@ PLANNER_ACTIONS = (
                   "or a level from 0 to 100", _volume_target),
     PlannerAction("lock_computer", "lock the computer screen. target is \"\"",
                   needs_target=False),
+    PlannerAction("optimize_pc", "delete temporary files and caches and empty the recycle "
+                  "bin; the owner is asked first. target is \"\"", needs_target=False),
     PlannerAction("open_terminal", "open a terminal window. target is \"\"", needs_target=False),
     # No run_in_terminal here: a command the model invents must never run; only the
     # owner's exact words ("roda o comando ... no terminal") do.
@@ -135,6 +150,7 @@ def build_system_area(
     volume: VolumeControl | None = None,
     terminal: Terminal | None = None,
     settings_opener: UrlOpener | None = None,
+    cleaner: PcCleaner | None = None,
 ) -> ActionArea:
     """`gate` defaults to a Yes/No box until the voice confirmer replaces it."""
     gate = gate or ConfirmationGate(MessageBoxConfirmer("Jarvis"), load_policies(environment))
@@ -148,6 +164,7 @@ def build_system_area(
             RunInTerminalAction(terminal, gate, elevated=False),
             RunInTerminalAction(terminal, gate, elevated=True),
             OpenSettingsAction(settings_opener or WebbrowserUrlOpener()),
+            OptimizePcAction(cleaner or WindowsPcCleaner(), gate),
         ),
         phrase_rules=RULES,
         planner_actions=PLANNER_ACTIONS,
