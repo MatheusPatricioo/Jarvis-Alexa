@@ -257,6 +257,9 @@ Checked means the code is in this repository with unit tests.
 - [x] **Stage 6**: Claude handles free-form phrases.
 - [ ] **Stage 7**: reconnection is done. Starting with Windows, the execution
       confirmation and a short portfolio video are missing.
+- [ ] **Stage 8, cinematic command center**: a full-screen Jarvis interface for the monitors, with a locked/standby state, a zoom-in activation animation, live transcription of the conversation, the action being executed and a clear result state. Voice or gesture can wake the interface and open dashboards, but never replaces Windows PIN, password or biometrics.
+- [ ] **Call Jarvis**: an authenticated phone-call channel, so Jarvis appears as a contact and can be called from outside the room. The call reaches the same brain and allowlist as Alexa and the PC microphone; caller identity is verified by the channel, voice alone is not authentication, and sensitive actions still require confirmation.
+- [ ] **Multi-device scenes**: one command can wake the PC monitors, brighten the room lights and ask paired phones or tablets to open an approved app or play the same favorite song. Each device runs only its own allowlisted actions, reports success or failure separately, and locked phones are never bypassed: they wake and continue only after the owner unlocks them or through an operating-system feature that already authorizes the action.
 
 ## Stack
 
