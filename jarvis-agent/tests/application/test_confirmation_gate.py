@@ -41,3 +41,15 @@ class ConfirmationGateTest(unittest.TestCase):
         self.assertEqual(Policy.ASK, load_policies({})[Risk.DESTRUCTIVE])
         with self.assertRaises(ValueError):
             load_policies({"CONFIRM_DESTRUCTIVE": "talvez"})
+
+    def test_destructive_and_admin_steps_can_never_skip_the_question(self) -> None:
+        for risk in (Risk.DESTRUCTIVE, Risk.ELEVATED):
+            with self.subTest(risk=risk):
+                with self.assertRaises(ValueError):
+                    load_policies({f"CONFIRM_{risk.upper()}": "allow"})
+                with self.assertRaises(ValueError):
+                    ConfirmationGate(FixedConfirmer(True), {risk: Policy.ALLOW})
+                confirmer = FixedConfirmer(answer=False)
+
+                self.assertFalse(ConfirmationGate(confirmer).allows(risk, "apagar?"))
+                self.assertEqual(["apagar?"], confirmer.questions)

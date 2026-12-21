@@ -6,6 +6,7 @@ from jarvis_agent.domain.audio_clip import SAMPLE_RATE, AudioClip
 
 FRAME_MS = 30
 FRAME_BYTES = SAMPLE_RATE * FRAME_MS // 1000 * 2
+PRE_ROLL_MS = 300
 
 
 class SpeechSegmenter:
@@ -27,7 +28,7 @@ class SpeechSegmenter:
         silence_ms: int = 700,
         min_speech_ms: int = 300,
         max_clip_s: int = 15,
-        pre_roll_ms: int = 300,
+        pre_roll_ms: int = PRE_ROLL_MS,
         on_speech_start: Callable[[], None] = lambda: None,
         on_speech_dropped: Callable[[], None] = lambda: None,
         on_level: Callable[[float], None] = lambda rms: None,

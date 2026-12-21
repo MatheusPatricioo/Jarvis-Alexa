@@ -8,8 +8,8 @@ from jarvis_agent.domain.errors import AppCloseError
 class CloseAppAction:
     """Closes an allowlisted app: politely (like its X button), or killed when `force`.
 
-    A polite close lets the app ask to save, so it is only SENSITIVE; a kill can lose
-    unsaved work, so it is DESTRUCTIVE and the owner is asked first.
+    Both are DESTRUCTIVE, so the owner is always asked first (his rule: closing apps and
+    ending processes never happens without his "sim"); a kill also warns of lost work.
     """
 
     def __init__(
@@ -32,11 +32,10 @@ class CloseAppAction:
             return ActionResult.failed(f"fechar '{app}': não é um programa da minha lista")
 
         if self._force:
-            risk, question = Risk.DESTRUCTIVE, f"Forçar o fechamento do {app}? "
-            question += "O que não foi salvo se perde. Confirma?"
+            question = f"Forçar o fechamento do {app}? O que não foi salvo se perde. Confirma?"
         else:
-            risk, question = Risk.SENSITIVE, f"Fechar o {app}? Confirma?"
-        if not self._gate.allows(risk, question):
+            question = f"Fechar o {app}? Confirma?"
+        if not self._gate.allows(Risk.DESTRUCTIVE, question):
             return ActionResult.reply(f"Tudo bem, não fechei o {app}.")
 
         try:

@@ -56,6 +56,64 @@ def load_speaker_settings(environment: Mapping[str, str]) -> SpeakerSettings:
     )
 
 
+TTS_ENGINES = ("piper", "sapi")
+# Long answers stay on screen; the voice reads the first sentences.
+DEFAULT_TTS_MAX_CHARS = "400"
+# Echo of the speakers in the room after Jarvis stops; not measured, a safe margin.
+DEFAULT_TTS_ECHO_TAIL_MS = "400"
+
+
+@dataclass(frozen=True)
+class TtsSettings:
+    enabled: bool
+    engine: str
+    """piper (TTS_MODEL_DIR, better voice) or sapi (a Windows voice, nothing to download)."""
+    model_directory: Path | None
+    voice_name: str
+    speed: float
+    volume: float
+    max_chars: int
+    echo_tail_ms: int
+
+
+def _number(
+    environment: Mapping[str, str], name: str, default: str, low: float, high: float
+) -> float:
+    raw = environment.get(name) or default
+    try:
+        value = float(raw)
+    except ValueError:
+        value = low - 1
+    if not low <= value <= high:
+        raise ConfigError(f"{name} must be a number from {low:g} to {high:g}, not {raw!r}")
+    return value
+
+
+def load_tts_settings(environment: Mapping[str, str]) -> TtsSettings:
+    """TTS=on|off (on); TTS_ENGINE=piper|sapi (piper when TTS_MODEL_DIR is set)."""
+    enabled = (environment.get("TTS") or "on").strip().lower()
+    if enabled not in ("on", "off"):
+        raise ConfigError("TTS must be on or off")
+    model = environment.get("TTS_MODEL_DIR") or None
+    engine = (environment.get("TTS_ENGINE") or ("piper" if model else "sapi")).strip().lower()
+    if engine not in TTS_ENGINES:
+        raise ConfigError(f"TTS_ENGINE takes {', '.join(TTS_ENGINES)}")
+    if enabled == "on" and engine == "piper" and model is None:
+        raise ConfigError("TTS_ENGINE=piper needs TTS_MODEL_DIR (the Piper voice folder)")
+    return TtsSettings(
+        enabled=enabled == "on",
+        engine=engine,
+        model_directory=Path(model) if model else None,
+        voice_name=environment.get("TTS_VOICE") or "Maria",
+        speed=_number(environment, "TTS_SPEED", "1.0", 0.5, 2.0),
+        volume=_number(environment, "TTS_VOLUME", "1.0", 0.0, 1.0),
+        max_chars=int(_number(environment, "TTS_MAX_CHARS", DEFAULT_TTS_MAX_CHARS, 40, 4000)),
+        echo_tail_ms=int(
+            _number(environment, "TTS_ECHO_TAIL_MS", DEFAULT_TTS_ECHO_TAIL_MS, 0, 3000)
+        ),
+    )
+
+
 @dataclass(frozen=True)
 class VoiceConfig:
     apps_file: Path
@@ -87,6 +145,7 @@ class VoiceConfig:
     project_permission_mode: str
     project_task_timeout_s: float
     speaker: SpeakerSettings
+    tts: TtsSettings
 
 
 def load_voice_config(environment: Mapping[str, str]) -> VoiceConfig:
@@ -164,4 +223,5 @@ def load_voice_config(environment: Mapping[str, str]) -> VoiceConfig:
         project_permission_mode=permission_mode,
         project_task_timeout_s=int(timeout_min) * 60.0,
         speaker=load_speaker_settings(environment),
+        tts=load_tts_settings(environment),
     )

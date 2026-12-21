@@ -18,8 +18,11 @@ class MergedClips:
     that loop waits for a spoken answer, the action reads the next clip itself (ClipChannel).
     """
 
-    def __init__(self, streams: list[ClipStream]) -> None:
+    def __init__(
+        self, streams: list[ClipStream], keep: Callable[[AudioClip], bool] | None = None
+    ) -> None:
         self._streams = streams
+        self._keep = keep
         self._clips: queue.Queue[AudioClip] = queue.Queue()
         self._start_once = threading.Lock()
         self._started = False
@@ -56,10 +59,15 @@ class MergedClips:
     def _pump(self, stream: ClipStream) -> None:
         try:
             for clip in stream():
-                self._clips.put(clip)
+                if self._keep is None or self._keep(clip):
+                    self._clips.put(clip)
+                else:
+                    logger.info("dropped a clip on %s: Jarvis was speaking", clip.source)
         except Exception:
             logger.exception("an audio source stopped")
 
 
-def merge_audio_sources(streams: list[ClipStream]) -> MergedClips:
-    return MergedClips(streams)
+def merge_audio_sources(
+    streams: list[ClipStream], keep: Callable[[AudioClip], bool] | None = None
+) -> MergedClips:
+    return MergedClips(streams, keep)

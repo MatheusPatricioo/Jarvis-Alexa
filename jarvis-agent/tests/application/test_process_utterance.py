@@ -62,6 +62,23 @@ class ProcessUtteranceUseCaseTest(unittest.TestCase):
         self.assertEqual([], self.free_text.received_commands)
         self.assertEqual([], self.listener.outcomes)
 
+    def test_waking_him_up_opens_the_window_for_the_next_phrase(self) -> None:
+        # The demo: "Jarvis, acorda" went to the AI (77 s) and the command after it,
+        # said without "Jarvis", was ignored.
+        for wake_up in ("Jarvis, acorda!", "Acorda, Jarvis.", "Jarvis, tá aí?", "Bom dia, Jarvis"):
+            with self.subTest(wake_up=wake_up):
+                self.assertIsNone(self.use_case.execute(wake_up, "pc-mic-1"))
+                outcome = self.use_case.execute("Abre o Chrome.", "pc-mic-1")
+
+                self.assertIsNotNone(outcome)
+        self.assertEqual(4, len(self.open_app.received_commands))
+        self.assertEqual([], self.free_text.received_commands)
+
+    def test_a_command_after_acorda_jarvis_runs_at_once(self) -> None:
+        self.use_case.execute("Acorda Jarvis, abre o Chrome", "pc-mic-1")
+
+        self.assertEqual(1, len(self.open_app.received_commands))
+
     def test_avatar_shows_the_phrase_and_the_known_action_running(self) -> None:
         self.use_case.execute("Jarvis, abre o Chrome.", "phone")
 
@@ -84,7 +101,9 @@ class ProcessUtteranceUseCaseTest(unittest.TestCase):
         self.use_case.execute("hoje vai chover", "pc-mic-1")
 
         self.assertEqual([], self.open_app.received_commands)
-        self.assertEqual(['Diga "Jarvis" antes do comando: Abre o Chrome.'], self.avatar.heard_texts)
+        self.assertEqual(
+            ['Diga "Jarvis" antes do comando: Abre o Chrome.'], self.avatar.heard_texts
+        )
 
     def test_a_short_interjection_may_come_before_the_wake_word(self) -> None:
         self.use_case.execute("Ei, Jarvis, abre o Chrome.", "pc-mic-1")
@@ -122,7 +141,9 @@ class CorrectionTest(unittest.TestCase):
 
     def test_a_correction_right_after_goes_to_the_ai_with_the_request_it_fixes(self) -> None:
         self.now += 10
-        outcome = self.use_case.execute("Não, Jarvis, não só CFG, tem que ser CFG do CS2.", "pc-mic-1")
+        outcome = self.use_case.execute(
+            "Não, Jarvis, não só CFG, tem que ser CFG do CS2.", "pc-mic-1"
+        )
 
         self.assertIsNotNone(outcome)
         text = self.free_text.received_commands[-1].text or ""

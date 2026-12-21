@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Protocol
@@ -9,6 +9,7 @@ from jarvis_agent.domain.avatar_state import AvatarState
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.command_outcome import CommandOutcome
 from jarvis_agent.domain.pilot import PilotStep, Screen, ScreenControl
+from jarvis_agent.domain.speech import SpokenAudio
 from jarvis_agent.domain.weather import Forecast
 
 
@@ -160,6 +161,29 @@ class AvatarDisplay(Protocol):
 
     def doing(self, action: str) -> None:
         """An action started running (state EXECUTING)."""
+        ...
+
+
+class VoiceAvatar(Protocol):
+    """What speaking needs from the avatar: the speaking state and the voice level."""
+
+    def show(self, state: AvatarState) -> None: ...
+
+    def level(self, amplitude: float) -> None:
+        """0..1, many times a second while the voice plays: the orb pulses with it."""
+        ...
+
+
+class TextToSpeech(Protocol):
+    def synthesize(self, text: str) -> SpokenAudio:
+        """Raises SpeechError when the voice cannot be made."""
+        ...
+
+
+class AudioPlayer(Protocol):
+    def play(self, audio: SpokenAudio, on_level: Callable[[float], None]) -> None:
+        """Blocks until the audio ends, calling `on_level` (0..1) as it plays. Raises
+        SpeechError when there is no output device."""
         ...
 
 

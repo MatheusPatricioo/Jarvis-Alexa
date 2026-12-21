@@ -18,13 +18,15 @@ from jarvis_agent.application.confirmation_gate import (
     Risk,
     load_policies,
 )
+from jarvis_agent.application.echo_guard import EchoGuard
 from jarvis_agent.application.manual_activation import ManualActivation
 from jarvis_agent.application.notifying_outcome_listener import NotifyingOutcomeListener
-from jarvis_agent.application.ports import Notifier
+from jarvis_agent.application.ports import Notifier, TextToSpeech
 from jarvis_agent.application.process_utterance import ProcessUtteranceUseCase
 from jarvis_agent.application.speaker_gate import SpeakerGate
 from jarvis_agent.application.voice_confirmer import VoiceConfirmer
 from jarvis_agent.application.voice_loop import VoiceLoop
+from jarvis_agent.application.voice_output import VoiceOutput
 from jarvis_agent.areas import build_areas
 from jarvis_agent.areas.avatar import avatar_area
 from jarvis_agent.composition import (
@@ -53,16 +55,20 @@ from jarvis_agent.infrastructure.microphone_audio_source import MicrophoneAudioS
 from jarvis_agent.infrastructure.model_pilot_planner import ModelPilotPlanner
 from jarvis_agent.infrastructure.ollama_model import OllamaModel
 from jarvis_agent.infrastructure.phone_audio_source import PhoneAudioSource
+from jarvis_agent.infrastructure.piper_tts import PiperTextToSpeech
 from jarvis_agent.infrastructure.portuguese_command_matcher import PortugueseCommandMatcher
 from jarvis_agent.infrastructure.project_documents import ProjectDocuments, list_projects
+from jarvis_agent.infrastructure.sapi_tts import SapiTextToSpeech, sapi_rate
 from jarvis_agent.infrastructure.sherpa_voice_embedder import SherpaVoiceEmbedder
-from jarvis_agent.infrastructure.speech_segmenter import SpeechSegmenter
+from jarvis_agent.infrastructure.sounddevice_player import SoundDevicePlayer
+from jarvis_agent.infrastructure.speech_segmenter import PRE_ROLL_MS, SpeechSegmenter
 from jarvis_agent.infrastructure.status_file import StatusFile
 from jarvis_agent.infrastructure.subprocess_app_launcher import SubprocessAppLauncher
 from jarvis_agent.infrastructure.uia_desktop import UiaDesktop
 from jarvis_agent.infrastructure.user_stop_switch import UserStopSwitch
 from jarvis_agent.infrastructure.voice_config import (
     SpeakerSettings,
+    TtsSettings,
     VoiceConfig,
     load_voice_config,
 )
@@ -76,15 +82,30 @@ def voice_level(rms: float) -> float:
     return float(min(max(rms - 300.0, 0.0) / 3000.0, 1.0) ** 0.6)
 
 
-def build_audio_streams(config: VoiceConfig, avatar: AvatarHub) -> list[ClipStream]:
-    """The phone (if paired) and every PC microphone, each named for the logs."""
+def build_audio_streams(
+    config: VoiceConfig, avatar: AvatarHub, guard: EchoGuard
+) -> list[ClipStream]:
+    """The phone (if paired) and every PC microphone, each named for the logs. While Jarvis
+    speaks the mics hear him, so they do not move the orb then (his voice does)."""
+
+    def listening() -> None:
+        if not guard.speaking:
+            avatar.show(AvatarState.LISTENING)
+
+    def dropped() -> None:
+        if not guard.speaking:
+            avatar.show(AvatarState.IDLE)
+
+    def heard_level(rms: float) -> None:
+        if not guard.speaking:
+            avatar.level(voice_level(rms))
 
     def segmenter() -> SpeechSegmenter:
         return SpeechSegmenter(
             silence_ms=config.silence_ms,
-            on_speech_start=lambda: avatar.show(AvatarState.LISTENING),
-            on_speech_dropped=lambda: avatar.show(AvatarState.IDLE),
-            on_level=lambda rms: avatar.level(voice_level(rms)),
+            on_speech_start=listening,
+            on_speech_dropped=dropped,
+            on_level=heard_level,
         )
 
     streams: list[ClipStream] = []
@@ -110,6 +131,24 @@ def build_pilot_actions(config: VoiceConfig) -> list[Action]:
     desktop = UiaDesktop()
     planner = ModelPilotPlanner(build_model_router(config.ai))
     return [PilotAction(desktop, desktop, planner, UserStopSwitch(), MessageBoxConfirmer())]
+
+
+def build_voice_output(
+    settings: TtsSettings, notifier: Notifier, guard: EchoGuard, avatar: AvatarHub
+) -> Notifier:
+    """Jarvis speaks every notice (TTS=on), on the CPU so game mode keeps the GPU."""
+    if not settings.enabled:
+        return notifier
+    speech: TextToSpeech
+    if settings.engine == "piper" and settings.model_directory is not None:
+        piper = PiperTextToSpeech(settings.model_directory, settings.speed)
+        # Loading the voice takes a second or two; the first reply must not wait for it.
+        threading.Thread(target=piper.warm_up, daemon=True).start()
+        speech = piper
+    else:
+        speech = SapiTextToSpeech(settings.voice_name, sapi_rate(settings.speed))
+    player = SoundDevicePlayer(settings.volume)
+    return VoiceOutput(notifier, speech, player, guard, avatar, settings.max_chars)
 
 
 def build_project_actions(
@@ -213,9 +252,10 @@ def build_voice_channel(config: VoiceConfig, notifier: Notifier | None = None) -
     )
     manual_activation = ManualActivation()
 
-    notifier = notifier or LoggingNotifier()
+    guard = EchoGuard(config.silence_ms / 1000, config.tts.echo_tail_ms / 1000, PRE_ROLL_MS / 1000)
+    notifier = build_voice_output(config.tts, notifier or LoggingNotifier(), guard, avatar)
     transcriber = FasterWhisperTranscriber(config.whisper_model, config.whisper_model_directory)
-    clips = merge_audio_sources(build_audio_streams(config, avatar))
+    clips = merge_audio_sources(build_audio_streams(config, avatar, guard), guard.keep)
     speaker_gate = build_speaker_gate(config.speaker)
     confirmer = VoiceConfirmer(
         clips, transcriber, notifier, speaker_gate, confirm_timeout_s(os.environ)
@@ -252,7 +292,8 @@ def build_voice_channel(config: VoiceConfig, notifier: Notifier | None = None) -
             editor=os.environ.get("EDITOR_APP", "phpstorm").strip() or None,
         ),
         action_registry=action_registry,
-        listeners=[LoggingOutcomeListener(), NotifyingOutcomeListener(notifier), avatar],
+        # The avatar first: the spoken reply then pulses over the reply already on screen.
+        listeners=[LoggingOutcomeListener(), avatar, NotifyingOutcomeListener(notifier)],
         avatar=avatar,
         manual_activation=manual_activation,
     )

@@ -36,3 +36,7 @@ class PlannerUnavailableError(RuntimeError):
 
 class WeatherUnavailableError(RuntimeError):
     """The forecast could not be fetched (city not found, network down)."""
+
+
+class SpeechError(RuntimeError):
+    """Jarvis could not say something out loud (no voice model, no audio device)."""

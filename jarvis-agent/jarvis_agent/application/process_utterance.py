@@ -18,7 +18,13 @@ from jarvis_agent.domain.phrase import normalize_phrase
 FREE_TEXT_ACTION = "free_text"
 # Said before the wake word without making the phrase about Jarvis ("não, Jarvis, ...");
 # "o" stays out so "o Jarvis abre o Chrome" (talking about him) is still ignored.
-LEAD_INS = frozenset({"nao", "e", "ei", "oi", "ok", "mas", "entao", "po", "ah", "opa"})
+LEAD_INS = frozenset({"nao", "e", "ei", "oi", "ok", "mas", "entao", "po", "ah", "opa", "acorda",
+                      "acorde", "ola", "fala", "hey", "alo", "bom", "dia", "boa", "tarde", "noite"})  # fmt: skip
+# Said to wake him, with nothing to do yet: "Jarvis, acorda", "acorda, Jarvis", "tá aí?".
+# They open the listening window for the command that follows, without any model.
+WAKE_UPS = frozenset({"", "acorda", "acorde", "ta ai", "esta ai", "voce ta ai", "voce esta ai",
+                      "me escuta", "voce me escuta", "me ouve", "voce me ouve", "oi", "ola",
+                      "bom dia", "boa tarde", "boa noite", "fala", "e ai"})  # fmt: skip
 # How a correction or adjustment of the last request starts, after an optional wake word.
 FOLLOW_UP_STARTS = (
     "nao", "na verdade", "mas ", "e mas", "errado", "eu quis dizer", "quis dizer", "so que",
@@ -91,8 +97,8 @@ class ProcessUtteranceUseCase:
         if is_owner is not None and not is_owner():
             logger.info("ignored on %s: not the owner's voice", source)
             return None
-        if not phrase:
-            # "Jarvis..." and a pause: the command comes in the next clip.
+        if phrase in WAKE_UPS:
+            # "Jarvis..." and a pause, or "Jarvis, acorda": the command comes in the next clip.
             self._manual_activation.arm()
             self._avatar.show(AvatarState.LISTENING)
             logger.info("wake word alone on %s: listening for the command", source)
@@ -184,8 +190,9 @@ class ProcessUtteranceUseCase:
         words = normalize_phrase(text).split()
         wake_words = self._wake_word.split()
         manual = self._manual_activation.consume()
-        for skip in (0, 1):
-            if skip and (not words or words[0] not in LEAD_INS):
+        # Up to three short words may come first: "acorda", "bom dia", "e ai".
+        for skip in range(4):
+            if skip and (len(words) <= skip or words[skip - 1] not in LEAD_INS):
                 break
             if words[skip : skip + len(wake_words)] == wake_words:
                 return " ".join(words[skip + len(wake_words) :])

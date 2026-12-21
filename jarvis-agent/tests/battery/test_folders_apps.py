@@ -134,22 +134,24 @@ class FoldersAppsBatteryTest(unittest.TestCase):
                 self.assertEqual([closed], self.closer.closed)
                 self.assertFalse(self.path.asked_ai)
 
-    def test_polite_close_does_not_ask_but_force_close_does(self) -> None:
-        self.path.say("fecha o spotify")
-        self.assertEqual([], self.confirmer.questions)
+    def test_every_close_asks_first_without_exception(self) -> None:
+        for phrase in CLOSE_PHRASES:
+            with self.subTest(phrase):
+                self.confirmer.questions.clear()
+                self.path.say(phrase)
 
-        self.path.say("mata o spotify")
-        self.assertEqual(1, len(self.confirmer.questions))
-        self.assertIn("Confirma?", self.confirmer.questions[0])
+                self.assertEqual(1, len(self.confirmer.questions))
+                self.assertIn("Confirma?", self.confirmer.questions[0])
 
-    def test_force_close_refused_keeps_the_app_and_says_so(self) -> None:
+    def test_a_no_closes_nothing_and_says_so(self) -> None:
         self.build(confirm=False)
+        for phrase in CLOSE_PHRASES:
+            with self.subTest(phrase):
+                outcome = self.path.say(phrase)
 
-        outcome = self.path.say("mata o chrome")
-
-        self.assertEqual([], self.closer.closed)
-        self.assertEqual(["Tudo bem, não fechei o chrome."], self.path.notices.messages)
-        self.assertEqual("done", outcome.result.status if outcome else None)
+                self.assertEqual([], self.closer.closed)
+                self.assertEqual("done", outcome.result.status if outcome else None)
+        self.assertIn("Tudo bem, não fechei o chrome.", self.path.notices.messages)
 
     def test_ai_can_pick_the_folder(self) -> None:
         outcome = self.path.say(

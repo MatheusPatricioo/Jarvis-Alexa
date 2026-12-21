@@ -3,7 +3,8 @@
 How to ask is the Confirmer port (by voice: "confirma?" and a spoken "sim" in the owner's
 voice); how much risk needs a question is configuration (CONFIRM_SENSITIVE,
 CONFIRM_DESTRUCTIVE, CONFIRM_ELEVATED). The owner's decision: ask before admin rights (UAC)
-and before deleting anything.
+and before anything destructive (deleting, closing apps, ending processes), always: those two
+can be turned to deny, never to allow.
 """
 
 import logging
@@ -20,7 +21,7 @@ class Risk(StrEnum):
     SENSITIVE = "sensitive"
     """Changes a setting or permission, or runs a command the owner asked for."""
     DESTRUCTIVE = "destructive"
-    """Deletes, closes without saving, uninstalls, formats."""
+    """Deletes, closes an app or ends a process, uninstalls, formats, shuts down."""
     ELEVATED = "elevated"
     """Needs administrator rights (UAC)."""
 
@@ -30,6 +31,9 @@ class Policy(StrEnum):
     ASK = "ask"
     DENY = "deny"
 
+
+ALWAYS_ASKED = frozenset({Risk.DESTRUCTIVE, Risk.ELEVATED})
+"""Never run without the owner's spoken yes: the gate refuses ALLOW for them."""
 
 DEFAULT_POLICIES: Mapping[Risk, Policy] = {
     Risk.SAFE: Policy.ALLOW,
@@ -43,6 +47,9 @@ class ConfirmationGate:
     def __init__(self, confirmer: Confirmer, policies: Mapping[Risk, Policy] = DEFAULT_POLICIES):
         self._confirmer = confirmer
         self._policies = {**DEFAULT_POLICIES, **policies}
+        for risk in ALWAYS_ASKED:
+            if self._policies[risk] is Policy.ALLOW:
+                raise ValueError(f"{risk} steps always need the owner's yes; use ask or deny")
 
     def allows(self, risk: Risk, question: str) -> bool:
         """True when the step may run. `question` is in Portuguese, for the owner."""
@@ -62,4 +69,6 @@ def load_policies(environment: Mapping[str, str]) -> dict[Risk, Policy]:
         raw = environment.get(f"CONFIRM_{risk.upper()}")
         if raw:
             policies[risk] = Policy(raw.strip().lower())
+            if risk in ALWAYS_ASKED and policies[risk] is Policy.ALLOW:
+                raise ValueError(f"CONFIRM_{risk.upper()} cannot be allow")
     return policies
