@@ -1,3 +1,5 @@
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import quote_plus
 
@@ -23,8 +25,21 @@ class OpenSearch:
 class SearchHistory:
     """The last search Jarvis opened, so "edit that search" knows which tab to change."""
 
-    def __init__(self) -> None:
-        self.last: OpenSearch | None = None
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self._clock = clock
+        self._last: OpenSearch | None = None
+        self._at = 0.0
+
+    @property
+    def last(self) -> OpenSearch | None:
+        return self._last
+
+    @last.setter
+    def last(self, search: OpenSearch | None) -> None:
+        self._last, self._at = search, self._clock()
+
+    def recent(self, within_s: float) -> OpenSearch | None:
+        return self._last if self._last and self._clock() - self._at <= within_s else None
 
 
 class SearchWebAction:

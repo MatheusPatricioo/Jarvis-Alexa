@@ -4,7 +4,7 @@
 """
 
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 from jarvis_agent.application.actions.search_web import (
     EditSearchAction,
@@ -15,6 +15,7 @@ from jarvis_agent.application.actions.weather import WeatherAction
 from jarvis_agent.application.ports import BrowserTab, UrlOpener, WeatherSource
 from jarvis_agent.areas import ActionArea
 from jarvis_agent.domain.command import Command
+from jarvis_agent.domain.search_edit import edit_query
 from jarvis_agent.infrastructure.model_action_planner import PlannerAction
 from jarvis_agent.infrastructure.open_meteo_weather import OpenMeteoWeather
 from jarvis_agent.infrastructure.portuguese_command_matcher import OPEN_VERBS
@@ -68,6 +69,8 @@ NOT_A_CITY = {
     "proxima semana",
     "minha cidade",
 }
+# A spoken edit refers to a search opened this recently.
+EDIT_WINDOW_S = 300.0
 FULL_QUERY = (
     "target is the whole subject the user asked for, every word kept "
     '(asked for "cfg do cs2", target is "cfg do cs2", never just "cfg")'
@@ -115,6 +118,17 @@ def video_phrase(phrase: str) -> Command | None:
     return Command("search_youtube", target=found["query"]) if found else None
 
 
+def search_edit_rule(history: SearchHistory) -> Callable[[str], Command | None]:
+    """Simple edits of the search just opened ("muda pra 2025", "tira skins"), no AI."""
+
+    def rule(phrase: str) -> Command | None:
+        last = history.recent(EDIT_WINDOW_S)
+        new = edit_query(last.query, phrase) if last else None
+        return Command("edit_search", target=new) if new else None
+
+    return rule
+
+
 def site_phrase(phrase: str) -> Command | None:
     found = SITE_PATTERN.match(phrase)
     url = KNOWN_SITES.get(found["name"].replace(" ", "")) if found else None
@@ -136,7 +150,13 @@ def web_weather_area(
             SearchWebAction("search_youtube", YOUTUBE_SEARCH, urls, searches, " - YouTube"),
             EditSearchAction(searches, browser_tab or WindowsBrowserTab(), urls),
         ),
-        phrase_rules=(search_phrase, video_phrase, site_phrase, weather_phrase),
+        phrase_rules=(
+            search_phrase,
+            video_phrase,
+            site_phrase,
+            weather_phrase,
+            search_edit_rule(searches),
+        ),
         planner_actions=(
             PlannerAction(
                 "weather",
