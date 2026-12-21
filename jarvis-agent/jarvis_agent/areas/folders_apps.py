@@ -4,7 +4,7 @@ Closes the same apps open_app opens: apps.json plus the Start menu.
 """
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from jarvis_agent.application.actions.close_app import CloseAppAction
@@ -12,7 +12,7 @@ from jarvis_agent.application.actions.open_folder import OpenFolderAction
 from jarvis_agent.application.confirmation_gate import ConfirmationGate
 from jarvis_agent.application.ports import AppCatalog, AppCloser, FolderOpener
 from jarvis_agent.areas import ActionArea
-from jarvis_agent.domain.app_names import spoken_index, spoken_key
+from jarvis_agent.domain.app_names import LiveSpokenIndex, spoken_key
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.known_folders import KNOWN_FOLDERS, known_folder
 from jarvis_agent.infrastructure.installed_apps import build_app_catalog
@@ -52,12 +52,12 @@ def folder_rule(app_names: Sequence[str]) -> PhraseRule:
     return match
 
 
-def close_rule(app_names: Sequence[str]) -> PhraseRule:
-    apps = spoken_index(app_names)
+def close_rule(app_names: Sequence[str] | Callable[[], Sequence[str]]) -> PhraseRule:
+    apps = LiveSpokenIndex(app_names)
 
     def match(phrase: str) -> Command | None:
         found = CLOSE_PATTERN.match(phrase)
-        if not found or not (app := apps.get(spoken_key(found["name"]))):
+        if not found or not (app := apps.get().get(spoken_key(found["name"]))):
             return None
         force = bool(found["force"]) or found["verb"].startswith(("mat", "forca"))
         return Command("force_close_app" if force else "close_app", target=app)
@@ -67,19 +67,19 @@ def close_rule(app_names: Sequence[str]) -> PhraseRule:
 
 def folders_apps_area(
     app_catalog: AppCatalog,
-    app_names: Sequence[str],
+    app_names: Sequence[str] | Callable[[], Sequence[str]],
     gate: ConfirmationGate,
     folder_opener: FolderOpener,
     app_closer: AppCloser,
 ) -> ActionArea:
-    apps = list(app_names)
+    apps = list(app_names() if callable(app_names) else app_names)
     return ActionArea(
         actions=(
             OpenFolderAction(folder_opener),
             CloseAppAction(app_catalog, app_closer, gate),
             CloseAppAction(app_catalog, app_closer, gate, force=True),
         ),
-        phrase_rules=(folder_rule(apps), close_rule(apps)),
+        phrase_rules=(folder_rule(apps), close_rule(app_names)),
         # The AI never gets force_close_app: killing an app is only by an explicit phrase.
         planner_actions=(
             PlannerAction(
@@ -100,5 +100,5 @@ def folders_apps_area(
 def build_folders_apps_area(environment: Mapping[str, str], gate: ConfirmationGate) -> ActionArea:
     catalog = build_app_catalog(Path(environment["APPS_FILE"]))
     return folders_apps_area(
-        catalog, catalog.app_names(), gate, WindowsFolderOpener(), TaskkillAppCloser()
+        catalog, catalog.app_names, gate, WindowsFolderOpener(), TaskkillAppCloser()
     )

@@ -1,7 +1,7 @@
 import re
 from collections.abc import Callable, Iterable, Sequence
 
-from jarvis_agent.domain.app_names import spoken_index, spoken_key
+from jarvis_agent.domain.app_names import LiveSpokenIndex, spoken_key
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.phrase import normalize_phrase
 from jarvis_agent.domain.project_names import matching_projects
@@ -23,6 +23,7 @@ PILOT_PATTERN = re.compile(r"^(?:modo piloto|piloto|pilota|pilote) (?P<task>.+)$
 ROUTINE_PATTERN = re.compile(rf"^(?:{OPEN_VERBS} |roda |rodar )?(?:a )?rotina (?P<name>.+)$")
 PROJECT_WORD = re.compile(r"\bprojetos?\b")
 # "abre o godot NA capivara": where the app opens; "pesquisa capivara" is not a place.
+OPEN_PROJECT = re.compile(rf"^{OPEN_VERBS} (?:o |meu )?projeto (?P<name>.+)$")
 ON_PROJECT = re.compile(r"\b(?:no|na|em|pro|pra|projeto|pasta) (?P<place>.+)$")
 QUESTION_START = re.compile(
     r"^(?:como|qual|quais|o que|oque|onde|em que|quanto|quando|quem|por que|porque|"
@@ -50,16 +51,20 @@ class PortugueseCommandMatcher:
 
     def __init__(
         self,
-        app_names: Iterable[str],
+        app_names: Iterable[str] | Callable[[], Iterable[str]],
         routine_names: Iterable[str],
         project_names: Iterable[str] = (),
         rules: Sequence[PhraseRule] = (),
+        editor: str | None = None,
     ) -> None:
         """`rules` come from each area (folders, weather, system...) and are tried first,
-        in order, before the built-in open/lock/routine phrases."""
+        in order, before the built-in open/lock/routine phrases. `app_names` may be a
+        function, for a list that changes. `editor` is the app that "abre o projeto X"
+        and "abre o editor no projeto X" open the project in."""
         self._rules = list(rules)
         # "cs" for Counter-Strike 2, "faceit" for FACEIT: every way to say an app.
-        self._apps = spoken_index(app_names)
+        self._apps = LiveSpokenIndex(app_names, {"editor": editor} if editor else None)
+        self._editor = editor
         self._routines = {app_key(name): name for name in routine_names}
         # shortcut: project folders are read at start; a new one needs a Jarvis restart.
         self._projects = list(project_names)
@@ -67,7 +72,7 @@ class PortugueseCommandMatcher:
     def match(self, phrase: str) -> Command | None:
         if pilot := PILOT_PATTERN.match(normalize_phrase(phrase)):
             return Command("pilot", text=pilot["task"])
-        if app_in_project := self._open_in_project(phrase):
+        if app_in_project := self._open_in_project(phrase) or self._open_project(phrase):
             return app_in_project
         if project_command := self._project(normalize_phrase(phrase)):
             return project_command
@@ -113,11 +118,18 @@ class PortugueseCommandMatcher:
             return command
         return None
 
+    def _open_project(self, phrase: str) -> Command | None:
+        """ "abre o projeto jarvis": the project in the owner's editor (PhpStorm)."""
+        found = OPEN_PROJECT.match(" ".join(POLITENESS.sub(" ", normalize_phrase(phrase)).split()))
+        if not self._editor or not found or not matching_projects(found["name"], self._projects):
+            return None
+        return Command("open_app_context", target=self._editor, text=f"no projeto {found['name']}")
+
     def _app_with_rest(self, spoken: str) -> Command | None:
         """The longest app name the phrase starts with; the rest is what to do with it."""
         words = spoken.split()
         for size in range(len(words), 0, -1):
-            if app := self._apps.get(spoken_key(" ".join(words[:size]))):
+            if app := self._apps.get().get(spoken_key(" ".join(words[:size]))):
                 rest = " ".join(words[size:])
                 if rest:
                     return Command("open_app_context", target=app, text=rest)

@@ -41,6 +41,8 @@ _READ_COMMAND = (
     "Get-StartApps | Select-Object Name, AppID | ConvertTo-Json -Compress"
 )
 READ_TIMEOUT_S = 30
+# Get-StartApps took ~0.7 s on the owner's PC; every five minutes costs nothing.
+REFRESH_INTERVAL_S = 300
 POWERSHELL = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
 INSTALLED_APPS_FILE = "installed-apps.json"
 Reader = Callable[[], dict[str, str]]
@@ -96,7 +98,11 @@ class InstalledAppCatalog:
 
     def __init__(self, explicit: dict[str, str], installed: dict[str, str]) -> None:
         self._explicit = explicit
-        self._installed = {k: v for k, v in installed.items() if k not in explicit}
+        self.update(installed)
+
+    def update(self, installed: dict[str, str]) -> None:
+        """A fresh Start menu list; swapped whole, so readers never see half of it."""
+        self._installed = {k: v for k, v in installed.items() if k not in self._explicit}
 
     def app_names(self) -> list[str]:
         return sorted({*self._explicit, *self._installed})
@@ -119,26 +125,25 @@ class InstalledAppCatalog:
 
 
 def load_installed_apps(cache_file: Path, read: Reader = read_start_apps) -> dict[str, str]:
-    """The cached list at once (read fresh if there is none), refreshed in the background so
-    an app installed today shows up at the next start."""
+    """The cached list at once; read fresh when there is none."""
     try:
         cached = json.loads(cache_file.read_text(encoding="utf-8"))
         if isinstance(cached, dict):
-            threading.Thread(
-                target=_refresh, args=(cache_file, read), daemon=True, name="jarvis-apps"
-            ).start()
             return {str(k): str(v) for k, v in cached.items()}
     except (OSError, ValueError):
         pass
-    return _refresh(cache_file, read)
+    return refresh_installed_apps(cache_file, read) or {}
 
 
-def _refresh(cache_file: Path, read: Reader) -> dict[str, str]:
+def refresh_installed_apps(
+    cache_file: Path, read: Reader = read_start_apps
+) -> dict[str, str] | None:
+    """Reads the Start menu and saves the list; None (and the old list kept) on failure."""
     try:
         apps = read()
     except (OSError, ValueError, subprocess.SubprocessError):
         logger.warning("could not list the installed apps", exc_info=True)
-        return {}
+        return None
     try:
         cache_file.parent.mkdir(parents=True, exist_ok=True)
         temporary = cache_file.with_suffix(".tmp")
@@ -149,10 +154,29 @@ def _refresh(cache_file: Path, read: Reader) -> dict[str, str]:
     return apps
 
 
+def watch_installed_apps(
+    catalog: InstalledAppCatalog, cache_file: Path, stop: threading.Event, interval_s: float
+) -> None:
+    """Re-reads the Start menu now and every `interval_s`, so an app installed while Jarvis
+    runs can be opened by name a few minutes later, without a restart."""
+    while not stop.is_set():
+        if (apps := refresh_installed_apps(cache_file)) is not None:
+            catalog.update(apps)
+        stop.wait(interval_s)
+
+
 @cache
 def build_app_catalog(apps_file: Path) -> InstalledAppCatalog:
-    """apps.json plus the Start menu; the list is cached next to apps.json. One catalog per
-    file, shared by opening and closing apps."""
+    """apps.json plus the Start menu (cached next to apps.json, kept up to date in the
+    background). One catalog per file, shared by opening and closing apps."""
     explicit = JsonAppCatalog.from_file(apps_file)
     paths = {name: explicit.find_executable(name) or "" for name in explicit.app_names()}
-    return InstalledAppCatalog(paths, load_installed_apps(apps_file.with_name(INSTALLED_APPS_FILE)))
+    cache_file = apps_file.with_name(INSTALLED_APPS_FILE)
+    catalog = InstalledAppCatalog(paths, load_installed_apps(cache_file))
+    threading.Thread(
+        target=watch_installed_apps,
+        args=(catalog, cache_file, threading.Event(), REFRESH_INTERVAL_S),
+        daemon=True,
+        name="jarvis-apps",
+    ).start()
+    return catalog

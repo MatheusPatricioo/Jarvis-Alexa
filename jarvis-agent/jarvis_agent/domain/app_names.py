@@ -2,7 +2,7 @@
 PhpStorm 2026.2.3, "faceit" for FACEIT. Spoken keys are normalized and without spaces."""
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 from jarvis_agent.domain.phrase import normalize_phrase
 
@@ -48,3 +48,27 @@ def spoken_index(names: Iterable[str]) -> dict[str, str]:
         if len(apps) == 1 and alias not in index:
             index[alias] = next(iter(apps))
     return index
+
+
+class LiveSpokenIndex:
+    """spoken_index over a list that changes (apps installed while Jarvis runs): rebuilt
+    only when the names change. `extra` adds fixed aliases ("editor" -> PhpStorm)."""
+
+    def __init__(
+        self,
+        names: Iterable[str] | Callable[[], Iterable[str]],
+        extra: dict[str, str] | None = None,
+    ) -> None:
+        fixed = () if callable(names) else tuple(names)
+        self._names: Callable[[], Iterable[str]] = names if callable(names) else lambda: fixed
+        self._extra = dict(extra or {})
+        self._seen: tuple[str, ...] | None = None
+        self._index: dict[str, str] = {}
+
+    def get(self) -> dict[str, str]:
+        names = tuple(self._names())
+        if names != self._seen:
+            index = spoken_index(names)
+            index.update({spoken_key(k): v for k, v in self._extra.items() if v in names})
+            self._index, self._seen = index, names
+        return self._index

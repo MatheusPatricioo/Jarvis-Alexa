@@ -119,5 +119,22 @@ class InstalledAppsMatcherTest(unittest.TestCase):
             self.match("abre o chrome no projeto jarvis"),
         )
 
+    def test_a_project_opens_in_the_editor(self) -> None:
+        matcher = PortugueseCommandMatcher(
+            lambda: ["phpstorm", "chrome"], [], ["jarvis-alexa"], editor="phpstorm"
+        )
+        expected = Command("open_app_context", target="phpstorm", text="no projeto jarvis")
+        self.assertEqual(expected, matcher.match(normalize_phrase("abre o projeto jarvis")))
+        self.assertEqual(
+            Command("open_app_context", target="phpstorm", text="no projeto jarvis"),
+            matcher.match(normalize_phrase("abre o editor no projeto jarvis")),
+        )
+
+    def test_an_app_installed_later_is_known(self) -> None:
+        installed = ["chrome"]
+        matcher = PortugueseCommandMatcher(lambda: installed, [])
+        installed.append("Discord")
+        self.assertEqual(Command("open_app", target="Discord"), matcher.match("abre o discord"))
+
     def test_open_and_do_something_else_goes_to_the_ai_whole(self) -> None:
         self.assertIsNone(self.match("abre o chrome e depois pesquisa capivara"))

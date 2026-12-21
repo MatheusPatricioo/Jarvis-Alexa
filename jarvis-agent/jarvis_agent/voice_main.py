@@ -230,7 +230,7 @@ def build_voice_channel(config: VoiceConfig, notifier: Notifier | None = None) -
     open_in_context = OpenAppContextAction(
         build_app_catalog(config.apps_file),
         SubprocessAppLauncher(),
-        config.projects_root,
+        config.code_projects_root or config.projects_root,
         project_names,
         confirmer,
         folder_arguments,
@@ -244,7 +244,12 @@ def build_voice_channel(config: VoiceConfig, notifier: Notifier | None = None) -
     process_utterance = ProcessUtteranceUseCase(
         wake_word=config.wake_word,
         matcher=PortugueseCommandMatcher(
-            app_catalog.app_names(), routine_names, project_names, rules
+            # Live: apps installed while Jarvis runs are known a few minutes later.
+            app_catalog.app_names,
+            routine_names,
+            project_names,
+            rules,
+            editor=os.environ.get("EDITOR_APP", "phpstorm").strip() or None,
         ),
         action_registry=action_registry,
         listeners=[LoggingOutcomeListener(), NotifyingOutcomeListener(notifier), avatar],
