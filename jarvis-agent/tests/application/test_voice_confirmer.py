@@ -56,6 +56,14 @@ class VoiceConfirmerTest(unittest.TestCase):
         self.assertTrue(confirmed)
         self.assertEqual(["confirma? apagar a pasta temp"], notices)
 
+    def test_a_question_that_already_asks_is_not_asked_twice(self) -> None:
+        notices = RecordingNotifier()
+        confirmer = VoiceConfirmer(QueuedClips([OWNER]), SAYS_YES, notices, None)
+
+        confirmer.confirm("Fechar o Spotify? Confirma?")
+
+        self.assertEqual(["Fechar o Spotify? Confirma?"], notices.messages)
+
     def test_yes_in_another_voice_cancels(self) -> None:
         confirmed, notices = self.confirm(QueuedClips([VIDEO, OWNER]))
 
@@ -98,7 +106,18 @@ class SpokenYesTest(unittest.TestCase):
         for text in ("sim", "Sim!", "confirmo", "pode", "pode seguir", "Jarvis, sim"):
             with self.subTest(text=text):
                 self.assertTrue(is_spoken_yes(text))
-        for text in ("não", "pode não", "sim, mas espera", "talvez", ""):
+        for text in ("Sim, pode fechar.", "sim, apaga por favor"):
+            with self.subTest(text=text):
+                self.assertTrue(is_spoken_yes(text))
+        for text in (
+            "não",
+            "pode não",
+            "sim, mas espera",
+            "talvez",
+            "",
+            "não fecha",
+            "sim, não apaga",
+        ):
             with self.subTest(text=text):
                 self.assertFalse(is_spoken_yes(text))
 

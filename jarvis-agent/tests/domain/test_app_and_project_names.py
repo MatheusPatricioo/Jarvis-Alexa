@@ -1,6 +1,6 @@
 import unittest
 
-from jarvis_agent.domain.app_names import spoken_index
+from jarvis_agent.domain.app_names import LiveSpokenIndex, spoken_index
 from jarvis_agent.domain.project_names import has_task, matching_projects
 
 INSTALLED = [
@@ -29,6 +29,21 @@ class SpokenIndexTest(unittest.TestCase):
         self.assertEqual("FACEIT", self.index["faceit"])
         self.assertEqual("FACEIT AC", self.index["faceitac"])
         self.assertEqual("Steam", self.index["steam"])
+
+
+class FuzzyFindTest(unittest.TestCase):
+    def test_a_name_whisper_cut_short_still_finds_the_app(self) -> None:
+        index = LiveSpokenIndex([*INSTALLED, "Spotify", "Discord"])
+
+        self.assertEqual("Spotify", index.find("spotif"))
+        self.assertEqual("Discord", index.find("discordi"))
+        self.assertEqual("Steam", index.find("steam"))
+
+    def test_short_or_ambiguous_names_are_not_guessed(self) -> None:
+        index = LiveSpokenIndex([*INSTALLED, "Spotify"])
+
+        self.assertIsNone(index.find("spot"))
+        self.assertIsNone(index.find("chrome"))
 
 
 class MatchingProjectsTest(unittest.TestCase):

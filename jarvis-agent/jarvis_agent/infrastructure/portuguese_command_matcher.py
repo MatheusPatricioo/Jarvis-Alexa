@@ -1,7 +1,7 @@
 import re
 from collections.abc import Callable, Iterable, Sequence
 
-from jarvis_agent.domain.app_names import LiveSpokenIndex, spoken_key
+from jarvis_agent.domain.app_names import LiveSpokenIndex
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.phrase import normalize_phrase
 from jarvis_agent.domain.project_names import matching_projects
@@ -18,12 +18,15 @@ PREAMBLE = re.compile(
 )
 # "faca uma pesquisa sobre x" is "pesquisa sobre x".
 SEARCH_REQUEST = re.compile(r"\b(?:faca|faz|fazer|faco) (?:uma |a )?(?:pesquisa|busca)\b")
+# Whisper hears "abre" as "abriu" or "abro"; nobody tells Jarvis what he already opened.
+MISHEARD_OPEN = re.compile(r"^(?:abriu|abro) ")
 
 
 def plain_request(phrase: str) -> str:
     """The order itself, without politeness or "agora eu quero que voce" before it."""
     phrase = " ".join(POLITENESS.sub(" ", phrase).split())
     phrase = SEARCH_REQUEST.sub("pesquisa", PREAMBLE.sub("", phrase, count=1))
+    phrase = MISHEARD_OPEN.sub("abre ", phrase)
     return phrase.strip()
 
 
@@ -145,7 +148,7 @@ class PortugueseCommandMatcher:
         """The longest app name the phrase starts with; the rest is what to do with it."""
         words = spoken.split()
         for size in range(len(words), 0, -1):
-            if app := self._apps.get().get(spoken_key(" ".join(words[:size]))):
+            if app := self._apps.find(" ".join(words[:size])):
                 rest = " ".join(words[size:])
                 if rest:
                     return Command("open_app_context", target=app, text=rest)

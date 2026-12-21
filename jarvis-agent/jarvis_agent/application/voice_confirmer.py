@@ -9,7 +9,12 @@ from jarvis_agent.domain.phrase import normalize_phrase
 
 YES_WORDS = frozenset({"sim", "confirmo", "pode"})
 """At least one of these must be said ..."""
-ALLOWED_WORDS = YES_WORDS | {"jarvis", "seguir", "confirma"}
+ALLOWED_WORDS = YES_WORDS | {
+    "jarvis", "seguir", "confirma", "confirmado", "claro", "isso", "ok", "por", "favor",
+    # Repeating the action is still a yes: "sim, pode fechar", "sim, apaga".
+    "fechar", "fecha", "apagar", "apaga", "encerrar", "encerra", "desligar", "desliga",
+    "mandar", "manda", "enviar", "envia", "fazer", "faz", "rodar", "roda",
+}  # fmt: skip
 """... and nothing outside this set, so "pode nao" or "sim, mas espera" is a no."""
 CANCELLED_NOTICE = "cancelado"
 
@@ -49,7 +54,9 @@ class VoiceConfirmer:
         dropped = self._clips.drop_pending()
         if dropped:
             logger.info("dropped %d clip(s) heard before the question", dropped)
-        self._notifier.notify(f"confirma? {question}")
+        # Most questions already end in "Confirma?"; said twice it sounds broken.
+        asked = question if "confirma" in question.lower() else f"confirma? {question}"
+        self._notifier.notify(asked)
         confirmed = self._heard_yes()
         if not confirmed:
             self._notifier.notify(CANCELLED_NOTICE)

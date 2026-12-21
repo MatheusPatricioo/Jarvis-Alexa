@@ -36,6 +36,8 @@ EDIT_WORDS = frozenset({"edita", "edite", "editar", "muda", "mude", "mudar", "tr
                         "trocar", "altera", "altere", "alterar"})  # fmt: skip
 SEARCH_WORDS = frozenset({"pesquisa", "busca", "procura", "video", "videos"})
 FOLLOW_UP_S = 60.0
+# How Whisper has misspelled "Jarvis" at the start of a phrase (logs and tests).
+JARVIS_SPELLINGS = frozenset({"javis", "jarvas", "jarves", "jervis", "jarbis", "jarbas", "garvis"})
 YOUTUBE = "youtube.com"
 
 logger = logging.getLogger(__name__)
@@ -189,6 +191,8 @@ class ProcessUtteranceUseCase:
         """
         words = normalize_phrase(text).split()
         wake_words = self._wake_word.split()
+        if wake_words == ["jarvis"]:
+            words = ["jarvis" if word in JARVIS_SPELLINGS else word for word in words]
         manual = self._manual_activation.consume()
         # Up to three short words may come first: "acorda", "bom dia", "e ai".
         for skip in range(4):

@@ -71,6 +71,7 @@ OPEN_APP_PHRASES = {
     "pode abrir o spotify pra mim": "C:/spotify.exe",
     "você pode abrir o chrome por favor": "C:/chrome.exe",
     "por favor abre o chrome": "C:/chrome.exe",
+    "abriu o spotify": "C:/spotify.exe",  # Whisper's "abre"
 }
 
 CLOSE_PHRASES = {

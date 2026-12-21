@@ -12,7 +12,7 @@ from jarvis_agent.application.actions.open_folder import OpenFolderAction
 from jarvis_agent.application.confirmation_gate import ConfirmationGate
 from jarvis_agent.application.ports import AppCatalog, AppCloser, FolderOpener
 from jarvis_agent.areas import ActionArea
-from jarvis_agent.domain.app_names import LiveSpokenIndex, spoken_key
+from jarvis_agent.domain.app_names import LiveSpokenIndex
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.known_folders import KNOWN_FOLDERS, known_folder
 from jarvis_agent.infrastructure.installed_apps import build_app_catalog
@@ -57,7 +57,7 @@ def close_rule(app_names: Sequence[str] | Callable[[], Sequence[str]]) -> Phrase
 
     def match(phrase: str) -> Command | None:
         found = CLOSE_PATTERN.match(phrase)
-        if not found or not (app := apps.get().get(spoken_key(found["name"]))):
+        if not found or not (app := apps.find(found["name"])):
             return None
         force = bool(found["force"]) or found["verb"].startswith(("mat", "forca"))
         return Command("force_close_app" if force else "close_app", target=app)

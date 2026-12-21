@@ -1,6 +1,7 @@
 """How the owner says an installed app's name: "cs" for Counter-Strike 2, "phpstorm" for
 PhpStorm 2026.2.3, "faceit" for FACEIT. Spoken keys are normalized and without spaces."""
 
+import difflib
 import re
 from collections.abc import Callable, Iterable
 
@@ -8,6 +9,9 @@ from jarvis_agent.domain.phrase import normalize_phrase
 
 _VERSION = re.compile(r"^v?\d+(?:[.\d]*)$")
 MIN_FIRST_WORD = 4
+# Whisper cuts or bends names ("spotif", "discordi"): a close spelling of a long name counts.
+MIN_FUZZY_LENGTH = 5
+FUZZY_CUTOFF = 0.85
 
 
 def spoken_key(name: str) -> str:
@@ -72,3 +76,14 @@ class LiveSpokenIndex:
             index.update({spoken_key(k): v for k, v in self._extra.items() if v in names})
             self._index, self._seen = index, names
         return self._index
+
+    def find(self, spoken: str) -> str | None:
+        """The app a spoken name stands for: its key, or a single word one letter or so off
+        (several words would swallow the rest of the phrase: "chrome no" is not Chrome)."""
+        index = self.get()
+        key = spoken_key(spoken)
+        if key in index or len(key) < MIN_FUZZY_LENGTH or len(spoken.split()) > 1:
+            return index.get(key)
+        close = difflib.get_close_matches(key, index, n=2, cutoff=FUZZY_CUTOFF)
+        # Two near names ("steam", "steamvr") is a guess, not a match.
+        return index[close[0]] if len(close) == 1 else None

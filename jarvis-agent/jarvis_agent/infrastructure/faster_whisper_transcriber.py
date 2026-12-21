@@ -21,8 +21,16 @@ class FasterWhisperTranscriber:
     downloaded once into `model_directory` (on drive D) and loaded on the first clip.
     """
 
-    def __init__(self, model_size: str, model_directory: Path, language: str = "pt") -> None:
+    def __init__(
+        self,
+        model_size: str,
+        model_directory: Path,
+        language: str = "pt",
+        hotwords: str | None = None,
+    ) -> None:
         self._model_size = model_size
+        # The wake word is not Portuguese: without a hint Whisper writes "Já revisa", "Javis".
+        self._hotwords = hotwords
         self._model_directory = model_directory
         self._language = language
         self._model: Any = None
@@ -32,11 +40,22 @@ class FasterWhisperTranscriber:
         samples = np.frombuffer(clip.pcm, dtype="<i2").astype(np.float32) / 32768.0
         try:
             segments, _ = self._loaded_model().transcribe(
-                samples, language=self._language, beam_size=5, condition_on_previous_text=False
+                samples,
+                language=self._language,
+                beam_size=5,
+                condition_on_previous_text=False,
+                hotwords=self._hotwords,
             )
             return " ".join(segment.text.strip() for segment in segments).strip()
         except Exception as error:
             raise TranscriptionError(str(error)) from error
+
+    def warm_up(self) -> None:
+        """Loads the model now, so the first command does not wait seconds for it."""
+        try:
+            self._loaded_model()
+        except Exception:
+            logger.exception("could not load Whisper; the first clip will try again")
 
     def _loaded_model(self) -> Any:
         with self._lock:

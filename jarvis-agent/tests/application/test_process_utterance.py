@@ -74,6 +74,11 @@ class ProcessUtteranceUseCaseTest(unittest.TestCase):
         self.assertEqual(4, len(self.open_app.received_commands))
         self.assertEqual([], self.free_text.received_commands)
 
+    def test_whisper_misspellings_of_jarvis_still_wake_him(self) -> None:
+        self.use_case.execute("Javis, abre o Chrome", "pc-mic-1")
+
+        self.assertEqual(1, len(self.open_app.received_commands))
+
     def test_a_command_after_acorda_jarvis_runs_at_once(self) -> None:
         self.use_case.execute("Acorda Jarvis, abre o Chrome", "pc-mic-1")
 

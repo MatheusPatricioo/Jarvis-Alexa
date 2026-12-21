@@ -24,6 +24,7 @@ from jarvis_agent.application.notifying_outcome_listener import NotifyingOutcome
 from jarvis_agent.application.ports import Notifier, TextToSpeech
 from jarvis_agent.application.process_utterance import ProcessUtteranceUseCase
 from jarvis_agent.application.speaker_gate import SpeakerGate
+from jarvis_agent.application.spoken_done_listener import SpokenDoneListener
 from jarvis_agent.application.voice_confirmer import VoiceConfirmer
 from jarvis_agent.application.voice_loop import VoiceLoop
 from jarvis_agent.application.voice_output import VoiceOutput
@@ -179,6 +180,9 @@ def build_project_actions(
     return actions, projects
 
 
+# Names Whisper mangles in Portuguese ("tubo", "Spotif"); a hint, not a filter.
+WHISPER_HOTWORDS = "YouTube Spotify Google Chrome"
+
 ENROLL_HINT = "cadastre a sua voz: Cadastrar-voz.cmd (ou python -m jarvis_agent.voice_enroll)"
 
 
@@ -254,7 +258,12 @@ def build_voice_channel(config: VoiceConfig, notifier: Notifier | None = None) -
 
     guard = EchoGuard(config.silence_ms / 1000, config.tts.echo_tail_ms / 1000, PRE_ROLL_MS / 1000)
     notifier = build_voice_output(config.tts, notifier or LoggingNotifier(), guard, avatar)
-    transcriber = FasterWhisperTranscriber(config.whisper_model, config.whisper_model_directory)
+    transcriber = FasterWhisperTranscriber(
+        config.whisper_model,
+        config.whisper_model_directory,
+        hotwords=f"{config.wake_word.title()} {WHISPER_HOTWORDS}",
+    )
+    threading.Thread(target=transcriber.warm_up, daemon=True, name="whisper-load").start()
     clips = merge_audio_sources(build_audio_streams(config, avatar, guard), guard.keep)
     speaker_gate = build_speaker_gate(config.speaker)
     confirmer = VoiceConfirmer(
@@ -293,7 +302,12 @@ def build_voice_channel(config: VoiceConfig, notifier: Notifier | None = None) -
         ),
         action_registry=action_registry,
         # The avatar first: the spoken reply then pulses over the reply already on screen.
-        listeners=[LoggingOutcomeListener(), avatar, NotifyingOutcomeListener(notifier)],
+        listeners=[
+            LoggingOutcomeListener(),
+            avatar,
+            NotifyingOutcomeListener(notifier),
+            *([SpokenDoneListener(notifier.say)] if isinstance(notifier, VoiceOutput) else []),
+        ],
         avatar=avatar,
         manual_activation=manual_activation,
     )

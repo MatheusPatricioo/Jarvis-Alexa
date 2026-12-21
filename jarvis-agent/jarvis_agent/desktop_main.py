@@ -56,10 +56,21 @@ def main() -> None:
         show_error(f"Jarvis não abriu: {error}.\nConfira o .env (veja o .env.example).")
         raise SystemExit(1) from error
     configure_logging(config.log_directory, "jarvis-desktop.log")
+    # pythonw has no console: a crash anywhere must at least reach the log.
+    sys.excepthook = lambda kind, error, trace: logger.critical(
+        "Jarvis crashed", exc_info=(kind, error, trace)
+    )
+    threading.excepthook = lambda hook: logger.critical(
+        "thread %s crashed",
+        hook.thread.name if hook.thread else "?",
+        exc_info=(hook.exc_type, hook.exc_value, hook.exc_traceback),  # type: ignore[arg-type]
+    )
+    logger.info("Jarvis started")
     start_local_model(config.ai)
 
     # The lambdas reach the window and the channel built below (late binding).
     def quit_jarvis() -> None:
+        logger.info("quit from the tray")
         window.close_all()
         channel.avatar_server.close()
 
