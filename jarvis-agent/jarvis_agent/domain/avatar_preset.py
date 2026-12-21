@@ -27,6 +27,12 @@ FAMILIES = (
 """custom: the owner's own drawings, one file per state in the avatar folder."""
 BACKGROUNDS = ("solid", "gradient", "grid")
 SCREEN_MODES = ("cinema", "focus")
+CORNERS = ("bottom-right", "bottom-left", "top-right", "top-left")
+"""Where the focus card sits on its monitor."""
+FORM_LEVELS = (1, 4)
+"""1 compact orb, 2 expanded orb (shells, orbiting nodes), 3 ascended (a figure of light
+around the core), 4 full cinematic presence (halo, wings, rays). Presentation only."""
+TRANSITIONS = ("instant", "cinematic")
 QUALITIES = ("low", "medium", "high")
 FPS_CAPS = (30, 60, 0)
 """0: as fast as the monitor refreshes."""
@@ -93,12 +99,18 @@ SCHEMA: Mapping[str, Field | Mapping[str, Any]] = {
         "particles": Number(0, 6000, 800, whole=True),
         "wireframe": Number(0.0, 1.0, 0.0),
         "rings": Number(0, 4, 2, whole=True),
+        "shells": Number(0, 3, 0, whole=True),
         "background": Choice(BACKGROUNDS, "gradient"),
     },
     "motion": {
         "rotation": Number(0.0, 3.0, 1.0),
         "deformation": Number(0.0, 2.0, 0.4),
         "voiceReaction": Number(0.0, 2.0, 1.0),
+    },
+    "form": {
+        "level": Number(*FORM_LEVELS, FORM_LEVELS[0], whole=True),
+        "autoAscend": Flag(False),
+        "transition": Choice(TRANSITIONS, "instant"),
     },
     "states": {
         state.value: {
@@ -111,6 +123,7 @@ SCHEMA: Mapping[str, Field | Mapping[str, Any]] = {
     "screen": {
         "mode": Choice(SCREEN_MODES, "cinema"),
         "monitor": Number(0, 9, 0, whole=True),
+        "corner": Choice(CORNERS, "bottom-right"),
         "alwaysOnTop": Flag(True),
         "showTranscript": Flag(True),
         "showAction": Flag(True),
@@ -118,9 +131,13 @@ SCHEMA: Mapping[str, Field | Mapping[str, Any]] = {
     "performance": {
         "quality": Choice(QUALITIES, "high"),
         "fps": Choice(FPS_CAPS, 60),
+        "autoReduce": Flag(True),
     },
 }
-"""screen.monitor 0 means the AVATAR_MONITOR of the .env (2 by default)."""
+"""screen.monitor 0 means the AVATAR_MONITOR of the .env (2 by default).
+form.autoAscend: one level up while thinking, executing or showing an error, never while
+locked (locked always shrinks back to the compact orb).
+performance.autoReduce: the page halves particles and bloom when the frame rate drops."""
 
 
 def _clean(field: Field, value: object, where: str) -> object:
@@ -278,6 +295,97 @@ BUILTIN_PRESETS: tuple[dict[str, object], ...] = (
         },
         look={"rings": 3, "particles": 5000, "bloom": 1.6, "size": 1.15},
         motion={"rotation": 0.8, "deformation": 0.8, "voiceReaction": 1.5},
+    ),
+    # Stage 10, the ascended forms: the same Jarvis, only drawn bigger.
+    _builtin(
+        "jarvis-ascended",
+        "Jarvis Ascended",
+        look={"rings": 3, "shells": 2, "particles": 1800, "bloom": 1.3},
+        form={"level": 3, "autoAscend": True, "transition": "cinematic"},
+    ),
+    _builtin(
+        "ultron-deity",
+        "Ultron Deity",
+        colors={
+            "primary": "#ff3b30",
+            "secondary": "#7a0010",
+            "accent": "#ffb199",
+            "background": "#080203",
+        },
+        look={"rings": 4, "shells": 2, "particles": 2400, "bloom": 1.5, "wireframe": 0.3},
+        motion={"rotation": 1.3, "deformation": 0.6, "voiceReaction": 1.4},
+        form={"level": 4, "transition": "cinematic"},
+    ),
+    _builtin(
+        "samantha-light",
+        "Samantha Light",
+        family="liquid_glass",
+        colors={
+            "primary": "#ff9f6b",
+            "secondary": "#ff5e7e",
+            "accent": "#fff1e0",
+            "background": "#140a0a",
+        },
+        look={"rings": 1, "shells": 1, "particles": 900, "transparency": 0.35},
+        motion={"rotation": 0.5, "deformation": 0.6, "voiceReaction": 1.3},
+        form={"level": 3, "autoAscend": True, "transition": "cinematic"},
+    ),
+    _builtin(
+        "circuit-godform",
+        "Circuit Godform",
+        family="circuit",
+        colors={
+            "primary": "#39ff88",
+            "secondary": "#0b6b3a",
+            "accent": "#d7ffe9",
+            "background": "#020805",
+        },
+        look={"rings": 2, "shells": 1, "particles": 1200, "background": "grid"},
+        motion={"rotation": 0.7, "deformation": 0.1},
+        form={"level": 3, "transition": "cinematic"},
+    ),
+    _builtin(
+        "membrane-spirit",
+        "Membrane Spirit",
+        family="membrane",
+        colors={
+            "primary": "#c86bff",
+            "secondary": "#3a0d63",
+            "accent": "#ffd0ff",
+            "background": "#07030c",
+        },
+        look={"rings": 1, "shells": 2, "particles": 1500},
+        motion={"rotation": 0.4, "deformation": 1.2, "voiceReaction": 1.6},
+        form={"level": 3, "autoAscend": True, "transition": "cinematic"},
+    ),
+    _builtin(
+        "shards-seraph",
+        "Shards Seraph",
+        family="shards",
+        colors={
+            "primary": "#7fe7ff",
+            "secondary": "#1a2a6c",
+            "accent": "#ffffff",
+            "background": "#03050a",
+        },
+        look={"rings": 3, "shells": 1, "particles": 2000, "bloom": 1.3},
+        motion={"rotation": 0.9, "deformation": 0.3, "voiceReaction": 1.2},
+        form={"level": 4, "transition": "cinematic"},
+    ),
+    _builtin(
+        "minimal-halo",
+        "Minimal Halo",
+        family="marble",
+        colors={
+            "primary": "#9fb4c8",
+            "secondary": "#e8edf2",
+            "accent": "#5cc8ff",
+            "background": "#0b0d10",
+        },
+        look={"rings": 1, "particles": 0, "bloom": 0.6, "background": "solid"},
+        motion={"rotation": 0.3, "deformation": 0.1, "voiceReaction": 0.7},
+        form={"level": 2},
+        performance={"quality": "medium"},
     ),
     _builtin(
         "my-art",

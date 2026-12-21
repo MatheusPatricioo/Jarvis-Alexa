@@ -35,12 +35,13 @@
 
   <section class="preview" aria-label="Prévia ao vivo">
     <div class="stage">
-      <canvas id="preview" aria-hidden="true"></canvas>
+      <canvas id="preview" aria-hidden="true" title="Arraste para girar · roda para aproximar · duplo clique volta"></canvas>
       <p id="builtin-note" class="builtin-note" hidden>Preset de fábrica: ao mudar algo, o Studio cria uma cópia sua.</p>
     </div>
     <div class="simulator">
       <div id="state-chips" class="chips" role="radiogroup" aria-label="Estado da prévia"></div>
       <label class="toggle"><input id="simulate-voice" type="checkbox"> Simular voz</label>
+      <span id="fps" class="fps"></span>
     </div>
   </section>
 

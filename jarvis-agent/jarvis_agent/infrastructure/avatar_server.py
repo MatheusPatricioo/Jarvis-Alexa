@@ -160,8 +160,10 @@ class AvatarServer:
         self._server.server_close()
 
     def activate(self, preset_id: str) -> dict[str, object]:
-        """Puts a preset on screen: every page redraws, the window takes its layout."""
+        """Puts a preset on screen: every page redraws, the window takes its layout, and a
+        form asked for by voice gives way to the new preset's own."""
         preset = self.store.set_active(preset_id)
+        self.hub.set_form(0)
         self.preset_changed()
         self.window.apply(_screen(preset))
         return preset

@@ -22,6 +22,9 @@ class FakeAvatarControl:
         known = {"ultron": "Ultron", "cinema mode": "Cinema Mode", "focus mode": "Focus Mode"}
         return known.get(spoken_name)
 
+    def set_form(self, level: int) -> None:
+        self.calls.append(f"form:{level}")
+
 
 class AvatarBatteryTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -40,6 +43,13 @@ class AvatarBatteryTest(unittest.TestCase):
             "troca o avatar pro ultron": "preset:ultron",
             "modo cinema": "preset:cinema mode",
             "ativa o modo foco": "preset:focus mode",
+            "ascende": "form:3",
+            "forma divina": "form:3",
+            "modo ascensão": "form:3",
+            "ascensão completa": "form:4",
+            "volta pro orbe": "form:1",
+            "forma compacta": "form:1",
+            "forma automática": "form:0",
         }
         for phrase, call in cases.items():
             with self.subTest(phrase):
@@ -69,3 +79,12 @@ class AvatarBatteryTest(unittest.TestCase):
         self.control.calls.clear()
         self.path.say("apaga a tela do jarvis", '{"action": "avatar", "target": "rm -rf"}')
         self.assertEqual([], self.control.calls)
+
+        self.path.say("vira um deus", '{"action": "avatar", "target": "form:9"}')
+        self.assertEqual([], self.control.calls)
+
+    def test_ascending_says_the_new_form(self) -> None:
+        outcome = self.path.say("ascende")
+
+        assert outcome is not None
+        self.assertEqual("Forma ascendida.", outcome.result.detail)

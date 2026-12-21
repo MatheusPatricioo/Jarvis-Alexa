@@ -5,6 +5,16 @@ from jarvis_agent.domain.command import Command
 
 COMMANDS = ("show", "hide", "studio")
 PRESET_PREFIX = "preset:"
+FORM_PREFIX = "form:"
+FORM_REPLIES = {
+    0: "A forma volta a seguir o avatar escolhido.",
+    1: "Voltei para o orbe.",
+    2: "Orbe expandido.",
+    3: "Forma ascendida.",
+    4: "Presença completa.",
+}
+"""form:0 hands the form back to the preset; 1 to 4 are the Stage 10 forms."""
+FORM_TARGETS = {f"{FORM_PREFIX}{level}": level for level in FORM_REPLIES}
 
 
 class AvatarControl(Protocol):
@@ -18,14 +28,21 @@ class AvatarControl(Protocol):
         """Puts the preset with that name on screen; returns its real name, or None."""
         ...
 
+    def set_form(self, level: int) -> None: ...
+
 
 def valid_target(target: str) -> bool:
-    return target in COMMANDS or (target.startswith(PRESET_PREFIX) and len(target) > 7)
+    return (
+        target in COMMANDS
+        or target in FORM_TARGETS
+        or (target.startswith(PRESET_PREFIX) and len(target) > len(PRESET_PREFIX))
+    )
 
 
 class AvatarAction:
-    """'mostra o avatar', 'esconde o avatar', 'abre o estúdio do avatar' and 'muda o
-    avatar para Ultron'. Only changes how Jarvis looks, never what it may do."""
+    """'mostra o avatar', 'esconde o avatar', 'abre o estúdio do avatar', 'muda o
+    avatar para Ultron' and 'ascende' / 'volta pro orbe'. Only changes how Jarvis looks,
+    never what it may do."""
 
     name = "avatar"
 
@@ -49,4 +66,8 @@ class AvatarAction:
             if name is None:
                 return ActionResult.failed(f"não achei um avatar chamado '{spoken}'")
             return ActionResult.reply(f"Avatar trocado para {name}.")
+        if target in FORM_TARGETS:
+            level = FORM_TARGETS[target]
+            self._control.set_form(level)
+            return ActionResult.reply(FORM_REPLIES[level])
         return ActionResult.failed(f"comando de avatar desconhecido: '{target}'")

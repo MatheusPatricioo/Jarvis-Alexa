@@ -61,3 +61,30 @@ class ValidatePresetTest(unittest.TestCase):
         self.assertTrue(starters | {"Focus Mode", "Cinema Mode"} <= names)
         self.assertTrue(all(preset["family"] in FAMILIES for preset in BUILTIN_PRESETS))
         self.assertEqual(len(names), len({preset["id"] for preset in BUILTIN_PRESETS}))
+
+    def test_new_options_default_to_the_old_look(self) -> None:
+        preset = validate_preset({"name": "Antigo"})
+
+        self.assertEqual(0, preset["look"]["shells"])  # type: ignore[index]
+        self.assertEqual({"level": 1, "autoAscend": False, "transition": "instant"}, preset["form"])
+        self.assertEqual("bottom-right", preset["screen"]["corner"])  # type: ignore[index]
+        self.assertTrue(preset["performance"]["autoReduce"])  # type: ignore[index]
+
+    def test_form_is_clamped_and_its_choices_checked(self) -> None:
+        form = validate_preset({"name": "x", "form": {"level": 7, "autoAscend": True}})["form"]
+        self.assertEqual({"level": 4, "autoAscend": True, "transition": "instant"}, form)
+
+        for data in ({"form": {"transition": "warp"}}, {"screen": {"corner": "middle"}}, {"form": {"autoAscend": "yes"}}):
+            with self.subTest(data), self.assertRaises(PresetError):
+                validate_preset({"name": "x", **data})
+
+    def test_builtins_cover_the_ascended_starters(self) -> None:
+        names = {str(preset["name"]) for preset in BUILTIN_PRESETS}
+        ascended = {
+            "Jarvis Ascended", "Ultron Deity", "Samantha Light", "Circuit Godform",
+            "Membrane Spirit", "Shards Seraph", "Minimal Halo",
+        }  # fmt: skip
+
+        self.assertTrue(ascended <= names)
+        levels = [preset["form"]["level"] for preset in BUILTIN_PRESETS if preset["name"] in ascended]  # type: ignore[index]
+        self.assertTrue(all(level > 1 for level in levels))

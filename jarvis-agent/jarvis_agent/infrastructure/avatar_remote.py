@@ -22,3 +22,6 @@ class AvatarRemote:
             return None
         self._server.activate(str(preset["id"]))
         return str(preset["name"])
+
+    def set_form(self, level: int) -> None:
+        self._server.hub.set_form(level)
