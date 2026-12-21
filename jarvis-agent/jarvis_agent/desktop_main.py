@@ -39,21 +39,21 @@ def main() -> None:
         raise SystemExit(1) from error
     configure_logging(config.log_directory, "jarvis-desktop.log")
 
-    voice_loop, avatar_server = build_voice_channel(config)
-    avatar_server.start()
+    channel = build_voice_channel(config)
+    channel.start_background()
 
     def listen() -> None:
         try:
-            voice_loop.run()
+            channel.listen()
         except Exception:
             logger.exception("the voice channel stopped")
 
     threading.Thread(target=listen, daemon=True, name="jarvis-voice").start()
 
-    window = BrowserAppWindow(avatar_server.url)
+    window = BrowserAppWindow(channel.avatar_server.url)
     window.open()
     # The listening thread is a daemon: leaving the tray ends the whole app.
-    TrayIcon(config.avatar_directory / "icon.png", window.open, avatar_server.close).run()
+    TrayIcon(config.avatar_directory / "icon.png", window.open, channel.avatar_server.close).run()
 
 
 if __name__ == "__main__":

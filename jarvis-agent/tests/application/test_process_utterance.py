@@ -1,6 +1,7 @@
 import unittest
 
 from jarvis_agent.application.action_registry import ActionRegistry
+from jarvis_agent.application.manual_activation import ManualActivation
 from jarvis_agent.application.process_utterance import ProcessUtteranceUseCase
 from jarvis_agent.domain.action_result import ActionResult
 from jarvis_agent.domain.avatar_state import AvatarState
@@ -22,12 +23,14 @@ class ProcessUtteranceUseCaseTest(unittest.TestCase):
         self.free_text = FixedResultAction("free_text", ActionResult.done("asked Claude"))
         self.listener = RecordingOutcomeListener()
         self.avatar = RecordingAvatar()
+        self.activation = ManualActivation()
         self.use_case = ProcessUtteranceUseCase(
             wake_word="Jarvis",
             matcher=FixedMatcher({"abre o chrome": Command("open_app", target="chrome")}),
             action_registry=ActionRegistry([self.open_app, self.free_text]),
             listeners=[self.listener],
             avatar=self.avatar,
+            manual_activation=self.activation,
         )
 
     def test_known_phrase_runs_directly_without_model(self) -> None:
@@ -67,3 +70,16 @@ class ProcessUtteranceUseCaseTest(unittest.TestCase):
         self.use_case.execute("abre o chrome", "phone")
 
         self.assertEqual([], self.avatar.states)
+
+    def test_hotkey_makes_the_wake_word_optional_for_one_phrase(self) -> None:
+        self.activation.arm()
+        self.use_case.execute("abre o Chrome", "pc-mic-1")
+        self.use_case.execute("abre o Chrome", "pc-mic-1")
+
+        self.assertEqual(1, len(self.open_app.received_commands))
+
+    def test_hotkey_still_strips_a_spoken_wake_word(self) -> None:
+        self.activation.arm()
+        self.use_case.execute("Jarvis, abre o Chrome", "pc-mic-1")
+
+        self.assertEqual("open_app", self.open_app.received_commands[0].action)

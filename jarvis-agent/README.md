@@ -101,6 +101,13 @@ rede privada.
 Ideias do Open Ultron (Apache-2.0) usadas aqui: o celular pareado por chave e o
 faster-whisper como transcrição local. Nenhum arquivo dele foi copiado.
 
+### Atalho para falar sem dizer "Jarvis"
+
+Aperte **Ctrl+Alt+J** em qualquer app: o avatar fica em "ouvindo" e a próxima frase (nos
+10 s seguintes) vale como se começasse com "Jarvis". Para trocar a tecla, use
+`VOICE_HOTKEY=ctrl+shift+space` no `.env`; `VOICE_HOTKEY=` vazio desliga. Se outro app já
+usa a combinação, o log avisa e o atalho fica desligado.
+
 ## Avatar na tela
 
 Enquanto o canal de voz roda, o avatar mostra o que o Jarvis está fazendo:

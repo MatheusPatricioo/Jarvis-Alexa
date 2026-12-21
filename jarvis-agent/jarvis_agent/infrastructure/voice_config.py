@@ -8,8 +8,10 @@ from jarvis_agent.infrastructure.config import (
     DEFAULT_PROJECTS_ROOT,
     ConfigError,
 )
+from jarvis_agent.infrastructure.windows_hotkey import parse_hotkey
 
 MIN_PHONE_TOKEN_LENGTH = 16
+DEFAULT_HOTKEY = "ctrl+alt+j"
 # The placeholder drawings shipped with the agent; AVATAR_DIRECTORY points to your own.
 DEFAULT_AVATAR_DIRECTORY = Path(__file__).resolve().parents[2] / "avatar"
 
@@ -34,6 +36,7 @@ class VoiceConfig:
     microphones: list[str]
     avatar_directory: Path
     avatar_port: int
+    hotkey: str | None
     """PC microphones by sounddevice name or index; "default" is the Windows default."""
 
 
@@ -53,6 +56,14 @@ def load_voice_config(environment: Mapping[str, str]) -> VoiceConfig:
     if phone_token is None and not microphones:
         raise ConfigError("set VOICE_PHONE_TOKEN, VOICE_MICROPHONES or both: nothing to listen to")
 
+    # The activation hotkey; set VOICE_HOTKEY= (empty) to turn it off.
+    hotkey = environment.get("VOICE_HOTKEY", DEFAULT_HOTKEY).strip() or None
+    if hotkey is not None:
+        try:
+            parse_hotkey(hotkey)
+        except ValueError as error:
+            raise ConfigError(f"VOICE_HOTKEY: {error}") from error
+
     return VoiceConfig(
         apps_file=Path(environment["APPS_FILE"]),
         routines_file=Path(environment["ROUTINES_FILE"]),
@@ -71,4 +82,5 @@ def load_voice_config(environment: Mapping[str, str]) -> VoiceConfig:
         microphones=microphones,
         avatar_directory=Path(environment.get("AVATAR_DIRECTORY") or DEFAULT_AVATAR_DIRECTORY),
         avatar_port=int(environment.get("AVATAR_PORT", "8766")),
+        hotkey=hotkey,
     )

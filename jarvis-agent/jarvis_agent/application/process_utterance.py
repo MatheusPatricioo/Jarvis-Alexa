@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 from jarvis_agent.application.action_registry import ActionRegistry
+from jarvis_agent.application.manual_activation import ManualActivation
 from jarvis_agent.application.ports import (
     AvatarDisplay,
     CommandOutcomeListener,
@@ -17,8 +18,8 @@ FREE_TEXT_ACTION = "free_text"
 class ProcessUtteranceUseCase:
     """Turns one transcribed phrase into one action.
 
-    Only phrases that start with the wake word are for Jarvis; the rest of the room is
-    ignored. A simple, known phrase runs at once without any model. Anything else goes to
+    Only phrases that start with the wake word, or come right after the activation hotkey,
+    are for Jarvis; the rest of the room is ignored. A simple, known phrase runs at once without any model. Anything else goes to
     free_text, the only path that reaches Claude (and only when a key is configured).
     """
 
@@ -29,12 +30,14 @@ class ProcessUtteranceUseCase:
         action_registry: ActionRegistry,
         listeners: list[CommandOutcomeListener],
         avatar: AvatarDisplay,
+        manual_activation: ManualActivation | None = None,
     ) -> None:
         self._wake_word = normalize_phrase(wake_word)
         self._matcher = matcher
         self._action_registry = action_registry
         self._listeners = listeners
         self._avatar = avatar
+        self._manual_activation = manual_activation or ManualActivation()
 
     def execute(self, text: str, source: str) -> CommandOutcome | None:
         phrase = self._addressed_phrase(text)
@@ -61,9 +64,13 @@ class ProcessUtteranceUseCase:
         return outcome
 
     def _addressed_phrase(self, text: str) -> str | None:
-        """The phrase after the wake word, or None when it was not said first."""
+        """The phrase after the wake word, or None when it was not said first.
+
+        Right after the activation hotkey the wake word is optional.
+        """
         words = normalize_phrase(text).split()
         wake_words = self._wake_word.split()
-        if words[: len(wake_words)] != wake_words:
-            return None
-        return " ".join(words[len(wake_words) :])
+        manual = self._manual_activation.consume()
+        if words[: len(wake_words)] == wake_words:
+            return " ".join(words[len(wake_words) :])
+        return " ".join(words) if manual else None

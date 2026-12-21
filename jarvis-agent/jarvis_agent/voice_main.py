@@ -1,11 +1,14 @@
 import os
 import sys
+import threading
+from dataclasses import dataclass
 from typing import cast
 
 from anthropic import Anthropic
 from dotenv import load_dotenv
 
 from jarvis_agent.application.actions.pilot import PilotAction
+from jarvis_agent.application.manual_activation import ManualActivation
 from jarvis_agent.application.ports import AvatarDisplay
 from jarvis_agent.application.process_utterance import ProcessUtteranceUseCase
 from jarvis_agent.application.voice_loop import VoiceLoop
@@ -27,6 +30,7 @@ from jarvis_agent.infrastructure.speech_segmenter import SpeechSegmenter
 from jarvis_agent.infrastructure.uia_desktop import UiaDesktop
 from jarvis_agent.infrastructure.user_stop_switch import UserStopSwitch
 from jarvis_agent.infrastructure.voice_config import VoiceConfig, load_voice_config
+from jarvis_agent.infrastructure.windows_hotkey import GlobalHotkey
 
 
 def build_audio_streams(config: VoiceConfig, avatar: AvatarDisplay) -> list[ClipStream]:
@@ -64,13 +68,30 @@ def build_pilot_actions(config: VoiceConfig) -> list[Action]:
     return [PilotAction(desktop, desktop, planner, UserStopSwitch(), MessageBoxConfirmer())]
 
 
-def build_voice_channel(config: VoiceConfig) -> tuple[VoiceLoop, AvatarServer]:
-    """Phone and PC mics -> Whisper -> actions, with the avatar page showing each step.
+@dataclass(frozen=True)
+class VoiceChannel:
+    voice_loop: VoiceLoop
+    avatar_server: AvatarServer
+    hotkey: GlobalHotkey | None
 
-    Nothing runs yet: start the server and run the loop (it blocks while it listens).
+    def start_background(self) -> None:
+        """The avatar page and the activation hotkey; neither blocks."""
+        self.avatar_server.start()
+        if self.hotkey:
+            self.hotkey.start()
+
+    def listen(self) -> None:
+        """Blocks while Jarvis listens."""
+        self.voice_loop.run()
+
+
+def build_voice_channel(config: VoiceConfig) -> VoiceChannel:
+    """Phone and PC mics -> Whisper -> actions, with the avatar page showing each step and
+    the hotkey as a stand-in for the wake word. Nothing runs until it is started.
     """
     avatar = HeldAvatarState()
     server = AvatarServer(avatar.current, config.avatar_directory, port=config.avatar_port)
+    manual_activation = ManualActivation()
 
     action_registry, app_catalog, routine_names = build_action_registry(
         config, build_pilot_actions(config)
@@ -81,10 +102,25 @@ def build_voice_channel(config: VoiceConfig) -> tuple[VoiceLoop, AvatarServer]:
         action_registry=action_registry,
         listeners=[LoggingOutcomeListener()],
         avatar=avatar,
+        manual_activation=manual_activation,
     )
     transcriber = FasterWhisperTranscriber(config.whisper_model, config.whisper_model_directory)
     clips = merge_audio_sources(build_audio_streams(config, avatar))
-    return VoiceLoop(clips, transcriber, process_utterance, avatar), server
+
+    def on_hotkey() -> None:
+        manual_activation.arm()
+        avatar.show(AvatarState.LISTENING)
+        # shortcut: a timer per press; nothing said in time sends the avatar back to idle.
+        timer = threading.Timer(manual_activation.window_s, idle_if_unused)
+        timer.daemon = True
+        timer.start()
+
+    def idle_if_unused() -> None:
+        if manual_activation.take_expired():
+            avatar.show(AvatarState.IDLE)
+
+    hotkey = GlobalHotkey(config.hotkey, on_hotkey) if config.hotkey else None
+    return VoiceChannel(VoiceLoop(clips, transcriber, process_utterance, avatar), server, hotkey)
 
 
 def main() -> None:
@@ -92,9 +128,9 @@ def main() -> None:
     load_dotenv()
     config = load_voice_config(os.environ)
     configure_logging(config.log_directory, "jarvis-voice.log")
-    voice_loop, avatar_server = build_voice_channel(config)
-    avatar_server.start()
-    voice_loop.run()
+    channel = build_voice_channel(config)
+    channel.start_background()
+    channel.listen()
 
 
 if __name__ == "__main__":

@@ -41,3 +41,17 @@ class LoadVoiceConfigTest(unittest.TestCase):
 
         with self.assertRaisesRegex(ConfigError, "nothing to listen to"):
             load_voice_config(self.environment)
+
+    def test_activation_hotkey_defaults_to_ctrl_alt_j(self) -> None:
+        self.assertEqual("ctrl+alt+j", load_voice_config(self.environment).hotkey)
+
+    def test_activation_hotkey_can_change_or_turn_off(self) -> None:
+        self.environment["VOICE_HOTKEY"] = "ctrl+shift+space"
+        self.assertEqual("ctrl+shift+space", load_voice_config(self.environment).hotkey)
+        self.environment["VOICE_HOTKEY"] = ""
+        self.assertIsNone(load_voice_config(self.environment).hotkey)
+
+    def test_refuses_a_hotkey_without_modifier(self) -> None:
+        self.environment["VOICE_HOTKEY"] = "j"
+        with self.assertRaises(ConfigError):
+            load_voice_config(self.environment)
