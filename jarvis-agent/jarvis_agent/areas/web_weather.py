@@ -6,15 +6,20 @@
 import re
 from collections.abc import Mapping
 
-from jarvis_agent.application.actions.search_web import SearchWebAction
+from jarvis_agent.application.actions.search_web import (
+    EditSearchAction,
+    SearchHistory,
+    SearchWebAction,
+)
 from jarvis_agent.application.actions.weather import WeatherAction
-from jarvis_agent.application.ports import UrlOpener, WeatherSource
+from jarvis_agent.application.ports import BrowserTab, UrlOpener, WeatherSource
 from jarvis_agent.areas import ActionArea
 from jarvis_agent.domain.command import Command
 from jarvis_agent.infrastructure.model_action_planner import PlannerAction
 from jarvis_agent.infrastructure.open_meteo_weather import OpenMeteoWeather
 from jarvis_agent.infrastructure.portuguese_command_matcher import OPEN_VERBS
 from jarvis_agent.infrastructure.webbrowser_url_opener import WebbrowserUrlOpener
+from jarvis_agent.infrastructure.windows_browser_tab import WindowsBrowserTab
 
 GOOGLE_SEARCH = "https://www.google.com/search?q="
 YOUTUBE_SEARCH = "https://www.youtube.com/results?search_query="
@@ -79,7 +84,7 @@ VIDEO_VERBS = (
     "pesquisa|pesquise|pesquisar|procura|procure|busca|busque|acha|ache|quero|queria"
 )
 VIDEO_PATTERN = re.compile(
-    rf"^(?:.*?\b(?:{VIDEO_VERBS})\b.*?\s)?(?:um |uns |o |os |algum |alguns )?videos? "
+    rf"^(?:.*?\b(?:{VIDEO_VERBS})\b.*?\s)?(?:um |uns |o |os |algum |alguns )?videos? (?:(?:no|do) youtube )?"
     r"(?:de|do|da|dos|das|sobre|com) (?P<query>.+?)(?: (?:no|do|pelo) youtube)?$"
 )
 
@@ -120,13 +125,16 @@ def web_weather_area(
     environment: Mapping[str, str],
     weather: WeatherSource | None = None,
     url_opener: UrlOpener | None = None,
+    browser_tab: BrowserTab | None = None,
 ) -> ActionArea:
     urls = url_opener or WebbrowserUrlOpener()
+    searches = SearchHistory()
     return ActionArea(
         actions=(
             WeatherAction(weather or OpenMeteoWeather(), environment.get("WEATHER_CITY", "")),
-            SearchWebAction("search_web", GOOGLE_SEARCH, urls),
-            SearchWebAction("search_youtube", YOUTUBE_SEARCH, urls),
+            SearchWebAction("search_web", GOOGLE_SEARCH, urls, searches, " - Pesquisa Google"),
+            SearchWebAction("search_youtube", YOUTUBE_SEARCH, urls, searches, " - YouTube"),
+            EditSearchAction(searches, browser_tab or WindowsBrowserTab(), urls),
         ),
         phrase_rules=(search_phrase, video_phrase, site_phrase, weather_phrase),
         planner_actions=(
@@ -135,7 +143,12 @@ def web_weather_area(
                 'tell the weather forecast. target is the city only if the user named one, else ""',
                 needs_target=False,
             ),
-            PlannerAction("search_web", f"search the web on Google. {FULL_QUERY}"),
-            PlannerAction("search_youtube", f"search videos on YouTube. {FULL_QUERY}"),
+            PlannerAction("search_web", f"search the web on Google in a new tab. {FULL_QUERY}"),
+            PlannerAction("search_youtube", f"search videos on YouTube in a new tab. {FULL_QUERY}"),
+            PlannerAction(
+                "edit_search",
+                "change the search Jarvis opened last, in the same tab: when the user adjusts "
+                "or corrects it (another year, language, word). target is the whole new search",
+            ),
         ),
     )

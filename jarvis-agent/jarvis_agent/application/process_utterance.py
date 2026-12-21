@@ -19,9 +19,17 @@ FREE_TEXT_ACTION = "free_text"
 # Said before the wake word without making the phrase about Jarvis ("não, Jarvis, ...");
 # "o" stays out so "o Jarvis abre o Chrome" (talking about him) is still ignored.
 LEAD_INS = frozenset({"nao", "e", "ei", "oi", "ok", "mas", "entao", "po", "ah", "opa"})
-# How a correction of the last request starts, after an optional wake word.
-CORRECTION_STARTS = ("nao", "na verdade", "mas ", "e mas", "errado", "eu quis dizer", "quis dizer")
-FOLLOW_UP_S = 20.0
+# How a correction or adjustment of the last request starts, after an optional wake word.
+FOLLOW_UP_STARTS = (
+    "nao", "na verdade", "mas ", "e mas", "errado", "eu quis dizer", "quis dizer", "so que",
+    "edita", "edite", "muda", "mude", "troca", "troque", "altera", "altere", "corrige",
+    "corrija", "agora", "coloca", "bota", "poe",
+)  # fmt: skip
+# ...or it asks, anywhere in the phrase, to change the search ("mude a pesquisa pra 2025").
+EDIT_WORDS = frozenset({"edita", "edite", "editar", "muda", "mude", "mudar", "troca", "troque",
+                        "trocar", "altera", "altere", "alterar"})  # fmt: skip
+SEARCH_WORDS = frozenset({"pesquisa", "busca", "procura", "video", "videos"})
+FOLLOW_UP_S = 60.0
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +76,11 @@ class ProcessUtteranceUseCase:
         phrase = self._addressed_phrase(text)
         correction = self._correction(text) if phrase != "" else None
         if correction is not None:
-            return self._correct(correction, phrase or normalize_phrase(text), source, is_owner)
+            body = phrase or normalize_phrase(text)
+            if self._matcher.match(body) is None:
+                return self._correct(correction, body, source, is_owner)
+            # A known command ("muda o avatar para Ultron") runs as itself, at full speed.
+            phrase = body
         if phrase is None:
             # A known command without "Jarvis" first is still ignored, but never silently.
             if self._matcher.match(normalize_phrase(text)):
@@ -119,7 +131,9 @@ class ProcessUtteranceUseCase:
         if words[: len(wake_words)] == wake_words:
             words = words[len(wake_words) :]
         start = " ".join(words[:3])
-        return last if any(start.startswith(marker) for marker in CORRECTION_STARTS) else None
+        if any(start.startswith(marker) for marker in FOLLOW_UP_STARTS):
+            return last
+        return last if EDIT_WORDS & set(words) and SEARCH_WORDS & set(words) else None
 
     def _correct(
         self,
@@ -134,10 +148,14 @@ class ProcessUtteranceUseCase:
         self._manual_activation.consume()
         self._avatar.heard(phrase)
         self._avatar.show(AvatarState.THINKING)
-        # Only the AI can merge a correction with the request it fixes.
+        # Only the AI can merge an adjustment with the request it changes. By default an
+        # adjusted search stays in its tab; a new tab only when asked or the subject changes.
         text = (
-            f'correcao do pedido anterior "{last.phrase}" (o que foi feito: {last.detail}). '
-            f"refaca o pedido com esta correcao: {phrase}"
+            f'pedido logo depois do anterior "{last.phrase}" (o que foi feito: {last.detail}). '
+            f"novo pedido: {phrase}. se ele ajusta ou corrige a pesquisa aberta (troca, muda, "
+            "edita, outro ano, outro idioma, corrige), use edit_search com a pesquisa completa "
+            "nova. so use search_web ou search_youtube (aba nova) se ele pedir nova pesquisa, "
+            "outra aba, outro assunto ou outro site"
         )
         logger.info("correction on %s of %r", source, last.phrase)
         return self._run(Command(FREE_TEXT_ACTION, text=text), last.phrase, source)

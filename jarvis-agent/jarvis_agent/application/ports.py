@@ -45,6 +45,13 @@ class UrlOpener(Protocol):
         """Raises UrlOpenError when the URL cannot be opened."""
 
 
+class BrowserTab(Protocol):
+    def navigate(self, page_title: str, url: str) -> bool:
+        """Sends the browser tab now showing `page_title` to `url`; False if no browser
+        window shows it in front (closed, or another tab was picked since)."""
+        ...
+
+
 class ProjectWorkspace(Protocol):
     def create(self, project_name: str) -> str:
         """Creates the project folder and returns its path.

@@ -40,6 +40,17 @@ class FakeWeather:
         return Forecast(city, 15, 0, FAKE_DAY, FAKE_DAY)
 
 
+class FakeBrowserTab:
+    def __init__(self, in_front: bool = True) -> None:
+        self.navigated: list[tuple[str, str]] = []
+        self._in_front = in_front
+
+    def navigate(self, page_title: str, url: str) -> bool:
+        if self._in_front:
+            self.navigated.append((page_title, url))
+        return self._in_front
+
+
 class WebWeatherBatteryTest(unittest.TestCase):
     def build(self, city: str = "Curitiba", weather: FakeWeather | None = None) -> VoicePath:
         self.weather = weather or FakeWeather()
@@ -163,6 +174,28 @@ class WebWeatherBatteryTest(unittest.TestCase):
         path.say("abre a pasta vídeos")
 
         self.assertEqual([], self.urls.opened_urls)
+
+    def test_editing_the_open_search_reuses_its_tab_and_a_new_one_opens_a_tab(self) -> None:
+        tab = FakeBrowserTab()
+        self.urls = RecordingUrlOpener()
+        path = build_voice_path(areas=[web_weather_area({}, FakeWeather(), self.urls, tab)])
+        first = "https://www.youtube.com/results?search_query=cfg+no+cs2+em+2026"
+        edited = "https://www.youtube.com/results?search_query=cfg+no+cs2+em+2025"
+
+        path.say("abre um vídeo no YouTube sobre CFG no CS2 em 2026")
+        # Said without "Jarvis", right after: an adjustment of the search just opened.
+        path.model.reply = '{"action": "edit_search", "target": "cfg no cs2 em 2025"}'
+        outcome = path.use_case.execute(
+            "agora edita essa mesma pesquisa para trocar para 2025", "pc-mic-1"
+        )
+
+        self.assertEqual([first], self.urls.opened_urls)
+        self.assertIsNotNone(outcome)
+        self.assertIn("use edit_search", str(path.model.prompts[-1]))
+        self.assertEqual([("cfg no cs2 em 2026 - YouTube", edited)], tab.navigated)
+
+        path.say("nova pesquisa sobre skins", '{"action": "search_youtube", "target": "skins"}')
+        self.assertEqual(2, len(self.urls.opened_urls))
 
     def test_procura_without_web_place_is_not_a_web_search(self) -> None:
         path = self.build()
