@@ -26,7 +26,8 @@ REMIND_AFTER = re.compile(rf"^{REMIND} (?P<what>.+?) {IN} {AMOUNT}$")
 REMIND_BEFORE = re.compile(rf"^{IN} {AMOUNT} {REMIND} (?P<what>.+)$")
 TIMER = re.compile(
     r"^(?:(?:coloca|poe|bota|liga|marca|cria|faz|inicia|programa) )?(?:um )?"
-    rf"(?:timer|temporizador|alarme|cronometro) (?:de|para|pra|com|em) {AMOUNT}$"
+    # No "alarme": "alarme para 7 horas" means at 7 o'clock, not in 7 hours.
+    rf"(?:timer|temporizador|cronometro) (?:de|para|pra|com|em) {AMOUNT}$"
 )
 
 

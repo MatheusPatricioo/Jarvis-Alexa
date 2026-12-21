@@ -26,6 +26,8 @@ class MediaTest(unittest.TestCase):
         for phrase, key in cases.items():
             with self.subTest(phrase=phrase):
                 self.assertEqual(Command("media_control", target=key), system_match(phrase))
+        # In a conversation "continua" means "keep talking": it goes to the AI.
+        self.assertIsNone(system_match("continua"))
 
     def test_the_action_presses_only_known_keys(self) -> None:
         pressed: list[str] = []
@@ -49,6 +51,7 @@ class ReminderTest(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertEqual(Command("set_reminder", target=target), reminder_rule(phrase))
         self.assertIsNone(reminder_rule("abre o spotify"))
+        self.assertIsNone(reminder_rule("coloca um alarme para 7 horas"))  # at 7, not in 7 h
 
     def test_speaks_the_reminder_when_the_time_runs_out(self) -> None:
         said: list[str] = []

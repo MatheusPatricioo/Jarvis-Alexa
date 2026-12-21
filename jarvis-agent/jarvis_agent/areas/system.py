@@ -118,10 +118,12 @@ def _optimize(phrase: str) -> Command | None:
     return Command("optimize_pc") if OPTIMIZE.match(phrase) else None
 
 
-MEDIA_WHAT = r"(?: (?:a |o |essa |esse )?(?:musica|video|faixa|som|spotify))?"
+MEDIA_WORD = r" (?:a |o |essa |esse )?(?:musica|video|faixa|som|spotify)"
+MEDIA_WHAT = rf"(?:{MEDIA_WORD})?"
+# A bare "continua" in a conversation means "keep talking", so it needs the media word.
 PLAY_PAUSE = re.compile(
-    rf"^(?:pausa|pause|pausar|despausa|despausar|continua|continuar|retoma|retomar|"
-    rf"da play|da pause|play){MEDIA_WHAT}$"
+    rf"^(?:(?:pausa|pause|pausar|despausa|despausar|da play|da pause|play){MEDIA_WHAT}"
+    rf"|(?:continua|continuar|retoma|retomar){MEDIA_WORD})$"
 )
 NEXT = re.compile(rf"^(?:proxima|proximo|pula|pular|passa|avanca){MEDIA_WHAT}$")
 PREVIOUS = re.compile(
