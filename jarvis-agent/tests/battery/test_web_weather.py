@@ -3,11 +3,13 @@
 import json
 import unittest
 
+from jarvis_agent.areas.avatar import avatar_area
 from jarvis_agent.areas.web_weather import web_weather_area
 from jarvis_agent.domain.errors import WeatherUnavailableError
 from jarvis_agent.domain.weather import DayForecast, Forecast
 from jarvis_agent.infrastructure.open_meteo_weather import OpenMeteoWeather, parse_forecast
 from tests.battery.harness import VoicePath, assert_not_silent, build_voice_path
+from tests.battery.test_avatar import FakeAvatarControl
 from tests.fakes import RecordingUrlOpener
 
 # Recorded from the live Open-Meteo API on 2026-12-21 (Curitiba coordinates).
@@ -184,18 +186,89 @@ class WebWeatherBatteryTest(unittest.TestCase):
 
         path.say("abre um vídeo no YouTube sobre CFG no CS2 em 2026")
         # Said without "Jarvis", right after: an adjustment of the search just opened.
-        path.model.reply = '{"action": "edit_search", "target": "cfg no cs2 em 2025"}'
+        path.model.prompts.clear()
         outcome = path.use_case.execute(
             "agora edita essa mesma pesquisa para trocar para 2025", "pc-mic-1"
         )
 
         self.assertEqual([first], self.urls.opened_urls)
         self.assertIsNotNone(outcome)
-        self.assertIn("use edit_search", str(path.model.prompts[-1]))
+        self.assertFalse(path.asked_ai)
         self.assertEqual([("cfg no cs2 em 2026 - YouTube", edited)], tab.navigated)
 
         path.say("nova pesquisa sobre skins", '{"action": "search_youtube", "target": "skins"}')
         self.assertEqual(2, len(self.urls.opened_urls))
+
+    def test_simple_edits_of_the_open_search_never_ask_the_ai(self) -> None:
+        tab = FakeBrowserTab()
+        self.urls = RecordingUrlOpener()
+        path = build_voice_path(areas=[web_weather_area({}, FakeWeather(), self.urls, tab)])
+        path.say("abre um vídeo no YouTube sobre CFG no CS2 em 2026")
+        before = "cfg no cs2 em 2026"
+        for phrase, query in (
+            ("troca cfg por config", "config no cs2 em 2026"),
+            ("Jarvis, adiciona pro players", "config no cs2 em 2026 pro players"),
+            ("coloca também sensibilidade", "config no cs2 em 2026 pro players sensibilidade"),
+            ("Jarvis, tira sensibilidade", "config no cs2 em 2026 pro players"),
+            ("muda pra 2024", "config no cs2 em 2024 pro players"),
+        ):
+            with self.subTest(phrase):
+                path.model.prompts.clear()
+                tab.navigated.clear()
+
+                self.assertIsNotNone(path.use_case.execute(phrase, "pc-mic-1"))
+
+                self.assertFalse(path.asked_ai)
+                url = "https://www.youtube.com/results?search_query=" + query.replace(" ", "+")
+                self.assertEqual([(f"{before} - YouTube", url)], tab.navigated)
+                before = query
+        self.assertEqual(1, len(self.urls.opened_urls))
+
+    def test_other_areas_phrases_right_after_a_search_are_not_edits(self) -> None:
+        tab, avatar = FakeBrowserTab(), FakeAvatarControl()
+        self.urls = RecordingUrlOpener()
+        # Same order as voice_main: the avatar's rules come after the web ones.
+        path = build_voice_path(
+            areas=[web_weather_area({}, FakeWeather(), self.urls, tab), avatar_area(avatar)]
+        )
+        path.say("abre um vídeo no YouTube sobre CFG no CS2 em 2026")
+        for phrase in (
+            "troca o avatar pro ultron",
+            "troca o avatar pro 2",
+            "coloca o volume em 75%",
+            "volume em 30",
+            "muda o volume pra 30",
+            "abre a pasta downloads",
+            "abre o chrome",
+            "adiciona um lembrete pra amanhã",
+        ):
+            with self.subTest(phrase):
+                path.say(phrase)
+
+                self.assertEqual([], tab.navigated)
+        self.assertEqual(["preset:ultron", "preset:2"], avatar.calls)
+
+    def test_an_edit_the_rule_does_not_know_still_reaches_the_ai(self) -> None:
+        tab = FakeBrowserTab()
+        self.urls = RecordingUrlOpener()
+        path = build_voice_path(areas=[web_weather_area({}, FakeWeather(), self.urls, tab)])
+        path.say("abre um vídeo no YouTube sobre CFG no CS2 em 2026")
+        path.model.prompts.clear()
+        path.model.reply = '{"action": "edit_search", "target": "cs2 config 2026"}'
+
+        path.use_case.execute("agora em inglês", "pc-mic-1")
+
+        self.assertTrue(path.asked_ai)
+        self.assertIn("use edit_search", str(path.model.prompts[-1]))
+        self.assertEqual(
+            [
+                (
+                    "cfg no cs2 em 2026 - YouTube",
+                    "https://www.youtube.com/results?search_query=cs2+config+2026",
+                )
+            ],
+            tab.navigated,
+        )
 
     def test_procura_without_web_place_is_not_a_web_search(self) -> None:
         path = self.build()

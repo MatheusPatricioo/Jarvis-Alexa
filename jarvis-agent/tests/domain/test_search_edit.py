@@ -41,6 +41,11 @@ class EditQueryTest(unittest.TestCase):
             "abre o chrome",
             "muda pra 2026",
             "coloca o volume em 75%",
+            "muda o volume pra 30",
+            "troca o avatar pro 2",
+            "adiciona um lembrete pra amanhã",
+            "adiciona cs2",
+            "abre o chrome sem cs2",
         ):
             with self.subTest(phrase):
                 self.assertIsNone(edit(phrase))

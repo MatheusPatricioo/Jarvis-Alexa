@@ -22,8 +22,9 @@ KEYEVENTF_UNICODE = 0x0004
 VK_CONTROL = 0x11
 VK_RETURN = 0x0D
 VK_L = 0x4C
-FOCUS_WAIT_S = 0.15
-ADDRESS_BAR_WAIT_S = 0.08
+# Measured on Chrome (2026-12-21): 0.05/0.03 edited the same tab 14/14 times, 0/0 only 3/6.
+FOCUS_WAIT_S = 0.05
+ADDRESS_BAR_WAIT_S = 0.03
 
 
 class _KeyboardInput(ctypes.Structure):
