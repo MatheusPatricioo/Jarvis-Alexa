@@ -14,13 +14,17 @@ from jarvis_agent.application.actions.open_url import OpenUrlAction
 from jarvis_agent.application.actions.run_routine import RunRoutineAction
 from jarvis_agent.application.model_router import ModelRouter
 from jarvis_agent.application.ports import TextModel
+from jarvis_agent.areas import ActionArea
 from jarvis_agent.domain.action import Action
 from jarvis_agent.infrastructure.claude_code_model import ClaudeCodeModel
 from jarvis_agent.infrastructure.config import AiSettings
 from jarvis_agent.infrastructure.directory_project_workspace import DirectoryProjectWorkspace
 from jarvis_agent.infrastructure.json_app_catalog import JsonAppCatalog
 from jarvis_agent.infrastructure.json_routine_catalog import JsonRoutineCatalog
-from jarvis_agent.infrastructure.model_action_planner import ModelActionPlanner
+from jarvis_agent.infrastructure.model_action_planner import (
+    ModelActionPlanner,
+    default_planner_actions,
+)
 from jarvis_agent.infrastructure.ollama_model import OllamaModel
 from jarvis_agent.infrastructure.ollama_server import OllamaServer
 from jarvis_agent.infrastructure.subprocess_app_launcher import SubprocessAppLauncher
@@ -78,11 +82,14 @@ def build_routine_actions(
 
 
 def build_action_registry(
-    settings: ActionSettings, channel_actions: Sequence[Action] = ()
+    settings: ActionSettings,
+    channel_actions: Sequence[Action] = (),
+    areas: Sequence[ActionArea] = (),
 ) -> tuple[ActionRegistry, JsonAppCatalog, list[str]]:
     """The allowlist, the app catalog and the routine names (the voice matcher needs them).
 
     `channel_actions` are allowed on one channel only, like Pilot on the voice channel.
+    `areas` add their actions to the allowlist and to what the AI planner may choose.
     """
     app_catalog = JsonAppCatalog.from_file(settings.apps_file)
     allowed_actions: list[Action] = [
@@ -90,9 +97,14 @@ def build_action_registry(
         OpenUrlAction(WebbrowserUrlOpener()),
         CreateProjectAction(DirectoryProjectWorkspace(settings.projects_root)),
         LockComputerAction(WindowsScreenLocker()),
+        *(action for area in areas for action in area.actions),
     ]
     routine_actions = build_routine_actions(settings, allowed_actions)
-    planner = ModelActionPlanner(build_model_router(settings.ai), app_catalog.app_names())
+    planner_actions = [
+        *default_planner_actions(app_catalog.app_names()),
+        *(action for area in areas for action in area.planner_actions),
+    ]
+    planner = ModelActionPlanner(build_model_router(settings.ai), planner_actions)
     free_text = FreeTextAction(planner, ActionRegistry(allowed_actions))
     registry = ActionRegistry([*allowed_actions, *routine_actions, free_text, *channel_actions])
     return registry, app_catalog, [routine.name for routine in routine_actions]

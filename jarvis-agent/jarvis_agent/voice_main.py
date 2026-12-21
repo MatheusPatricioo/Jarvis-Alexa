@@ -9,10 +9,12 @@ from jarvis_agent.application.actions.pilot import PilotAction
 from jarvis_agent.application.actions.project_question import ProjectQuestionAction
 from jarvis_agent.application.actions.project_task import ProjectTaskAction
 from jarvis_agent.application.manual_activation import ManualActivation
+from jarvis_agent.application.notifying_outcome_listener import NotifyingOutcomeListener
 from jarvis_agent.application.ports import AvatarDisplay, Notifier
 from jarvis_agent.application.process_utterance import ProcessUtteranceUseCase
 from jarvis_agent.application.speaker_gate import SpeakerGate
 from jarvis_agent.application.voice_loop import VoiceLoop
+from jarvis_agent.areas import build_areas
 from jarvis_agent.composition import (
     build_action_registry,
     build_model_router,
@@ -159,15 +161,20 @@ def build_voice_channel(config: VoiceConfig, notifier: Notifier | None = None) -
     server = AvatarServer(avatar.current, config.avatar_directory, port=config.avatar_port)
     manual_activation = ManualActivation()
 
-    project_actions, project_names = build_project_actions(config, notifier or LoggingNotifier())
+    notifier = notifier or LoggingNotifier()
+    project_actions, project_names = build_project_actions(config, notifier)
+    areas = build_areas(os.environ)
     action_registry, app_catalog, routine_names = build_action_registry(
-        config, [*build_pilot_actions(config), *project_actions]
+        config, [*build_pilot_actions(config), *project_actions], areas
     )
+    rules = [rule for area in areas for rule in area.phrase_rules]
     process_utterance = ProcessUtteranceUseCase(
         wake_word=config.wake_word,
-        matcher=PortugueseCommandMatcher(app_catalog.app_names(), routine_names, project_names),
+        matcher=PortugueseCommandMatcher(
+            app_catalog.app_names(), routine_names, project_names, rules
+        ),
         action_registry=action_registry,
-        listeners=[LoggingOutcomeListener()],
+        listeners=[LoggingOutcomeListener(), NotifyingOutcomeListener(notifier)],
         avatar=avatar,
         manual_activation=manual_activation,
     )

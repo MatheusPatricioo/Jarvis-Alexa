@@ -9,6 +9,7 @@ from jarvis_agent.domain.avatar_state import AvatarState
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.command_outcome import CommandOutcome
 from jarvis_agent.domain.pilot import PilotStep, Screen, ScreenControl
+from jarvis_agent.domain.weather import Forecast
 
 
 class CommandParser(Protocol):
@@ -42,6 +43,19 @@ class ProjectWorkspace(Protocol):
 
         Raises ProjectAlreadyExistsError when the folder already exists.
         """
+
+
+class FolderOpener(Protocol):
+    def open(self, folder: str) -> str:
+        """Opens one of KNOWN_FOLDERS in the file manager and returns its path.
+
+        Raises UrlOpenError when it cannot be opened.
+        """
+
+
+class WeatherSource(Protocol):
+    def forecast(self, city: str) -> Forecast:
+        """Raises WeatherUnavailableError (city not found, network down)."""
 
 
 class ScreenLocker(Protocol):

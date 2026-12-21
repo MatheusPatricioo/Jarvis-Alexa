@@ -28,3 +28,7 @@ class SpeakerCheckError(RuntimeError):
 
 class PlannerUnavailableError(RuntimeError):
     """No AI model could answer (not running, timeout, network, quota)."""
+
+
+class WeatherUnavailableError(RuntimeError):
+    """The forecast could not be fetched (city not found, network down)."""

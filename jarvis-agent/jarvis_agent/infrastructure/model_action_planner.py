@@ -1,31 +1,68 @@
-"""Free-text phrase -> one allowlisted action, asked to the routed models as a JSON line."""
+"""Free-text phrase -> one allowlisted action, asked to the routed models as a JSON line.
+
+Each area of Jarvis (apps, folders, weather, system...) adds its own PlannerAction: the
+prompt lists them, and a reply naming anything else is passed on to the next model.
+"""
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 
 from jarvis_agent.application.model_router import ModelRouter
 from jarvis_agent.domain.action_plan import ActionPlan
 
 TASK = "free_text"
-TARGET_ACTIONS = ("open_app", "open_url", "create_project")
 JSON_OBJECT = re.compile(r"\{.*\}", re.DOTALL)
+
+
+def _any_text(target: str) -> bool:
+    return bool(target.strip())
+
+
+@dataclass(frozen=True)
+class PlannerAction:
+    name: str
+    description: str
+    """What it does and what `target` must be, for the model."""
+    accepts: Callable[[str], bool] = _any_text
+    """Checks the model's target before the action ever sees it."""
+    needs_target: bool = True
+
 
 SYSTEM_PROMPT = """You are Jarvis, the voice assistant of one Windows PC. The user speaks
 Brazilian Portuguese. Choose what the phrase asks. Reply with ONE line of JSON only:
 {"action": "<action>", "target": "<target>"}
 
 Actions:
-- open_app: open a program. target is exactly one of: APP_NAMES
-- open_url: open a website. target is a full https:// URL
-- create_project: create an empty project folder. target uses letters, digits, - and _
+ACTIONS
 - none: nothing above fits. target is ""
 - escalate: you are not sure what the phrase means. target is ""
 
-Never invent a program name or a URL the user did not ask for."""
+Never invent a program name, folder or URL the user did not ask for."""
 
 
-def parse_action_reply(reply: str, app_names: Sequence[str]) -> ActionPlan | None:
+def default_planner_actions(app_names: Sequence[str]) -> list[PlannerAction]:
+    apps = list(app_names)
+    return [
+        PlannerAction(
+            "open_app",
+            f"open a program. target is exactly one of: {', '.join(apps) or '(none)'}",
+            lambda target: target in apps,
+        ),
+        PlannerAction(
+            "open_url",
+            "open a website. target is a full https:// URL",
+            lambda target: target.startswith("https://"),
+        ),
+        PlannerAction(
+            "create_project",
+            "create an empty project folder. target uses letters, digits, - and _",
+        ),
+    ]
+
+
+def parse_action_reply(reply: str, actions: Sequence[PlannerAction]) -> ActionPlan | None:
     """The plan, or None when the reply is unusable or the model escalated."""
     found = JSON_OBJECT.search(reply)
     if not found:
@@ -36,24 +73,29 @@ def parse_action_reply(reply: str, app_names: Sequence[str]) -> ActionPlan | Non
         return None
     if not isinstance(data, dict):
         return None
-    action, target = data.get("action"), data.get("target")
-    if action == "none":
+    name, target = data.get("action"), data.get("target") or ""
+    if name == "none":
         return ActionPlan.no_matching_action()
-    if action not in TARGET_ACTIONS or not isinstance(target, str) or not target.strip():
+    action = next((action for action in actions if action.name == name), None)
+    if action is None or not isinstance(target, str):
         return None
-    if action == "open_app" and target not in app_names:
+    target = target.strip()
+    if not action.needs_target:
+        return ActionPlan.run(action.name, target or None)
+    if not target or not action.accepts(target):
         return None
-    return ActionPlan.run(action, target.strip())
+    return ActionPlan.run(action.name, target)
 
 
 class ModelActionPlanner:
-    def __init__(self, router: ModelRouter, app_names: Sequence[str]) -> None:
+    def __init__(self, router: ModelRouter, actions: Sequence[PlannerAction]) -> None:
         self._router = router
-        self._app_names = list(app_names)
-        self._system = SYSTEM_PROMPT.replace("APP_NAMES", ", ".join(self._app_names) or "(none)")
+        self._actions = list(actions)
+        lines = "\n".join(f"- {action.name}: {action.description}" for action in self._actions)
+        self._system = SYSTEM_PROMPT.replace("ACTIONS", lines)
 
     def plan(self, text: str) -> ActionPlan:
         plan = self._router.ask(
-            TASK, text, self._system, text, lambda reply: parse_action_reply(reply, self._app_names)
+            TASK, text, self._system, text, lambda reply: parse_action_reply(reply, self._actions)
         )
         return plan or ActionPlan.no_matching_action()

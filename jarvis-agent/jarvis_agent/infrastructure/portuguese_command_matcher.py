@@ -1,5 +1,5 @@
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Sequence
 
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.phrase import normalize_phrase
@@ -22,6 +22,9 @@ QUESTION_START = re.compile(
 )
 MIN_PROJECT_WORD_LENGTH = 4
 
+PhraseRule = Callable[[str], Command | None]
+"""Recognises one kind of phrase (already normalized) or returns None."""
+
 
 def _key(name: str) -> str:
     """How a spoken name is compared with a configured one: "VS Code" and "vscode" match."""
@@ -43,7 +46,11 @@ class PortugueseCommandMatcher:
         app_names: Iterable[str],
         routine_names: Iterable[str],
         project_names: Iterable[str] = (),
+        rules: Sequence[PhraseRule] = (),
     ) -> None:
+        """`rules` come from each area (folders, weather, system...) and are tried first,
+        in order, before the built-in open/lock/routine phrases."""
+        self._rules = list(rules)
         self._apps = {_key(name): name for name in app_names}
         self._routines = {_key(name): name for name in routine_names}
         # shortcut: project folders are read at start; a new one needs a Jarvis restart.
@@ -55,6 +62,9 @@ class PortugueseCommandMatcher:
         if project_command := self._project(normalize_phrase(phrase)):
             return project_command
         phrase = normalize_phrase(phrase.replace(" ponto ", "."))
+        for rule in self._rules:
+            if command := rule(phrase):
+                return command
         if LOCK_PATTERN.match(phrase):
             return Command("lock_computer")
         if routine := ROUTINE_PATTERN.match(phrase):

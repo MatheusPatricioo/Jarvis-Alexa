@@ -49,10 +49,16 @@ class ProcessUtteranceUseCase:
     ) -> CommandOutcome | None:
         """`is_owner` checks the speaker's voice; it runs only for addressed phrases."""
         phrase = self._addressed_phrase(text)
-        if not phrase:
+        if phrase is None:
             return None
         if is_owner is not None and not is_owner():
             logger.info("ignored on %s: not the owner's voice", source)
+            return None
+        if not phrase:
+            # "Jarvis..." and a pause: the command comes in the next clip.
+            self._manual_activation.arm()
+            self._avatar.show(AvatarState.LISTENING)
+            logger.info("wake word alone on %s: listening for the command", source)
             return None
 
         self._avatar.show(AvatarState.THINKING)
