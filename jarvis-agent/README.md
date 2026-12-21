@@ -141,6 +141,26 @@ só existe neste PC. Para calibrar, rode o `--test` falando você e depois com u
 tocando: ponha o `SPEAKER_THRESHOLD` entre as duas faixas de números. Com vozes sintéticas
 do Windows, a mesma voz deu 0,91 a 0,93 e outra voz 0,24 a 0,28; voz real no microfone dá
 números menores, por isso o teste.
+### O Jarvis fala
+
+Respostas, perguntas de "confirma?", falhas e um "Pronto." quando uma ação dá certo saem
+em voz, além do balão perto do relógio. A voz roda na CPU (a GPU fica livre para jogo e
+para o Whisper):
+
+- `TTS_MODEL_DIR`: voz Piper pt-BR (`vits-piper-pt_BR-faber-medium`, do release oficial do
+  sherpa-onnx, dados CC0) em `D:\projetos\_uv\models\tts`. Sem ela, usa a voz do Windows
+  `TTS_VOICE` (Microsoft Maria).
+- `TTS=off` cala o Jarvis; `TTS_SPEED` (0,5 a 2), `TTS_VOLUME` (0 a 1) e `TTS_MAX_CHARS`
+  (resposta longa: a voz lê as frases inteiras até esse tamanho, a tela mostra tudo).
+- Ele não se ouve: enquanto fala, o que os microfones captam é descartado, e mais
+  `TTS_ECHO_TAIL_MS` depois (eco da sala). Um "sim" dito depois da pergunta vale.
+- A bolinha pulsa com a própria voz dele enquanto fala.
+
+Para acordar: "Jarvis, acorda", "acorda, Jarvis" ou "Jarvis, tá aí?" deixam ele ouvindo a
+próxima frase sem precisar repetir "Jarvis". Fechar app, apagar, encerrar processo ou
+desligar sempre pergunta "confirma?": `CONFIRM_DESTRUCTIVE` e `CONFIRM_ELEVATED` aceitam
+só `ask` ou `deny`.
+
 ## Avatar na tela
 
 Enquanto o canal de voz roda, o avatar mostra o que o Jarvis está fazendo:

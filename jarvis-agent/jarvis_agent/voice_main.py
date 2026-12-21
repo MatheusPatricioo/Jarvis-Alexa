@@ -1,3 +1,4 @@
+import logging
 import os
 import sys
 import threading
@@ -38,6 +39,7 @@ from jarvis_agent.composition import (
 )
 from jarvis_agent.domain.action import Action
 from jarvis_agent.domain.avatar_state import AvatarState
+from jarvis_agent.domain.errors import SpeechError
 from jarvis_agent.infrastructure.avatar_remote import AvatarRemote
 from jarvis_agent.infrastructure.avatar_server import AvatarServer
 from jarvis_agent.infrastructure.claude_code_model import ClaudeCodeModel
@@ -76,6 +78,8 @@ from jarvis_agent.infrastructure.voice_config import (
 from jarvis_agent.infrastructure.windows_hotkey import GlobalHotkey
 from jarvis_agent.infrastructure.windows_monitors import list_monitors
 from jarvis_agent.infrastructure.windows_session import watch_session_lock
+
+logger = logging.getLogger(__name__)
 
 
 def voice_level(rms: float) -> float:
@@ -140,14 +144,17 @@ def build_voice_output(
     """Jarvis speaks every notice (TTS=on), on the CPU so game mode keeps the GPU."""
     if not settings.enabled:
         return notifier
-    speech: TextToSpeech
+    speech: TextToSpeech = SapiTextToSpeech(settings.voice_name, sapi_rate(settings.speed))
     if settings.engine == "piper" and settings.model_directory is not None:
-        piper = PiperTextToSpeech(settings.model_directory, settings.speed)
-        # Loading the voice takes a second or two; the first reply must not wait for it.
-        threading.Thread(target=piper.warm_up, daemon=True).start()
-        speech = piper
-    else:
-        speech = SapiTextToSpeech(settings.voice_name, sapi_rate(settings.speed))
+        try:
+            piper = PiperTextToSpeech(settings.model_directory, settings.speed)
+        except SpeechError:
+            # A moved voice folder must not keep Jarvis from opening: the Windows voice speaks.
+            logger.warning("Piper voice unusable, using the Windows voice", exc_info=True)
+        else:
+            # Loading the voice takes a second or two; the first reply must not wait for it.
+            threading.Thread(target=piper.warm_up, daemon=True).start()
+            speech = piper
     player = SoundDevicePlayer(settings.volume)
     return VoiceOutput(notifier, speech, player, guard, avatar, settings.max_chars)
 
