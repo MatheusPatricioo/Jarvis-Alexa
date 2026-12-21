@@ -1,5 +1,6 @@
 from collections.abc import Sequence
 from contextlib import AbstractContextManager
+from pathlib import Path
 from typing import Protocol
 
 from jarvis_agent.domain.action_plan import ActionPlan
@@ -66,6 +67,37 @@ class TextModel(Protocol):
 
     def complete(self, system: str, prompt: str) -> str:
         """Raises PlannerUnavailableError when the model cannot answer."""
+
+
+class ProjectAgent(Protocol):
+    """Works on one project folder (Claude Code with its tools) and says what it did."""
+
+    def run(self, project_directory: Path, task: str) -> str:
+        """Raises PlannerUnavailableError when the agent cannot run or fails."""
+
+
+class ProjectStatus(Protocol):
+    """The short local file "where it stopped and what is next", one per project."""
+
+    def keep_out_of_git(self, project_directory: Path) -> None: ...
+
+    def read(self, project_directory: Path) -> str:
+        """ "" when there is none."""
+
+    def is_finished(self, project_directory: Path) -> bool: ...
+
+    def delete(self, project_directory: Path) -> None: ...
+
+
+class ProjectKnowledge(Protocol):
+    def search(self, question: str, project: str | None) -> list[str]:
+        """Text passages about the project (or every project) that may answer the question."""
+
+
+class Notifier(Protocol):
+    """Tells the owner something that finished later, outside the voice turn."""
+
+    def notify(self, message: str) -> None: ...
 
 
 class ActionPlanner(Protocol):

@@ -15,6 +15,12 @@ LOCK_PATTERN = re.compile(
 )
 PILOT_PATTERN = re.compile(r"^(?:modo piloto|piloto|pilota|pilote) (?P<task>.+)$")
 ROUTINE_PATTERN = re.compile(rf"^(?:{OPEN_VERBS} |roda |rodar )?(?:a )?rotina (?P<name>.+)$")
+PROJECT_WORD = re.compile(r"\bprojetos?\b")
+QUESTION_START = re.compile(
+    r"^(?:como|qual|quais|o que|oque|onde|em que|quanto|quando|quem|por que|porque|"
+    r"tem|falta|me diz|me fala|me conta)\b"
+)
+MIN_PROJECT_WORD_LENGTH = 4
 
 
 def _key(name: str) -> str:
@@ -26,17 +32,28 @@ class PortugueseCommandMatcher:
     """Recognises the simple, everyday phrases in Brazilian Portuguese without any model.
 
     "abre o chrome", "abre o site youtube.com", "bloqueia o pc" and "rotina arrived home"
-    run at once; "piloto <pedido>" hands the request to Pilot mode. Only an exact app, domain or routine name counts: a guess goes to Claude.
+    run at once; "piloto <pedido>" hands the request to Pilot mode; a phrase about one of the
+    project folders goes to the project actions. Only an exact name counts: a guess goes to
+    the model.
     Phrases come in already normalized (normalize_phrase) and without the wake word.
     """
 
-    def __init__(self, app_names: Iterable[str], routine_names: Iterable[str]) -> None:
+    def __init__(
+        self,
+        app_names: Iterable[str],
+        routine_names: Iterable[str],
+        project_names: Iterable[str] = (),
+    ) -> None:
         self._apps = {_key(name): name for name in app_names}
         self._routines = {_key(name): name for name in routine_names}
+        # shortcut: project folders are read at start; a new one needs a Jarvis restart.
+        self._projects = list(project_names)
 
     def match(self, phrase: str) -> Command | None:
         if pilot := PILOT_PATTERN.match(normalize_phrase(phrase)):
             return Command("pilot", text=pilot["task"])
+        if project_command := self._project(normalize_phrase(phrase)):
+            return project_command
         phrase = normalize_phrase(phrase.replace(" ponto ", "."))
         if LOCK_PATTERN.match(phrase):
             return Command("lock_computer")
@@ -45,6 +62,40 @@ class PortugueseCommandMatcher:
         if opened := OPEN_PATTERN.match(phrase):
             return self._open(opened["name"])
         return None
+
+    def _project(self, phrase: str) -> Command | None:
+        """A phrase about projects: a question (answered locally) or a task for one project.
+
+        A task must name exactly one known project folder; otherwise it goes on to the
+        other matchers and the model (e.g. "cria um projeto chamado api").
+        """
+        if not PROJECT_WORD.search(phrase):
+            return None
+        project = self._named_project(phrase)
+        if QUESTION_START.match(phrase):
+            return Command("project_question", target=project, text=phrase)
+        return Command("project_task", target=project, text=phrase) if project else None
+
+    def _named_project(self, phrase: str) -> str | None:
+        padded = f" {phrase} "
+        spoken = {
+            name: normalize_phrase(name.replace("-", " ").replace("_", " "))
+            for name in self._projects
+        }
+        full = [name for name, words in spoken.items() if f" {words} " in padded]
+        if len(full) == 1:
+            return full[0]
+        # "capivara" for capivara-lora-training-pipeline: a word only one project has.
+        owners: dict[str, set[str]] = {}
+        for name, words in spoken.items():
+            for word in words.split():
+                owners.setdefault(word, set()).add(name)
+        partial = {
+            next(iter(names))
+            for word, names in owners.items()
+            if len(names) == 1 and len(word) >= MIN_PROJECT_WORD_LENGTH and f" {word} " in padded
+        }
+        return partial.pop() if len(partial) == 1 else None
 
     def _routine(self, spoken_name: str) -> Command | None:
         name = self._routines.get(_key(spoken_name))

@@ -6,8 +6,10 @@ from dataclasses import dataclass
 from dotenv import load_dotenv
 
 from jarvis_agent.application.actions.pilot import PilotAction
+from jarvis_agent.application.actions.project_question import ProjectQuestionAction
+from jarvis_agent.application.actions.project_task import ProjectTaskAction
 from jarvis_agent.application.manual_activation import ManualActivation
-from jarvis_agent.application.ports import AvatarDisplay
+from jarvis_agent.application.ports import AvatarDisplay, Notifier
 from jarvis_agent.application.process_utterance import ProcessUtteranceUseCase
 from jarvis_agent.application.voice_loop import VoiceLoop
 from jarvis_agent.composition import (
@@ -19,16 +21,22 @@ from jarvis_agent.composition import (
 from jarvis_agent.domain.action import Action
 from jarvis_agent.domain.avatar_state import AvatarState
 from jarvis_agent.infrastructure.avatar_server import AvatarServer
+from jarvis_agent.infrastructure.claude_code_model import ClaudeCodeModel
+from jarvis_agent.infrastructure.claude_code_project_agent import ClaudeCodeProjectAgent
 from jarvis_agent.infrastructure.faster_whisper_transcriber import FasterWhisperTranscriber
 from jarvis_agent.infrastructure.held_avatar_state import HeldAvatarState
+from jarvis_agent.infrastructure.logging_notifier import LoggingNotifier
 from jarvis_agent.infrastructure.logging_outcome_listener import LoggingOutcomeListener
 from jarvis_agent.infrastructure.merged_audio_sources import ClipStream, merge_audio_sources
 from jarvis_agent.infrastructure.message_box_confirmer import MessageBoxConfirmer
 from jarvis_agent.infrastructure.microphone_audio_source import MicrophoneAudioSource
 from jarvis_agent.infrastructure.model_pilot_planner import ModelPilotPlanner
+from jarvis_agent.infrastructure.ollama_model import OllamaModel
 from jarvis_agent.infrastructure.phone_audio_source import PhoneAudioSource
 from jarvis_agent.infrastructure.portuguese_command_matcher import PortugueseCommandMatcher
+from jarvis_agent.infrastructure.project_documents import ProjectDocuments, list_projects
 from jarvis_agent.infrastructure.speech_segmenter import SpeechSegmenter
+from jarvis_agent.infrastructure.status_file import StatusFile
 from jarvis_agent.infrastructure.uia_desktop import UiaDesktop
 from jarvis_agent.infrastructure.user_stop_switch import UserStopSwitch
 from jarvis_agent.infrastructure.voice_config import VoiceConfig, load_voice_config
@@ -69,6 +77,34 @@ def build_pilot_actions(config: VoiceConfig) -> list[Action]:
     return [PilotAction(desktop, desktop, planner, UserStopSwitch(), MessageBoxConfirmer())]
 
 
+def build_project_actions(
+    config: VoiceConfig, notifier: Notifier
+) -> tuple[list[Action], list[str]]:
+    """Follow-up of the projects in CODE_PROJECTS_ROOT: tasks go to Claude Code inside the
+    project folder; questions are answered by the local model from the project notes."""
+    root = config.code_projects_root
+    if root is None:
+        return [], []
+    projects = list_projects(root, config.projects_excluded)
+    status = StatusFile()
+    ai = config.ai
+    claude_code = ClaudeCodeModel(
+        ai.claude_code_executable, ai.claude_code_model, timeout_s=config.project_task_timeout_s
+    )
+    agent = ClaudeCodeProjectAgent(
+        claude_code, ai.claude_code_executable, config.project_permission_mode
+    )
+    actions: list[Action] = [
+        ProjectTaskAction(root, agent, status, MessageBoxConfirmer("Jarvis projetos"), notifier),
+        ProjectQuestionAction(
+            ProjectDocuments(root, projects, status),
+            OllamaModel(ai.ollama_url, ai.local_model),
+            notifier,
+        ),
+    ]
+    return actions, projects
+
+
 @dataclass(frozen=True)
 class VoiceChannel:
     voice_loop: VoiceLoop
@@ -86,7 +122,7 @@ class VoiceChannel:
         self.voice_loop.run()
 
 
-def build_voice_channel(config: VoiceConfig) -> VoiceChannel:
+def build_voice_channel(config: VoiceConfig, notifier: Notifier | None = None) -> VoiceChannel:
     """Phone and PC mics -> Whisper -> actions, with the avatar page showing each step and
     the hotkey as a stand-in for the wake word. Nothing runs until it is started.
     """
@@ -94,12 +130,13 @@ def build_voice_channel(config: VoiceConfig) -> VoiceChannel:
     server = AvatarServer(avatar.current, config.avatar_directory, port=config.avatar_port)
     manual_activation = ManualActivation()
 
+    project_actions, project_names = build_project_actions(config, notifier or LoggingNotifier())
     action_registry, app_catalog, routine_names = build_action_registry(
-        config, build_pilot_actions(config)
+        config, [*build_pilot_actions(config), *project_actions]
     )
     process_utterance = ProcessUtteranceUseCase(
         wake_word=config.wake_word,
-        matcher=PortugueseCommandMatcher(app_catalog.app_names(), routine_names),
+        matcher=PortugueseCommandMatcher(app_catalog.app_names(), routine_names, project_names),
         action_registry=action_registry,
         listeners=[LoggingOutcomeListener()],
         avatar=avatar,

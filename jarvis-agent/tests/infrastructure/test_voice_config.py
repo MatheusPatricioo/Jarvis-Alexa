@@ -55,3 +55,36 @@ class LoadVoiceConfigTest(unittest.TestCase):
         self.environment["VOICE_HOTKEY"] = "j"
         with self.assertRaises(ConfigError):
             load_voice_config(self.environment)
+
+
+class ProjectFollowUpConfigTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.environment = {
+            "APPS_FILE": "D:/a.json",
+            "ROUTINES_FILE": "D:/r.json",
+            "LOG_DIRECTORY": "D:/logs",
+            "WHISPER_MODEL_DIRECTORY": "D:/whisper",
+            "VOICE_MICROPHONES": "default",
+        }
+
+    def test_off_by_default_with_safe_defaults(self) -> None:
+        config = load_voice_config(self.environment)
+
+        self.assertIsNone(config.code_projects_root)
+        self.assertEqual("acceptEdits", config.project_permission_mode)
+        self.assertEqual(30 * 60, config.project_task_timeout_s)
+
+    def test_reads_root_and_exclusions(self) -> None:
+        self.environment["CODE_PROJECTS_ROOT"] = "D:/projetos"
+        self.environment["PROJECTS_EXCLUDE"] = "ollama, ci-templates"
+
+        config = load_voice_config(self.environment)
+
+        self.assertEqual(Path("D:/projetos"), config.code_projects_root)
+        self.assertEqual(("ollama", "ci-templates"), config.projects_excluded)
+
+    def test_refuses_bypass_permissions_for_spoken_tasks(self) -> None:
+        self.environment["PROJECT_PERMISSION_MODE"] = "bypassPermissions"
+
+        with self.assertRaisesRegex(ConfigError, "PROJECT_PERMISSION_MODE"):
+            load_voice_config(self.environment)

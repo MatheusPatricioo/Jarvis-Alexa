@@ -165,6 +165,28 @@ O ícone da bandeja é `avatar/icon.png`; para trocar, substitua o arquivo.
 O modelo vem do app de desktop do Open Ultron (ícone na bandeja + janela no modo app do
 navegador, Apache-2.0). Nenhum arquivo dele foi copiado.
 
+## Seguimento de projetos por voz
+
+Com `CODE_PROJECTS_ROOT=D:\projetos` no `.env`, cada pasta lá dentro vira um projeto que o
+Jarvis conhece (pastas com `.` ou `_` no começo e as de `PROJECTS_EXCLUDE` ficam de fora).
+
+- **Pedir uma tarefa:** "Jarvis, abre meus projetos, vê em que etapa tá o jarvis alexa e
+  roda os testes". A frase precisa falar "projeto(s)" e o nome da pasta (ou uma palavra que
+  só ela tem, como "capivara"). O Jarvis chama o Claude Code (`claude -p`) dentro da pasta,
+  em segundo plano, e avisa pela bandeja quando termina. Uma tarefa por vez; o tempo máximo
+  é `PROJECT_TASK_TIMEOUT_MIN` (30). As permissões seguem `PROJECT_PERMISSION_MODE`
+  (`acceptEdits`) e as regras `.claude` do próprio projeto; `bypassPermissions` é recusado.
+- **Perguntar:** "Jarvis, em que etapa está o projeto video ia?" ou "quais projetos estão
+  parados?". Quem responde é só o modelo local, a partir do arquivo de status e do README
+  de cada projeto (busca por palavras, sem chamar o Claude).
+- **Arquivo de status `.jarvis-status.md`:** fica na raiz de cada projeto, só no PC. O
+  Jarvis põe ele no `.gitignore` do projeto antes da primeira tarefa. O Claude Code lê o
+  arquivo antes de começar e o reescreve no fim (até 20 linhas: onde parou e o próximo
+  passo). O README do projeto guarda só o resumo dos tópicos principais.
+- **Projeto terminado:** quando o Claude Code marca `STATUS: CONCLUÍDO`, o Jarvis pergunta
+  numa caixa Sim/Não se pode apagar o arquivo de status. Só apaga com "Sim".
+
+Pastas novas em `D:\projetos` entram quando o Jarvis é reiniciado.
 ## Modo piloto: o Jarvis mexe no mouse
 
 Diga **"Jarvis, piloto, <pedido>"**, por exemplo "Jarvis, piloto, pesquisa previsão do

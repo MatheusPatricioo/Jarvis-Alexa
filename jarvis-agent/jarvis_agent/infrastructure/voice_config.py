@@ -12,6 +12,8 @@ from jarvis_agent.infrastructure.windows_hotkey import parse_hotkey
 
 MIN_PHONE_TOKEN_LENGTH = 16
 DEFAULT_HOTKEY = "ctrl+alt+j"
+# Claude Code permission modes; bypassPermissions is left out on purpose for spoken tasks.
+PROJECT_PERMISSION_MODES = ("default", "acceptEdits", "plan", "auto", "dontAsk")
 # The placeholder drawings shipped with the agent; AVATAR_DIRECTORY points to your own.
 DEFAULT_AVATAR_DIRECTORY = Path(__file__).resolve().parents[2] / "avatar"
 
@@ -32,10 +34,15 @@ class VoiceConfig:
     phone_port: int
     phone_token: str | None
     microphones: list[str]
+    """PC microphones by sounddevice name or index; "default" is the Windows default."""
     avatar_directory: Path
     avatar_port: int
     hotkey: str | None
-    """PC microphones by sounddevice name or index; "default" is the Windows default."""
+    code_projects_root: Path | None
+    """Folder whose subfolders are the projects Jarvis follows up; None turns it off."""
+    projects_excluded: tuple[str, ...]
+    project_permission_mode: str
+    project_task_timeout_s: float
 
 
 def load_voice_config(environment: Mapping[str, str]) -> VoiceConfig:
@@ -62,6 +69,14 @@ def load_voice_config(environment: Mapping[str, str]) -> VoiceConfig:
         except ValueError as error:
             raise ConfigError(f"VOICE_HOTKEY: {error}") from error
 
+    permission_mode = environment.get("PROJECT_PERMISSION_MODE") or "acceptEdits"
+    if permission_mode not in PROJECT_PERMISSION_MODES:
+        raise ConfigError(f"PROJECT_PERMISSION_MODE takes {', '.join(PROJECT_PERMISSION_MODES)}")
+    timeout_min = environment.get("PROJECT_TASK_TIMEOUT_MIN") or "30"
+    if not timeout_min.isdigit() or int(timeout_min) == 0:
+        raise ConfigError("PROJECT_TASK_TIMEOUT_MIN must be a whole number of minutes")
+    code_projects_root = environment.get("CODE_PROJECTS_ROOT")
+
     return VoiceConfig(
         apps_file=Path(environment["APPS_FILE"]),
         routines_file=Path(environment["ROUTINES_FILE"]),
@@ -79,4 +94,12 @@ def load_voice_config(environment: Mapping[str, str]) -> VoiceConfig:
         avatar_directory=Path(environment.get("AVATAR_DIRECTORY") or DEFAULT_AVATAR_DIRECTORY),
         avatar_port=int(environment.get("AVATAR_PORT", "8766")),
         hotkey=hotkey,
+        code_projects_root=Path(code_projects_root) if code_projects_root else None,
+        projects_excluded=tuple(
+            name.strip()
+            for name in environment.get("PROJECTS_EXCLUDE", "").split(",")
+            if name.strip()
+        ),
+        project_permission_mode=permission_mode,
+        project_task_timeout_s=int(timeout_min) * 60.0,
     )

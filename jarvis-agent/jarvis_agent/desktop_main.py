@@ -40,7 +40,13 @@ def main() -> None:
     configure_logging(config.log_directory, "jarvis-desktop.log")
     start_local_model(config.ai)
 
-    channel = build_voice_channel(config)
+    # The lambdas reach the window and the channel built below (late binding).
+    tray = TrayIcon(
+        config.avatar_directory / "icon.png",
+        lambda: window.open(),
+        lambda: channel.avatar_server.close(),
+    )
+    channel = build_voice_channel(config, notifier=tray)
     channel.start_background()
 
     def listen() -> None:
@@ -54,7 +60,7 @@ def main() -> None:
     window = BrowserAppWindow(channel.avatar_server.url)
     window.open()
     # The listening thread is a daemon: leaving the tray ends the whole app.
-    TrayIcon(config.avatar_directory / "icon.png", window.open, channel.avatar_server.close).run()
+    tray.run()
 
 
 if __name__ == "__main__":

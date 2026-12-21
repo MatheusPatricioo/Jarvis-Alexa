@@ -49,3 +49,44 @@ class PortugueseCommandMatcherTest(unittest.TestCase):
         self.assertEqual(
             Command("pilot", text="fecha a aba"), self.match("modo piloto fecha a aba")
         )
+
+
+class ProjectPhrasesTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.matcher = PortugueseCommandMatcher(
+            app_names=["chrome"],
+            routine_names=[],
+            project_names=["jarvis-alexa", "capivara-lora-training-pipeline", "video-ia"],
+        )
+
+    def match(self, spoken: str) -> Command | None:
+        return self.matcher.match(normalize_phrase(spoken))
+
+    def test_task_on_a_named_project_goes_to_the_project_agent(self) -> None:
+        spoken = "Abre meus projetos, vê em que etapa tá o Jarvis Alexa e roda os testes"
+
+        command = self.match(spoken)
+
+        self.assertEqual(
+            Command("project_task", "jarvis-alexa", text=normalize_phrase(spoken)), command
+        )
+
+    def test_a_word_only_one_project_has_is_enough(self) -> None:
+        command = self.match("no projeto capivara treina mais uma época")
+
+        self.assertEqual("capivara-lora-training-pipeline", command.target if command else None)
+
+    def test_question_is_answered_locally_with_or_without_a_project(self) -> None:
+        named = self.match("Em que etapa está o projeto video ia?")
+        any_project = self.match("quais projetos estão parados?")
+
+        self.assertEqual(
+            ("project_question", "video-ia"), (named.action, named.target) if named else None
+        )
+        self.assertEqual(
+            ("project_question", None),
+            (any_project.action, any_project.target) if any_project else None,
+        )
+
+    def test_creating_a_new_project_still_goes_to_the_model(self) -> None:
+        self.assertIsNone(self.match("cria um projeto chamado api-loja"))

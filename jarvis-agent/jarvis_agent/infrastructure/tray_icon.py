@@ -1,7 +1,11 @@
+import logging
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from PIL import Image, ImageDraw
+
+logger = logging.getLogger(__name__)
 
 ICON_SIZE = 64
 
@@ -31,6 +35,13 @@ class TrayIcon:
         self._icon_path = icon_path
         self._on_open = on_open
         self._on_quit = on_quit
+        self._icon: Any = None
+
+    def notify(self, message: str) -> None:
+        """A Windows notification from the tray; before the icon is up, only the log."""
+        logger.info("notice: %s", message)
+        if self._icon is not None:
+            self._icon.notify(message, "Jarvis")
 
     def run(self) -> None:
         """Blocks until "Sair"."""
@@ -44,4 +55,5 @@ class TrayIcon:
             pystray.MenuItem("Abrir Jarvis", lambda: self._on_open(), default=True),
             pystray.MenuItem("Sair", quit_jarvis),
         )
-        pystray.Icon("jarvis", load_icon_image(self._icon_path), "Jarvis", menu).run()
+        self._icon = pystray.Icon("jarvis", load_icon_image(self._icon_path), "Jarvis", menu)
+        self._icon.run()
