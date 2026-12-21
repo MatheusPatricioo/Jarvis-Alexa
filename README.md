@@ -295,6 +295,23 @@ Checked means the code is in this repository with unit tests.
   - **Acceptance test before keeping it**: compact orb, expanded orb and deity form are recognizably the same Jarvis; transformation is smooth and reversible; voice reaction and states are readable; graph nodes remain usable in Panel Mode; no extra permission is granted by the ascended look; FPS/VRAM are measured with Ollama running; fallback to compact orb works; Matheus can disable auto-ascension permanently.
   - **Suggested build order**: compact orb polish; expanded rings/shells; procedural silhouette around the core; transformation timeline; state/voice reactions; presets and quality modes; graph integration in Panel Mode; optional gestures; cinematic activation sequence; performance pass on the RTX 4060.
 
+### Stage 10 — Approved visual target (Orb Ascension / deity form)
+
+Matheus approved the included reference image as the exact visual target for the complete Orb Ascension / deity form. The complete form is an abstract luminous humanoid presence in green-cyan light, with a small orb head integrated into the neck/shoulders, wide curved tapered shoulders, a layered spherical core in the chest, a halo behind the head, orbital rings at different depths, and a body dissolving into particles.
+
+![Orb Ascension approved reference image](assets/avatar-studio/orb-ascension/orb-ascension-reference.png)
+
+**Forbidden:** do not use a rectangular torso, a keyhole head, a flat speaker-like chest core, a solid green fill, parenthesis arms, or a realistic human face.
+
+**Orb Ascension package:**
+
+- [Reference image](https://github.com/MatheusPatricioo/Jarvis-Alexa/blob/main/assets/avatar-studio/orb-ascension/orb-ascension-reference.png)
+- [Transparent PNG](https://github.com/MatheusPatricioo/Jarvis-Alexa/blob/main/assets/avatar-studio/orb-ascension/orb-ascension-transparent.png)
+- [preset.json](https://github.com/MatheusPatricioo/Jarvis-Alexa/blob/main/assets/avatar-studio/orb-ascension/preset.json)
+- [Package README](https://github.com/MatheusPatricioo/Jarvis-Alexa/blob/main/assets/avatar-studio/orb-ascension/README.md)
+
+The preset is data-only: it does not change the brain, memory, permissions, allowlist, Windows authentication, or action confirmation.
+
 ## Stack
 
 | Part | Technology |
