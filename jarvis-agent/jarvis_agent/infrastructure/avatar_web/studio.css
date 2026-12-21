@@ -110,3 +110,5 @@ dialog menu { display: flex; justify-content: flex-end; gap: 8px; padding: 0; ma
 .reset { justify-self: start; background: transparent; font-size: 0.85em; }
 details details summary { padding: 10px 0; font-weight: 500; }
 details details .group { padding: 2px 0 12px; }
+.palettes { display: flex; flex-wrap: wrap; gap: 8px; }
+.palette { padding: 6px 10px 6px 30px; border-radius: 999px; background: var(--swatch) no-repeat 8px 50% / 16px 16px, var(--panel-2); }

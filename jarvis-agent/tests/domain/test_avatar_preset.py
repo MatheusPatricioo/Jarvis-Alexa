@@ -139,3 +139,17 @@ class ValidatePresetTest(unittest.TestCase):
         )
         self.assertTrue(all(preset["performance"]["autoReduce"] for preset in tiers.values()))  # type: ignore[index]
         self.assertTrue(all(preset["form"]["level"] == 4 for preset in tiers.values()))  # type: ignore[index]
+
+    def test_cat_iris_is_a_family_with_a_fire_toned_starter(self) -> None:
+        cat = next(preset for preset in BUILTIN_PRESETS if preset["name"] == "Íris de gato")
+
+        self.assertEqual("cat_iris", cat["family"])
+        self.assertEqual({"primary": "#ff7a1a", "secondary": "#b3140c", "accent": "#ffd23f"}, {k: cat["colors"][k] for k in ("primary", "secondary", "accent")})  # type: ignore[index]
+        self.assertEqual("iris", validate_preset({"name": "x", "family": "iris"})["family"])
+
+    def test_iris_colours_from_the_studio_are_saved_and_checked(self) -> None:
+        preset = validate_preset({"name": "Gato", "family": "cat_iris", "colors": {"primary": "#FFB020"}})
+
+        self.assertEqual("#ffb020", preset["colors"]["primary"])  # type: ignore[index]
+        with self.assertRaises(PresetError):
+            validate_preset({"name": "Gato", "family": "cat_iris", "colors": {"primary": "laranja"}})

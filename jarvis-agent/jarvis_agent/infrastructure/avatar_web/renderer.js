@@ -7,7 +7,7 @@
 
 const FAMILIES = {
   holographic: 0, liquid_glass: 1, particles: 2, circuit: 3, membrane: 4, shards: 5,
-  iris: 6, marble: 7,
+  iris: 6, marble: 7, cat_iris: 8,
 };
 const BACKGROUNDS = { solid: 0, gradient: 1, grid: 2 };
 // Speech pace: total level swing per second that counts as "full pace" (lively speech is
@@ -345,7 +345,7 @@ vec4 shadeSurface(vec3 p, vec3 n, vec3 rd, vec2 uv) {
     float shine = pow(max(dot(reflect(rd, facet), LIGHT), 0.0), 36.0);
     vec3 base = mix(uC2, uC1, hash(bestPoint));
     col = (base * (0.22 + 0.95 * lit) + uC3 * shine * 1.4) * seam + uC1 * (1.0 - seam) * 0.7 * (1.0 + uAmp * 2.0);
-  } else if (uFamily == 6) {  // iris
+  } else if (uFamily == 6 || uFamily == 8) {  // iris; 8: the cat iris, same eye, slit pupil
     vec2 d2 = n.xy;
     float r = length(d2);
     float angle = atan(d2.y, d2.x) + uPhase * 0.04;
@@ -354,9 +354,13 @@ vec4 shadeSurface(vec3 p, vec3 n, vec3 rd, vec2 uv) {
     float strands = noise(vec3(angle * 40.0, r * 3.0, 1.0));
     vec3 iris = mix(uC2, uC1, fibers) * (0.55 + 0.7 * strands);
     iris *= 1.0 - smoothstep(0.72, 1.0, r) * 0.85;
-    float hole = 1.0 - smoothstep(pupil - 0.02, pupil + 0.02, r);
+    // The cat iris changes only the pupil: a vertical slit that widens as the state opens it.
+    // Measured on the undeformed sphere, so voice ripples never tear the slit.
+    vec2 flat2 = p.xy / radius();
+    float pr = uFamily == 8 ? length(vec2(flat2.x / (pupil * 0.36), flat2.y / 0.8)) * pupil : r;
+    float hole = 1.0 - smoothstep(pupil - 0.02, pupil + 0.02, pr);
     col = mix(iris, uBg * 0.3 + uC3 * 0.05, hole);
-    col += uC1 * exp(-abs(r - pupil) * 40.0) * 0.7;
+    col += uC1 * exp(-abs(pr - pupil) * 40.0) * 0.7;
     col += uC3 * (1.0 - smoothstep(0.0, 0.06, length(d2 - vec2(-0.3, 0.33)))) * 0.9;
   } else {  // marble
     vec3 w = nq * 2.0;
