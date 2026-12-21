@@ -99,6 +99,22 @@ class ProcessUtteranceUseCaseTest(unittest.TestCase):
         self.assertIsNone(outcome)
         self.assertEqual(1, len(self.free_text.received_commands))
 
+    def test_jarvis_at_the_end_of_the_phrase_counts(self) -> None:
+        self.use_case.execute("Abre o Chrome, Jarvis?", "pc-mic-1")
+
+        self.assertEqual(1, len(self.open_app.received_commands))
+
+    def test_after_an_answer_the_next_phrase_needs_no_wake_word(self) -> None:
+        self.use_case.execute("Jarvis, abre o Chrome", "pc-mic-1")
+        self.use_case.execute("abre o chrome", "pc-mic-1")
+
+        self.assertEqual(2, len(self.open_app.received_commands))
+
+    def test_arvores_is_how_whisper_heard_jarvis(self) -> None:
+        self.use_case.execute("Árvores, abre o Chrome", "pc-mic-1")
+
+        self.assertEqual(1, len(self.open_app.received_commands))
+
     def test_whisper_misspellings_of_jarvis_still_wake_him(self) -> None:
         self.use_case.execute("Javis, abre o Chrome", "pc-mic-1")
 
@@ -141,9 +157,8 @@ class ProcessUtteranceUseCaseTest(unittest.TestCase):
 
         self.assertEqual(1, len(self.open_app.received_commands))
 
-    def test_hotkey_makes_the_wake_word_optional_for_one_phrase(self) -> None:
+    def test_hotkey_makes_the_wake_word_optional(self) -> None:
         self.activation.arm()
-        self.use_case.execute("abre o Chrome", "pc-mic-1")
         self.use_case.execute("abre o Chrome", "pc-mic-1")
 
         self.assertEqual(1, len(self.open_app.received_commands))
@@ -165,6 +180,7 @@ class CorrectionTest(unittest.TestCase):
             ActionRegistry([self.free_text]),
             [],
             RecordingAvatar(),
+            manual_activation=ManualActivation(clock=lambda: self.now),
             clock=lambda: self.now,
         )
         self.use_case.execute("Jarvis, no YouTube pesquise um vídeo sobre CFG.", "pc-mic-1")
@@ -186,7 +202,7 @@ class CorrectionTest(unittest.TestCase):
         self.assertIsNotNone(self.use_case.execute("É, mas você colocou só skin", "pc-mic-1"))
 
     def test_too_late_or_not_a_correction_is_ignored_without_the_wake_word(self) -> None:
-        self.now += 5
+        self.now += 11  # after the conversation window
         self.assertIsNone(self.use_case.execute("hoje vai chover", "pc-mic-1"))
         self.now += 60
         self.assertIsNone(self.use_case.execute("não, tem que ser CFG do CS2", "pc-mic-1"))

@@ -2,7 +2,7 @@ import logging
 import os
 import sys
 import threading
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from dotenv import load_dotenv
@@ -31,6 +31,7 @@ from jarvis_agent.application.voice_loop import VoiceLoop
 from jarvis_agent.application.voice_output import VoiceOutput
 from jarvis_agent.areas import build_areas
 from jarvis_agent.areas.avatar import avatar_area
+from jarvis_agent.areas.session import session_area
 from jarvis_agent.composition import (
     build_action_registry,
     build_model_router,
@@ -248,7 +249,11 @@ class VoiceChannel:
         self.voice_loop.run()
 
 
-def build_voice_channel(config: VoiceConfig, notifier: Notifier | None = None) -> VoiceChannel:
+def build_voice_channel(
+    config: VoiceConfig,
+    notifier: Notifier | None = None,
+    quit_app: Callable[[], None] | None = None,
+) -> VoiceChannel:
     """Phone and PC mics -> Whisper -> actions, with the avatar page showing each step and
     the hotkey as a stand-in for the wake word. Nothing runs until it is started.
     """
@@ -280,6 +285,7 @@ def build_voice_channel(config: VoiceConfig, notifier: Notifier | None = None) -
     areas = [
         *build_areas(os.environ, ConfirmationGate(confirmer, confirm_policies(os.environ))),
         avatar_area(AvatarRemote(server)),
+        *([session_area(quit_app)] if quit_app else []),
     ]
     # The registry is built with this action in it, so the action reaches it later.
     registry: list[ActionRegistry] = []

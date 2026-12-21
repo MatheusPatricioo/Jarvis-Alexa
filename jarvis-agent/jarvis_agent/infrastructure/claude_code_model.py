@@ -1,7 +1,9 @@
 """Claude through the Claude Code CLI already signed in on this PC (`claude -p`).
 
-It uses the owner's subscription, so no API key. Tools and MCP servers are off: here the
-model only answers with text, and Jarvis decides what runs.
+It uses the owner's subscription, so no API key. MCP servers and every tool are off, except,
+with web, web search and page reading (read only: they change nothing on the PC), so a
+question about the weather or the news gets a current answer. The model only answers with
+text, and Jarvis decides what runs.
 """
 
 import subprocess
@@ -14,6 +16,7 @@ from jarvis_agent.domain.errors import PlannerUnavailableError
 # No console window flashing up from the tray app.
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
 MAX_ERROR_CHARS = 300
+WEB_TOOLS = "WebSearch,WebFetch"
 
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
 
@@ -27,7 +30,9 @@ class ClaudeCodeModel:
         model: str | None = None,
         timeout_s: float = 180.0,
         run: Run = subprocess.run,
+        web: bool = False,
     ) -> None:
+        self._web = web
         self._executable = executable
         self._model = model
         self._timeout_s = timeout_s
@@ -42,11 +47,13 @@ class ClaudeCodeModel:
             "--system-prompt",
             system,
             "--tools",
-            "",
+            WEB_TOOLS if self._web else "",
             "--strict-mcp-config",
             "--disable-slash-commands",
             "--no-session-persistence",
         ]
+        if self._web:
+            command += ["--allowedTools", WEB_TOOLS]
         if self._model:
             command += ["--model", self._model]
         return command

@@ -45,6 +45,13 @@ class ActionSettings(Protocol):
     def ai(self) -> AiSettings: ...
 
 
+# Measured warm 0.7 s, cold 3.9 s on the 4060; past 12 s the GPU is busy (CS2 took it past
+# 20 s), so Claude answers instead.
+LOCAL_TIMEOUT_S = 12.0
+# Enough for a web search and a short answer; past it the voice gets "a IA não respondeu".
+CLAUDE_TIMEOUT_S = 90.0
+
+
 def configure_logging(log_directory: Path, file_name: str) -> None:
     log_directory.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(
@@ -66,8 +73,12 @@ def start_local_model(ai: AiSettings) -> None:
 def build_model_router(ai: AiSettings) -> ModelRouter:
     """Local model on the GPU and Claude Code, in the orders set in .env."""
     models: dict[str, TextModel] = {
-        "local": OllamaModel(ai.ollama_url, ai.local_model),
-        "claude_code": ClaudeCodeModel(ai.claude_code_executable, ai.claude_code_model),
+        # A local model slower than this (a busy GPU: 77 s in a demo with CS2 open) hands the
+        # request to Claude instead of leaving the owner waiting.
+        "local": OllamaModel(ai.ollama_url, ai.local_model, timeout_s=LOCAL_TIMEOUT_S),
+        "claude_code": ClaudeCodeModel(
+            ai.claude_code_executable, ai.claude_code_model, timeout_s=CLAUDE_TIMEOUT_S, web=True
+        ),
     }
     return ModelRouter(models, ai.simple_order, ai.complex_order, ai.complexity)
 

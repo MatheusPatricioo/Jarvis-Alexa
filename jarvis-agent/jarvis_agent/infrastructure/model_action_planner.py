@@ -81,7 +81,9 @@ def _parse_step(data: object, actions: Sequence[PlannerAction]) -> PlannedStep |
 
 
 def parse_action_reply(reply: str, actions: Sequence[PlannerAction]) -> ActionPlan | None:
-    """The plan, or None when the reply is unusable or the model escalated.
+    """The plan, or None when the reply is unusable, the model escalated or found nothing
+    ("none"): the router then asks the next model, and only when the last one has nothing
+    either does Jarvis say he does not know how.
 
     One action, or {"steps": [...]} for several in order; one unusable step makes the
     whole reply unusable, so a plan never runs half of what was asked.
@@ -96,7 +98,8 @@ def parse_action_reply(reply: str, actions: Sequence[PlannerAction]) -> ActionPl
     if not isinstance(data, dict):
         return None
     if data.get("action") == "none":
-        return ActionPlan.no_matching_action()
+        # Passed on: a stronger model may know an action, or the answer, the local one did not.
+        return None
     raw_steps = data.get("steps", [data])
     if not isinstance(raw_steps, list) or not raw_steps:
         return None

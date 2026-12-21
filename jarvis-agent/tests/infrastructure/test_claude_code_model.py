@@ -37,6 +37,14 @@ class ClaudeCodeModelTest(unittest.TestCase):
         self.assertEqual('abre o "Chrome"', options["input"])
         self.assertEqual(30, options["timeout"])
 
+    def test_with_web_it_may_only_search_and_read_pages(self) -> None:
+        run = FakeRun(stdout="ok")
+        ClaudeCodeModel("claude", run=run, web=True).complete("s", "previsão do tempo")
+
+        command, _ = run.calls[0]
+        self.assertEqual("WebSearch,WebFetch", command[command.index("--tools") + 1])
+        self.assertEqual("WebSearch,WebFetch", command[command.index("--allowedTools") + 1])
+
     def test_leaves_the_model_to_the_cli_when_not_set(self) -> None:
         run = FakeRun(stdout="ok")
 

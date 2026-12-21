@@ -43,7 +43,12 @@ EDIT_WORDS = frozenset({"edita", "edite", "editar", "muda", "mude", "mudar", "tr
 SEARCH_WORDS = frozenset({"pesquisa", "busca", "procura", "video", "videos"})
 FOLLOW_UP_S = 60.0
 # How Whisper has misspelled "Jarvis" at the start of a phrase (logs and tests).
-JARVIS_SPELLINGS = frozenset({"javis", "jarvas", "jarves", "jervis", "jarbis", "jarbas", "garvis"})
+# "Jarvis, dormir" came out as "árvores dormir".
+JARVIS_SPELLINGS = frozenset(
+    {"javis", "jarvas", "jarves", "jervis", "jarbis", "jarbas", "garvis", "arvores", "arvore"}
+)
+# After an answer, the next phrase within ManualActivation's window needs no "Jarvis":
+# "qual a previsão do tempo?" ... "e para amanhã?".
 YOUTUBE = "youtube.com"
 
 logger = logging.getLogger(__name__)
@@ -138,7 +143,9 @@ class ProcessUtteranceUseCase:
             # failure, "mas eu não te pedi nada" is a complaint, not a new order for the AI.
             self._last = _LastRequest(self._clock(), phrase, outcome.result.detail)
         for listener in self._listeners:
-            listener.on_outcome(outcome)
+            listener.on_outcome(outcome)  # the spoken answer: the window opens after it
+        if outcome.result.status != STATUS_FAILED:
+            self._manual_activation.arm()
         self._avatar.show(AvatarState.SPEAKING)
         return outcome
 
@@ -205,8 +212,9 @@ class ProcessUtteranceUseCase:
     def _addressed_phrase(self, text: str) -> str | None:
         """The phrase after the wake word, or None when it was not said first.
 
-        A short interjection may come before it ("não, Jarvis, ..."). Right after the
-        activation hotkey the wake word is optional.
+        A short interjection may come before it ("não, Jarvis, ..."), or it may close the
+        phrase ("que horas são, Jarvis?"). Right after the activation hotkey or an answer the
+        wake word is optional.
         """
         words = normalize_phrase(text).split()
         wake_words = self._wake_word.split()
@@ -219,4 +227,6 @@ class ProcessUtteranceUseCase:
                 break
             if words[skip : skip + len(wake_words)] == wake_words:
                 return " ".join(words[skip + len(wake_words) :])
+        if len(words) > len(wake_words) and words[-len(wake_words) :] == wake_words:
+            return " ".join(words[: -len(wake_words)])  # "qual a previsão do tempo, Jarvis?"
         return " ".join(words) if manual else None

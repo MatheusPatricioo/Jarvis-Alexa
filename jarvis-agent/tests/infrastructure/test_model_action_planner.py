@@ -1,10 +1,12 @@
 import unittest
 
 from jarvis_agent.application.model_router import ModelRouter
+from jarvis_agent.areas.complex import real_answer
 from jarvis_agent.domain.action_plan import ActionPlan
 from jarvis_agent.domain.complexity_rule import ComplexityRule
 from jarvis_agent.infrastructure.model_action_planner import (
     ModelActionPlanner,
+    PlannerAction,
     default_planner_actions,
     parse_action_reply,
 )
@@ -20,10 +22,10 @@ class ParseActionReplyTest(unittest.TestCase):
 
         self.assertEqual(ActionPlan.run("open_app", "chrome"), parse_action_reply(reply, ACTIONS))
 
-    def test_none_means_no_matching_action(self) -> None:
+    def test_none_is_passed_on_to_the_next_model(self) -> None:
         reply = '{"action": "none", "target": ""}'
 
-        self.assertEqual(ActionPlan.no_matching_action(), parse_action_reply(reply, ACTIONS))
+        self.assertIsNone(parse_action_reply(reply, ACTIONS))
 
     def test_unusable_replies_are_passed_on(self) -> None:
         for reply in (
@@ -55,6 +57,33 @@ class ModelActionPlannerTest(unittest.TestCase):
         system, prompt = local.prompts[0]
         self.assertIn("chrome, spotify", system)
         self.assertEqual("abre o g1", prompt)
+
+    def test_claude_is_asked_whenever_the_local_model_has_nothing(self) -> None:
+        # Live: the local model said "não sei fazer isso ainda" and Claude was never asked.
+        answer = PlannerAction("answer", "answer a question", real_answer)
+        local_replies = {
+            "none": '{"action": "none", "target": ""}',
+            "dont know": '{"action": "answer", "target": "Não sei a previsão de amanhã."}',
+            "too slow": None,  # a timeout: OllamaModel raises PlannerUnavailableError
+            "garbage": "hmm",
+        }
+        for case, local_reply in local_replies.items():
+            with self.subTest(case=case):
+                local = ScriptedModel("local", local_reply)
+                cloud = ScriptedModel(
+                    "claude_code", '{"action": "answer", "target": "Amanhã: 24 graus, sol."}'
+                )
+                router = ModelRouter(
+                    {"local": local, "claude_code": cloud},
+                    ["local", "claude_code"],
+                    ["claude_code", "local"],
+                    ComplexityRule(),
+                )
+
+                plan = ModelActionPlanner(router, [answer]).plan("previsão do tempo amanhã")
+
+                self.assertEqual(ActionPlan.run("answer", "Amanhã: 24 graus, sol."), plan)
+                self.assertEqual(1, len(cloud.prompts))
 
     def test_no_usable_reply_means_no_matching_action(self) -> None:
         local = ScriptedModel("local", "não sei")

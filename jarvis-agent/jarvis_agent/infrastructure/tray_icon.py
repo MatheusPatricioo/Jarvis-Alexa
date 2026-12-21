@@ -50,6 +50,12 @@ class TrayIcon:
         if self._icon is not None:
             self._icon.notify(message, "Jarvis")
 
+    def quit(self) -> None:
+        """ "Sair" without the menu ("Jarvis, vai dormir")."""
+        if self._icon is not None:
+            self._icon.stop()
+        self._on_quit()
+
     def run(self) -> None:
         """Blocks until "Sair"."""
         import pystray  # imported here: it reaches for the desktop as soon as it loads

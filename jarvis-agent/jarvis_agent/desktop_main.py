@@ -70,7 +70,7 @@ def main() -> None:
 
     # The lambdas reach the window and the channel built below (late binding).
     def quit_jarvis() -> None:
-        logger.info("quit from the tray")
+        logger.info("quit (tray or voice)")
         window.close_all()
         channel.avatar_server.close()
 
@@ -82,7 +82,7 @@ def main() -> None:
         on_studio=lambda: window.open_studio(),
     )
     try:
-        channel = build_voice_channel(config, notifier=tray)
+        channel = build_voice_channel(config, notifier=tray, quit_app=tray.quit)
     except ConfigError as error:
         show_error(f"Jarvis não abriu: {error}.")
         raise SystemExit(1) from error
