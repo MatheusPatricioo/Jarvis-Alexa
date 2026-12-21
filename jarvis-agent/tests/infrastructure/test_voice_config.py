@@ -20,7 +20,7 @@ class LoadVoiceConfigTest(unittest.TestCase):
 
         self.assertEqual(Path("D:/dev/models/whisper"), config.whisper_model_directory)
         self.assertEqual("jarvis", config.wake_word)
-        self.assertEqual(8765, config.phone_port)
+        self.assertEqual(8775, config.phone_port)
         self.assertEqual([], config.microphones)
 
     def test_reads_extra_room_microphones(self) -> None:
