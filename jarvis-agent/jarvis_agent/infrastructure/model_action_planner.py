@@ -10,7 +10,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from jarvis_agent.application.model_router import ModelRouter
-from jarvis_agent.domain.action_plan import ActionPlan
+from jarvis_agent.domain.action_plan import MAX_PLAN_STEPS, ActionPlan, PlannedStep
 
 TASK = "free_text"
 JSON_OBJECT = re.compile(r"\{.*\}", re.DOTALL)
@@ -33,6 +33,9 @@ class PlannerAction:
 SYSTEM_PROMPT = """You are Jarvis, the voice assistant of one Windows PC. The user speaks
 Brazilian Portuguese. Choose what the phrase asks. Reply with ONE line of JSON only:
 {"action": "<action>", "target": "<target>"}
+When the phrase asks for several things ("abre X e depois Y", "faz X, depois Y"), reply
+instead with every step in the order asked, at most MAX_STEPS:
+{"steps": [{"action": "<action>", "target": "<target>"}, ...]}
 
 Actions:
 ACTIONS
@@ -62,8 +65,27 @@ def default_planner_actions(app_names: Sequence[str]) -> list[PlannerAction]:
     ]
 
 
+def _parse_step(data: object, actions: Sequence[PlannerAction]) -> PlannedStep | None:
+    if not isinstance(data, dict):
+        return None
+    name, target = data.get("action"), data.get("target") or ""
+    action = next((action for action in actions if action.name == name), None)
+    if action is None or not isinstance(target, str):
+        return None
+    target = target.strip()
+    if not action.needs_target:
+        return PlannedStep(action.name, target or None)
+    if not target or not action.accepts(target):
+        return None
+    return PlannedStep(action.name, target)
+
+
 def parse_action_reply(reply: str, actions: Sequence[PlannerAction]) -> ActionPlan | None:
-    """The plan, or None when the reply is unusable or the model escalated."""
+    """The plan, or None when the reply is unusable or the model escalated.
+
+    One action, or {"steps": [...]} for several in order; one unusable step makes the
+    whole reply unusable, so a plan never runs half of what was asked.
+    """
     found = JSON_OBJECT.search(reply)
     if not found:
         return None
@@ -73,18 +95,18 @@ def parse_action_reply(reply: str, actions: Sequence[PlannerAction]) -> ActionPl
         return None
     if not isinstance(data, dict):
         return None
-    name, target = data.get("action"), data.get("target") or ""
-    if name == "none":
+    if data.get("action") == "none":
         return ActionPlan.no_matching_action()
-    action = next((action for action in actions if action.name == name), None)
-    if action is None or not isinstance(target, str):
+    raw_steps = data.get("steps", [data])
+    if not isinstance(raw_steps, list) or not raw_steps:
         return None
-    target = target.strip()
-    if not action.needs_target:
-        return ActionPlan.run(action.name, target or None)
-    if not target or not action.accepts(target):
-        return None
-    return ActionPlan.run(action.name, target)
+    steps: list[PlannedStep] = []
+    for raw_step in raw_steps:
+        step = _parse_step(raw_step, actions)
+        if step is None:
+            return None
+        steps.append(step)
+    return ActionPlan.run_steps(steps)
 
 
 class ModelActionPlanner:
@@ -92,7 +114,9 @@ class ModelActionPlanner:
         self._router = router
         self._actions = list(actions)
         lines = "\n".join(f"- {action.name}: {action.description}" for action in self._actions)
-        self._system = SYSTEM_PROMPT.replace("ACTIONS", lines)
+        self._system = SYSTEM_PROMPT.replace("ACTIONS", lines).replace(
+            "MAX_STEPS", str(MAX_PLAN_STEPS)
+        )
 
     def plan(self, text: str) -> ActionPlan:
         plan = self._router.ask(

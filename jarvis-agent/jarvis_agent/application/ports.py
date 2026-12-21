@@ -171,6 +171,17 @@ class StopSwitch(Protocol):
     def end(self) -> None: ...
 
 
+class ClipChannel(Protocol):
+    """The microphones' clips, for a reader on the voice loop's own thread that needs the
+    next clip right now (a spoken "sim"), while the loop itself is busy with an action."""
+
+    def drop_pending(self) -> int:
+        """Throws away clips heard before now; returns how many."""
+
+    def next_clip(self, timeout_s: float) -> AudioClip | None:
+        """The next clip, or None when none came in time."""
+
+
 class Confirmer(Protocol):
     def confirm(self, question: str) -> bool:
         """Asks the user; anything but a clear yes is no."""

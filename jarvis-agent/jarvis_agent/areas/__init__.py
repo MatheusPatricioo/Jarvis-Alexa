@@ -8,6 +8,7 @@ variables, so adding an area touches only its module and the list in `build_area
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
+from jarvis_agent.application.confirmation_gate import ConfirmationGate
 from jarvis_agent.domain.action import Action
 from jarvis_agent.infrastructure.model_action_planner import PlannerAction
 from jarvis_agent.infrastructure.portuguese_command_matcher import PhraseRule
@@ -20,6 +21,24 @@ class ActionArea:
     planner_actions: Sequence[PlannerAction] = field(default_factory=tuple)
 
 
-def build_areas(environment: Mapping[str, str]) -> list[ActionArea]:
-    """Every area, in the order their phrase rules are tried."""
-    return []
+class _NobodyToAsk:
+    """Without the voice channel nobody can say "sim", so a step that must ask does not run."""
+
+    def confirm(self, question: str) -> bool:
+        return False
+
+
+NO_VOICE_GATE = ConfirmationGate(_NobodyToAsk())
+
+
+def build_areas(
+    environment: Mapping[str, str], gate: ConfirmationGate = NO_VOICE_GATE
+) -> list[ActionArea]:
+    """Every area, in the order their phrase rules are tried.
+
+    `gate` is what a risky step (admin rights, deleting) asks before it runs.
+    """
+    # Imported here: each area module imports ActionArea from this package.
+    from jarvis_agent.areas.complex import build_complex_area
+
+    return [build_complex_area()]

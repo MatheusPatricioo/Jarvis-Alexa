@@ -1,6 +1,7 @@
 import os
 import sys
 import threading
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from dotenv import load_dotenv
@@ -8,11 +9,18 @@ from dotenv import load_dotenv
 from jarvis_agent.application.actions.pilot import PilotAction
 from jarvis_agent.application.actions.project_question import ProjectQuestionAction
 from jarvis_agent.application.actions.project_task import ProjectTaskAction
+from jarvis_agent.application.confirmation_gate import (
+    ConfirmationGate,
+    Policy,
+    Risk,
+    load_policies,
+)
 from jarvis_agent.application.manual_activation import ManualActivation
 from jarvis_agent.application.notifying_outcome_listener import NotifyingOutcomeListener
 from jarvis_agent.application.ports import AvatarDisplay, Notifier
 from jarvis_agent.application.process_utterance import ProcessUtteranceUseCase
 from jarvis_agent.application.speaker_gate import SpeakerGate
+from jarvis_agent.application.voice_confirmer import VoiceConfirmer
 from jarvis_agent.application.voice_loop import VoiceLoop
 from jarvis_agent.areas import build_areas
 from jarvis_agent.composition import (
@@ -136,6 +144,25 @@ def build_speaker_gate(settings: SpeakerSettings) -> SpeakerGate | None:
         raise ConfigError(f"{error}; {ENROLL_HINT}") from error
 
 
+def confirm_timeout_s(environment: Mapping[str, str]) -> float:
+    """CONFIRM_TIMEOUT_S: how long a "confirma?" waits for the spoken answer (default 10)."""
+    raw = environment.get("CONFIRM_TIMEOUT_S", "").strip() or "10"
+    try:
+        seconds = float(raw)
+    except ValueError:
+        seconds = 0.0
+    if not 0 < seconds <= 120:
+        raise ConfigError(f"CONFIRM_TIMEOUT_S deve ser um número de 1 a 120 segundos, não {raw!r}")
+    return seconds
+
+
+def confirm_policies(environment: Mapping[str, str]) -> dict[Risk, Policy]:
+    try:
+        return load_policies(environment)
+    except ValueError as error:
+        raise ConfigError(f"CONFIRM_*: use allow, ask ou deny ({error})") from error
+
+
 @dataclass(frozen=True)
 class VoiceChannel:
     voice_loop: VoiceLoop
@@ -162,8 +189,14 @@ def build_voice_channel(config: VoiceConfig, notifier: Notifier | None = None) -
     manual_activation = ManualActivation()
 
     notifier = notifier or LoggingNotifier()
+    transcriber = FasterWhisperTranscriber(config.whisper_model, config.whisper_model_directory)
+    clips = merge_audio_sources(build_audio_streams(config, avatar))
+    speaker_gate = build_speaker_gate(config.speaker)
+    confirmer = VoiceConfirmer(
+        clips, transcriber, notifier, speaker_gate, confirm_timeout_s(os.environ)
+    )
     project_actions, project_names = build_project_actions(config, notifier)
-    areas = build_areas(os.environ)
+    areas = build_areas(os.environ, ConfirmationGate(confirmer, confirm_policies(os.environ)))
     action_registry, app_catalog, routine_names = build_action_registry(
         config, [*build_pilot_actions(config), *project_actions], areas
     )
@@ -178,8 +211,6 @@ def build_voice_channel(config: VoiceConfig, notifier: Notifier | None = None) -
         avatar=avatar,
         manual_activation=manual_activation,
     )
-    transcriber = FasterWhisperTranscriber(config.whisper_model, config.whisper_model_directory)
-    clips = merge_audio_sources(build_audio_streams(config, avatar))
 
     def on_hotkey() -> None:
         manual_activation.arm()
@@ -194,9 +225,7 @@ def build_voice_channel(config: VoiceConfig, notifier: Notifier | None = None) -
             avatar.show(AvatarState.IDLE)
 
     hotkey = GlobalHotkey(config.hotkey, on_hotkey) if config.hotkey else None
-    voice_loop = VoiceLoop(
-        clips, transcriber, process_utterance, avatar, build_speaker_gate(config.speaker)
-    )
+    voice_loop = VoiceLoop(clips, transcriber, process_utterance, avatar, speaker_gate)
     return VoiceChannel(voice_loop, server, hotkey)
 
 
