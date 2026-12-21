@@ -6,7 +6,7 @@ import { STATE_LABELS, api, connect } from "/static/link.js";
 const $ = (id) => document.getElementById(id);
 const FAMILY_LABELS = {
   holographic: "Holográfico", liquid_glass: "Vidro líquido", particles: "Partículas",
-  circuit: "Circuito", membrane: "Membrana", shards: "Estilhaços", iris: "Íris",
+  circuit: "Circuito", membrane: "Membrana", shards: "Estilhaços", iris: "Íris", cat_iris: "Íris de gato",
   marble: "Mármore", custom: "Minha arte",
 };
 const STATES = ["idle", "listening", "thinking", "speaking", "executing", "error", "locked"];
@@ -30,6 +30,15 @@ const GROUPS = [
 ];
 // Stage 10 form ladder: the same Jarvis, drawn bigger; never a new permission.
 const FORM_LABELS = [[1, "Compacta"], [2, "Expandida"], [3, "Torso de luz"], [4, "Completa"]];
+// One click sets the three main colours; the pickers below still fine-tune each one.
+const PALETTES = [
+  ["Fogo", { primary: "#ff7a1a", secondary: "#b3140c", accent: "#ffd23f" }],
+  ["Brasa", { primary: "#ff4a1c", secondary: "#5c0a06", accent: "#ffb347" }],
+  ["Âmbar", { primary: "#ffb020", secondary: "#8a4b00", accent: "#fff0b3" }],
+  ["Esmeralda", { primary: "#1fe69a", secondary: "#0e4f63", accent: "#8ff3ff" }],
+  ["Gelo", { primary: "#5cc8ff", secondary: "#2d5bff", accent: "#e6f7ff" }],
+  ["Violeta", { primary: "#c86bff", secondary: "#3a0d63", accent: "#ffd0ff" }],
+];
 const COLOR_LABELS = { primary: "Principal", secondary: "Secundária", accent: "Destaque", background: "Fundo" };
 
 let presets = [];
@@ -220,7 +229,14 @@ function renderControls() {
     field.append(input, label);
     colors.append(field);
   }
-  root.append(section("Cores", true, colors));
+  const palettes = Object.assign(document.createElement("div"), { className: "palettes" });
+  for (const [name, palette] of PALETTES) {
+    const button = Object.assign(document.createElement("button"), { type: "button", className: "palette", textContent: name });
+    button.style.setProperty("--swatch", `linear-gradient(90deg, ${palette.secondary}, ${palette.primary}, ${palette.accent})`);
+    button.addEventListener("click", () => change((preset) => { Object.assign(preset.colors, palette); }, true));
+    palettes.append(button);
+  }
+  root.append(section("Cores", true, palettes, colors));
 
   for (const group of GROUPS) {
     const fields = group.fields.map(([part, key, label, min, max, step]) =>

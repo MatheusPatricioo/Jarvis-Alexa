@@ -21,6 +21,7 @@ FAMILIES = (
     "membrane",
     "shards",
     "iris",
+    "cat_iris",
     "marble",
     "custom",
 )
@@ -445,6 +446,19 @@ BUILTIN_PRESETS: tuple[dict[str, object], ...] = (
         motion={"rotation": 0.3, "deformation": 0.1, "voiceReaction": 0.7},
         form={"level": 2},
         performance={"quality": "medium"},
+    ),
+    _builtin(
+        "cat-iris",
+        "Íris de gato",
+        family="cat_iris",
+        colors={
+            "primary": "#ff7a1a",
+            "secondary": "#b3140c",
+            "accent": "#ffd23f",
+            "background": "#0a0302",
+        },
+        look={"rings": 1, "particles": 300, "bloom": 1.1},
+        motion={"rotation": 0.4, "deformation": 0.05, "voiceReaction": 0.7},
     ),
     _builtin(
         "my-art",
