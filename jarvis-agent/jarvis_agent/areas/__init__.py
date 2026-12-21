@@ -22,4 +22,9 @@ class ActionArea:
 
 def build_areas(environment: Mapping[str, str]) -> list[ActionArea]:
     """Every area, in the order their phrase rules are tried."""
-    return []
+    # Imported here: area modules import ActionArea from this package.
+    from jarvis_agent.areas.web_weather import web_weather_area
+
+    return [
+        web_weather_area(environment),
+    ]

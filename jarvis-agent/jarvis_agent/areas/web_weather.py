@@ -1,0 +1,121 @@
+"""Web and weather: the forecast (Open-Meteo), web/YouTube searches and well-known sites.
+
+.env: WEATHER_CITY is the city used when none is spoken.
+"""
+
+import re
+from collections.abc import Mapping
+
+from jarvis_agent.application.actions.search_web import SearchWebAction
+from jarvis_agent.application.actions.weather import WeatherAction
+from jarvis_agent.application.ports import UrlOpener, WeatherSource
+from jarvis_agent.areas import ActionArea
+from jarvis_agent.domain.command import Command
+from jarvis_agent.infrastructure.model_action_planner import PlannerAction
+from jarvis_agent.infrastructure.open_meteo_weather import OpenMeteoWeather
+from jarvis_agent.infrastructure.portuguese_command_matcher import OPEN_VERBS
+from jarvis_agent.infrastructure.webbrowser_url_opener import WebbrowserUrlOpener
+
+GOOGLE_SEARCH = "https://www.google.com/search?q="
+YOUTUBE_SEARCH = "https://www.youtube.com/results?search_query="
+
+# Spoken name (no spaces) -> site. Only sites, never installed apps: these rules run first.
+KNOWN_SITES = {
+    "youtube": "https://www.youtube.com",
+    "gmail": "https://mail.google.com",
+    "email": "https://mail.google.com",
+    "google": "https://www.google.com",
+    "github": "https://github.com",
+    "googledrive": "https://drive.google.com",
+    "drive": "https://drive.google.com",
+    "googlemaps": "https://www.google.com/maps",
+    "maps": "https://www.google.com/maps",
+    "whatsapp": "https://web.whatsapp.com",
+    "whatsappweb": "https://web.whatsapp.com",
+    "netflix": "https://www.netflix.com",
+    "instagram": "https://www.instagram.com",
+    "facebook": "https://www.facebook.com",
+    "linkedin": "https://www.linkedin.com",
+    "chatgpt": "https://chatgpt.com",
+}
+
+SITE_PATTERN = re.compile(
+    rf"^(?:{OPEN_VERBS}|entra|entre|entrar|acessa|acesse|acessar|vai|va) "
+    r"(?:no |na |o |a |em )?(?:site |pagina )?(?:do |da |de )?(?P<name>.+)$"
+)
+WEATHER_PATTERN = re.compile(
+    r"\b(?:previsao|(?:o|do) tempo|clima|temperatura|chover|chovendo|chove)\b"
+)
+# Greedy prefix: the last "em/no/para..." names the city ("previsao para hoje em curitiba").
+CITY_PATTERN = re.compile(
+    r".*\b(?:em|no|na|para|pra) (?P<city>[a-z][a-z .'-]*?)"
+    r"(?: (?:hoje|amanha|agora|de manha|a tarde|a noite|de noite))*$"
+)
+NOT_A_CITY = {
+    "hoje",
+    "amanha",
+    "agora",
+    "depois de amanha",
+    "momento",
+    "fim de semana",
+    "o fim de semana",
+    "semana que vem",
+    "proxima semana",
+    "minha cidade",
+}
+SEARCH_PLACE = r"(?:(?:no|na) (?:google|internet|web|youtube))"
+SEARCH_PATTERN = re.compile(
+    r"^(?P<verb>pesquisa|pesquise|pesquisar|procura|procure|procurar|busca|busque|buscar)"
+    rf"(?: (?P<before>{SEARCH_PLACE}))?(?: (?:por|sobre))? (?P<query>.+?)"
+    rf"(?: (?P<after>{SEARCH_PLACE}))?$"
+)
+
+
+def weather_phrase(phrase: str) -> Command | None:
+    if not WEATHER_PATTERN.search(phrase):
+        return None
+    city = found["city"] if (found := CITY_PATTERN.match(phrase)) else None
+    return Command("weather", target=None if city in NOT_A_CITY else city)
+
+
+def search_phrase(phrase: str) -> Command | None:
+    found = SEARCH_PATTERN.match(phrase)
+    if not found:
+        return None
+    place = found["before"] or found["after"] or ""
+    # "procura"/"busca" alone could mean a file on the PC; only "pesquisa" means the web.
+    if not place and not found["verb"].startswith("pesquis"):
+        return None
+    action = "search_youtube" if place.endswith("youtube") else "search_web"
+    return Command(action, target=found["query"])
+
+
+def site_phrase(phrase: str) -> Command | None:
+    found = SITE_PATTERN.match(phrase)
+    url = KNOWN_SITES.get(found["name"].replace(" ", "")) if found else None
+    return Command("open_url", target=url) if url else None
+
+
+def web_weather_area(
+    environment: Mapping[str, str],
+    weather: WeatherSource | None = None,
+    url_opener: UrlOpener | None = None,
+) -> ActionArea:
+    urls = url_opener or WebbrowserUrlOpener()
+    return ActionArea(
+        actions=(
+            WeatherAction(weather or OpenMeteoWeather(), environment.get("WEATHER_CITY", "")),
+            SearchWebAction("search_web", GOOGLE_SEARCH, urls),
+            SearchWebAction("search_youtube", YOUTUBE_SEARCH, urls),
+        ),
+        phrase_rules=(search_phrase, site_phrase, weather_phrase),
+        planner_actions=(
+            PlannerAction(
+                "weather",
+                'tell the weather forecast. target is the city only if the user named one, else ""',
+                needs_target=False,
+            ),
+            PlannerAction("search_web", "search the web on Google. target is the search text"),
+            PlannerAction("search_youtube", "search videos on YouTube. target is the search text"),
+        ),
+    )
