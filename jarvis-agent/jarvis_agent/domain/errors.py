@@ -6,6 +6,10 @@ class AppLaunchError(RuntimeError):
     """The operating system could not start the app."""
 
 
+class AppCloseError(RuntimeError):
+    """The app is not running, or it did not close."""
+
+
 class UrlOpenError(RuntimeError):
     """The operating system could not open the URL."""
 

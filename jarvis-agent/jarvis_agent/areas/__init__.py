@@ -22,4 +22,13 @@ class ActionArea:
 
 def build_areas(environment: Mapping[str, str]) -> list[ActionArea]:
     """Every area, in the order their phrase rules are tried."""
-    return []
+    # Imported here: each area module imports ActionArea from this package.
+    from jarvis_agent.application.confirmation_gate import ConfirmationGate, load_policies
+    from jarvis_agent.areas.folders_apps import build_folders_apps_area
+    from jarvis_agent.infrastructure.message_box_confirmer import MessageBoxConfirmer
+
+    # shortcut: a Yes/No box asks for confirmation until the voice confirmer is plugged in.
+    gate = ConfirmationGate(MessageBoxConfirmer("Jarvis"), load_policies(environment))
+    return [
+        build_folders_apps_area(environment, gate),
+    ]
