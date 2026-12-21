@@ -1,6 +1,8 @@
 import unittest
 
 from jarvis_agent.domain.avatar_preset import (
+    BODY_LIMITS,
+    BODY_REGIONS,
     BUILTIN_PRESETS,
     FAMILIES,
     PresetError,
@@ -88,3 +90,52 @@ class ValidatePresetTest(unittest.TestCase):
         self.assertTrue(ascended <= names)
         levels = [preset["form"]["level"] for preset in BUILTIN_PRESETS if preset["name"] in ascended]  # type: ignore[index]
         self.assertTrue(all(level > 1 for level in levels))
+
+    def test_old_presets_without_a_body_get_the_default_figure(self) -> None:
+        body = validate_preset({"name": "Antigo", "look": {"rings": 2}})["body"]
+        assert isinstance(body, dict)
+
+        self.assertEqual({key: 1.0 for key in BODY_LIMITS}, {key: body[key] for key in BODY_LIMITS})
+        self.assertEqual(set(BODY_REGIONS), set(body["regions"]))
+        self.assertTrue(
+            all(value == 0.0 for region in body["regions"].values() for value in region.values())
+        )
+
+    def test_body_controls_are_clamped_and_typed(self) -> None:
+        data = {
+            "height": 9,
+            "armSpread": -1,
+            "regions": {"chest": {"twist": 5}, "trail": {"inflate": -2}},
+        }
+        body = validate_preset({"name": "x", "body": data})["body"]
+        assert isinstance(body, dict)
+
+        self.assertEqual(
+            (BODY_LIMITS["height"][1], BODY_LIMITS["armSpread"][0]),
+            (body["height"], body["armSpread"]),
+        )
+        self.assertEqual(
+            (1.0, -0.6), (body["regions"]["chest"]["twist"], body["regions"]["trail"]["inflate"])
+        )
+        for bad in ({"neck": "longo"}, {"regions": {"head": {"stretch": True}}}, {"regions": [1]}):
+            with self.subTest(bad), self.assertRaises(PresetError):
+                validate_preset({"name": "x", "body": bad})
+
+    def test_ascension_tiers_map_to_the_performance_qualities_with_auto_reduce(self) -> None:
+        tiers = {
+            str(preset["name"]): preset
+            for preset in BUILTIN_PRESETS
+            if str(preset["name"]).startswith("Ascension ")
+        }
+        qualities = {name: tiers[name]["performance"]["quality"] for name in tiers}  # type: ignore[index]
+
+        self.assertEqual(
+            {
+                "Ascension Focus": "low",
+                "Ascension Balanced": "medium",
+                "Ascension Cinematic": "high",
+            },
+            qualities,
+        )
+        self.assertTrue(all(preset["performance"]["autoReduce"] for preset in tiers.values()))  # type: ignore[index]
+        self.assertTrue(all(preset["form"]["level"] == 4 for preset in tiers.values()))  # type: ignore[index]

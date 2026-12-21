@@ -18,9 +18,9 @@ const PACE_RATE = 1.2;
 const PACE_SPEEDUP = 0.5;
 
 const QUALITY = {
-  low: { scale: 0.5, steps: 24, octaves: 3 },
-  medium: { scale: 0.75, steps: 40, octaves: 4 },
-  high: { scale: 1.0, steps: 64, octaves: 5 },
+  low: { scale: 0.5, steps: 24, octaves: 3, strands: 110 },
+  medium: { scale: 0.75, steps: 40, octaves: 4, strands: 180 },
+  high: { scale: 1.0, steps: 64, octaves: 5, strands: 260 },
 };
 // Form ladder (Stage 10): how fast the form follows its target, in levels per second's
 // easing rate. Instant is for daily use; cinematic plays the transformation in phases.
@@ -42,6 +42,145 @@ const TRAITS = {
   error: { hue: 0.0, red: 0.85, desat: 0, dim: 0, pupil: 0.26, rings: 0.2, shake: 1 },
   locked: { hue: 0.0, red: 0, desat: 0.75, dim: 0.45, pupil: 0.2, rings: 0.0, shake: 0 },
 };
+
+// The ascended body, shared by the orb pass (head, floor glow), the strand pass (the body
+// itself) and the particle pass (particles riding the strands). Figure space: screen
+// units / zoom, the core at the origin as the heart. The body is not a solid: it is a few
+// hundred strands of light, each a cubic curve, that leave a thin neck, open over wide
+// shoulders, fall as arms like a cloak, and gather below the waist into a twisting trail.
+// Its shape comes from the preset's body group (uBody*, uRegion), as real geometry inputs.
+const FIGURE = `
+uniform vec4 uBody0, uBody1, uBody2;  // see bodyUniforms() in the renderer
+uniform vec4 uRegion[5];  // per region: stretch, squeeze, twist, inflate
+#define B_HEIGHT uBody0.x
+#define B_WIDTH uBody0.y
+#define B_SHOULDERS uBody0.z
+#define B_NECK uBody0.w
+#define B_HEAD uBody1.x
+#define B_ARM_LEN uBody1.y
+#define B_ARM_SPREAD uBody1.z
+#define B_ARM_CURVE uBody1.w
+#define B_WAIST uBody2.x
+#define B_TRAIL_LEN uBody2.y
+#define B_TRAIL_TWIST uBody2.z
+#define B_HALO uBody2.w
+const float FIGURE_SCALE = 1.08;
+const float FLOOR_Y = -0.44;
+// Regions (head/halo, shoulders/arms, chest, waist, trail): centre height and half span.
+const float REGION_Y[5] = float[5](0.31, 0.17, 0.03, -0.17, -0.38);
+const float REGION_SPAN[5] = float[5](0.14, 0.09, 0.1, 0.11, 0.16);
+float headRadius() { return 0.04 * B_HEAD; }
+float headY() { return 0.23 + 0.04 * B_NECK + headRadius(); }
+// Regional deformations, blended smoothly between regions; z is a strand's depth, so a
+// twist turns the strands around the body's axis and they cross like a rope.
+vec2 shape(vec2 p, float z, float armWeight) {
+  vec2 q = p;
+  for (int i = 0; i < 5; i++) {
+    float w = 1.0 - smoothstep(0.0, 1.0, abs(p.y - REGION_Y[i]) / REGION_SPAN[i]);
+    if (i == 1) w = max(w, armWeight);
+    vec4 r = uRegion[i] * w;
+    float dy = p.y - REGION_Y[i];
+    q.y += r.x * dy;
+    q.x *= 1.0 - r.y;
+    float turn = r.z * 0.6 * (dy / REGION_SPAN[i] + 1.0);  // grows upward: strands wind, never fold
+    q.x = q.x * cos(turn) + z * sin(turn);
+    q += r.w * vec2(q.x, dy) * 0.5;
+  }
+  return vec2(q.x * B_WIDTH, q.y * B_HEIGHT);
+}
+vec2 headCenter() { return shape(vec2(0.0, headY()), 0.0, 0.0); }
+vec2 trailEnd() { return shape(vec2(0.0, FLOOR_Y * B_TRAIL_LEN + 0.02), 0.0, 0.0); }
+// Roughly how wide the body is at height y (for masks only: the strands draw the shape).
+float bodyWidth(float y) { return mix(0.06, 0.22, smoothstep(-0.3, 0.1, y)) * B_WIDTH * B_SHOULDERS; }
+float strandHash(float u) { return fract(sin(u * 917.31 + 3.7) * 43758.5453); }
+vec2 bezier(vec2 a, vec2 b, vec2 c, vec2 d, float t) {
+  float s = 1.0 - t;
+  return s * s * s * a + 3.0 * s * s * t * b + 3.0 * s * t * t * c + t * t * t * d;
+}
+// Strand u (0..1, its place in the body) at t (0 start .. 1 end): the point and its
+// brightness. asc/full: how far the form has risen (ascended, full presence) 0..1; each
+// strand draws itself from its root outward as they rise, and undraws as they fall.
+vec3 strandPath(float u, float t, float asc, float full, float phase) {
+  float h = strandHash(u);
+  float side = u < 0.5 ? -1.0 : 1.0;
+  float v = fract(u * 2.0);
+  float z = (fract(h * 5.7) - 0.5) * 0.12;
+  float flow = sin(t * 6.0 - phase * (0.5 + 0.4 * h) + h * 6.283) * (0.003 + 0.016 * t);
+  // Neighbouring strands sway together, like a fabric of light in a slow current.
+  flow += sin(t * 3.0 - phase * 0.4 + u * 9.0) * 0.014 * t;
+  float neck = headY() - headRadius();
+  float sh = B_SHOULDERS;
+  vec2 a, b, c, d;
+  float light, delay = h * 0.35, armWeight = 0.0;
+  if (v < 0.58) {  // body: from the neck, over the shoulders, gathering into the trail
+    float s = v / 0.58;
+    float x0 = side * mix(-0.015, 0.3, s) * (0.9 + 0.2 * h) * sh;
+    float twist = sin(h * 6.283 + phase * 0.25) * 0.035 * B_TRAIL_TWIST;
+    a = vec2(side * (0.006 + 0.03 * s * h), neck - 0.012 - 0.03 * s);
+    b = vec2(x0 * 1.6, 0.2 + 0.05 * h);
+    c = vec2(x0 * 0.05 * B_WAIST + side * 0.07 * (B_WAIST - 1.0) * s - side * 0.02 * h, -0.05 - 0.04 * h);
+    d = vec2(twist - side * 0.02 * s * B_TRAIL_TWIST, FLOOR_Y * B_TRAIL_LEN + 0.02);
+    // The silhouette's own strands (outer) are brighter than the ones crossing the heart.
+    light = mix(0.3, 1.0, s * s) * (1.0 - smoothstep(0.72, 1.0, t) * 0.75);
+  } else if (v < 0.86) {  // arms: bundles that fall from the shoulders and open like a cloak
+    float s = (v - 0.58) / 0.28;
+    float open = (0.55 + 0.45 * full) * (0.4 + 0.6 * s) * B_ARM_SPREAD;
+    float outward = (sh - 1.0) * 0.25;
+    a = vec2(side * ((0.15 + 0.07 * s) * sh), 0.18 - 0.03 * s - 0.02 * h);
+    b = vec2(side * (0.27 + 0.03 * s + outward), 0.15 - 0.02 * h);
+    c = vec2(side * (0.3 + 0.16 * open + outward), -0.08 - 0.04 * s);
+    d = vec2(side * (0.25 + 0.26 * open + outward), -0.3 - 0.08 * s);
+    b.x = a.x + (b.x - a.x) * B_ARM_CURVE;
+    c = a + (c - a) * B_ARM_LEN;
+    d = a + (d - a) * B_ARM_LEN;
+    c.x += side * 0.05 * (B_ARM_CURVE - 1.0);
+    light = 0.8 * (1.0 - smoothstep(0.5, 1.0, t));
+    delay = 0.25 + h * 0.3;
+    armWeight = 1.0;
+  } else {  // halo: arcs of strands behind the head (full presence)
+    float s = (v - 0.86) / 0.14;
+    float r = (0.075 + 0.11 * s + 0.012 * h) * B_HALO + headRadius() - 0.04;
+    float angle = side * mix(-0.12, 1.9 - 0.3 * s, t);
+    vec2 at = vec2(0.0, headY()) + vec2(sin(angle) * r, cos(angle) * r * 0.92 - 0.01);
+    float shown = smoothstep(t, t + 0.15, full * 1.2 - h * 0.2) * step(0.01, B_HALO);
+    return vec3(shape(at + flow * 0.4, z, 0.0), 0.45 * shown * (1.0 - smoothstep(0.6, 1.0, t)));
+  }
+  float shown = smoothstep(t, t + 0.12, (asc - delay) / (1.0 - delay) * 1.15);
+  vec2 at = bezier(a, b, c, d, t);
+  return vec3(shape(vec2(at.x + flow * (side + 0.4), at.y), z * t, armWeight), light * shown);
+}
+`;
+
+// Body shape controls (Studio + preset "body" group): key, label, min, max, default.
+// Same limits and defaults as jarvis_agent/domain/avatar_preset.py (the server clamps).
+export const BODY_GROUPS = [
+  { title: "Proporções", fields: [
+    ["height", "Altura", 0.8, 1.2, 1], ["width", "Largura", 0.8, 1.35, 1],
+    ["shoulders", "Ombros", 0.75, 1.4, 1], ["neck", "Pescoço", 0.3, 2.5, 1],
+    ["head", "Tamanho da cabeça", 0.5, 2, 1], ["waist", "Cintura", 0.4, 2.5, 1],
+  ] },
+  { title: "Braços", fields: [
+    ["armLength", "Comprimento", 0.4, 1.5, 1], ["armSpread", "Abertura", 0, 2, 1], ["armCurve", "Curva", 0, 2, 1],
+  ] },
+  { title: "Rastro e halo", fields: [
+    ["trailLength", "Comprimento do rastro", 0.5, 1.2, 1], ["trailTwist", "Torção do rastro", 0, 3, 1],
+    ["halo", "Tamanho do halo", 0, 2, 1],
+  ] },
+  { title: "Fios", fields: [["density", "Densidade de fios", 0.3, 1.5, 1], ["thickness", "Espessura dos fios", 0.4, 2.5, 1]] },
+];
+export const BODY_REGIONS = [["head", "Cabeça e halo"], ["shoulders", "Ombros e braços"], ["chest", "Peito"], ["waist", "Cintura"], ["trail", "Rastro"]];
+export const REGION_FIELDS = [["stretch", "Esticar", -0.6, 0.6, 0], ["squeeze", "Apertar", -0.6, 0.6, 0], ["twist", "Torcer", -1, 1, 0], ["inflate", "Inflar", -0.6, 0.6, 0]];
+const BODY_DEFAULTS = Object.fromEntries(BODY_GROUPS.flatMap((group) => group.fields.map((field) => [field[0], field[4]])));
+
+/** Feeds the preset's body group to a program that includes FIGURE. */
+function bodyUniforms(gl, u, body = {}) {
+  const v = (key) => body[key] ?? BODY_DEFAULTS[key];
+  gl.uniform4f(u.uBody0, v("height"), v("width"), v("shoulders"), v("neck"));
+  gl.uniform4f(u.uBody1, v("head"), v("armLength"), v("armSpread"), v("armCurve"));
+  gl.uniform4f(u.uBody2, v("waist"), v("trailLength"), v("trailTwist"), v("halo"));
+  const regions = BODY_REGIONS.flatMap(([region]) => REGION_FIELDS.map(([key]) => body.regions?.[region]?.[key] ?? 0));
+  gl.uniform4fv(u["uRegion[0]"], regions);
+}
 
 const VERTEX = `#version 300 es
 void main() {
@@ -105,72 +244,34 @@ vec3 normalAt(vec3 p) {
                    k.yxy * map(p + k.yxy * e) + k.xxx * map(p + k.xxx * e));
 }
 float gridLine(float x, float width) { return 1.0 - smoothstep(0.0, width, 0.5 - abs(fract(x) - 0.5)); }
-float sdSegment(vec2 p, vec2 a, vec2 b) {
-  vec2 pa = p - a, ba = b - a;
-  return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0));
-}
-float sdTrapezoid(vec2 p, float r1, float r2, float he) {  // r1 bottom, r2 top half widths
-  vec2 k1 = vec2(r2, he), k2 = vec2(r2 - r1, 2.0 * he);
-  p.x = abs(p.x);
-  vec2 ca = vec2(p.x - min(p.x, (p.y < 0.0) ? r1 : r2), abs(p.y) - he);
-  vec2 cb = p - k1 + k2 * clamp(dot(k1 - p, k2) / dot(k2, k2), 0.0, 1.0);
-  float s = (cb.x < 0.0 && ca.y < 0.0) ? -1.0 : 1.0;
-  return s * sqrt(min(dot(ca, ca), dot(cb, cb)));
-}
-float smin(float a, float b, float k) {
-  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
-  return mix(b, a, h) - k * h * (1.0 - h);
-}
+${FIGURE}
 
-// The ascended form: an abstract upper body of light around the core (the core is its
-// heart), drawn in screen space. Head, neck, shoulders and a torso that dissolves below.
-const vec2 HEAD = vec2(0.0, 0.285);
-float figure(vec2 p) {
-  float head = length(p - HEAD) - 0.072;
-  float neck = sdSegment(p, vec2(0.0, 0.22), vec2(0.0, 0.15)) - 0.028;
-  float shoulders = sdSegment(p, vec2(-0.2, 0.12), vec2(0.2, 0.12)) - 0.035;
-  float torso = sdTrapezoid(p - vec2(0.0, -0.17), 0.1, 0.2, 0.3);
-  return smin(smin(smin(torso, shoulders, 0.09), neck, 0.04), head, 0.03);
-}
-vec3 ascension(vec2 uv, float e2, float e3) {
-  vec2 p = uv / (uZoom * (1.18 + 0.08 * e3));
-  // The figure forms from the bottom up as the form rises, and undoes top-down.
-  float reveal = smoothstep(-0.06, 0.06, mix(-0.5, 0.45, e2) - p.y) * e2;
-  float d = figure(p);
-  float edge = exp(-abs(d) * 90.0) + exp(-abs(d) * 18.0) * 0.25;
-  float inside = 1.0 - smoothstep(-0.01, 0.01, d);
-  float flow = fbm(vec3(p * 7.0 + vec2(0.0, -uPhase * 0.35), uPhase * 0.1));
-  float dissolve = smoothstep(-0.44, -0.1, p.y);
-  vec2 q = vec2(abs(p.x), p.y);
-  // Arms as two arcs of light that hang from the shoulders and curve around the core.
-  vec2 armCenter = vec2(0.1, -0.04);
-  float armAngle = atan(q.y - armCenter.y, q.x - armCenter.x);
-  float arm = abs(length(q - armCenter) - 0.2);
-  float armSpan = smoothstep(-1.25, -0.95, armAngle) * (1.0 - smoothstep(0.75, 0.95, armAngle));
-  float arms = (exp(-arm * 120.0) * 0.8 + exp(-arm * 25.0) * 0.15) * armSpan;
-  float hr = length(p - HEAD);
-  float haloR = 0.12 + 0.04 * e3;
-  float halo = (exp(-abs(hr - haloR) * 140.0) * (0.6 + 0.4 * e3) + exp(-abs(hr - haloR) * 30.0) * 0.15)
-             * smoothstep(0.55, 1.0, e2);
-  vec3 col = (uC1 * edge * 1.1 + mix(uC2, uC1, flow) * inside * (0.12 + 0.25 * flow) + uC3 * arms) * dissolve
-           + uC3 * halo;
-  col *= reveal * (1.0 + uAmp * 0.8);
-  if (e3 > 0.0) {  // full presence: wing arcs and rays of light from the head
-    float wings = 0.0;
-    for (int i = 0; i < 3; i++) {
-      float fi = float(i);
-      vec2 c = vec2(0.04, 0.02 - fi * 0.03);
-      float a = atan(q.y - c.y, q.x - c.x);
-      float arc = exp(-abs(length(q - c) - (0.36 + fi * 0.09)) * 160.0);
-      float span = smoothstep(-0.35, -0.1, a) * (1.0 - smoothstep(1.15 - fi * 0.15, 1.35 - fi * 0.15, a));
-      wings += arc * span * (0.55 + 0.45 * sin(a * 40.0 - uPhase * 1.5 + fi));
-    }
-    vec2 h = p - HEAD;
-    float rays = pow(abs(sin(atan(h.y, h.x) * 9.0 + uPhase * 0.2)), 24.0) * exp(-length(h) * 3.0)
-               * smoothstep(0.12, 0.2, length(h));
-    col += (uC1 * wings * 0.9 + uC3 * rays * 0.35) * e3 * (1.0 + uAmp * 0.6);
+// The ascended form, the parts this pass draws: the head orb, the glow on the floor under
+// the trail and a barely-there grid. The body itself is the strand pass. Returns the light
+// (rgb) and roughly how much body covers the pixel (a), so orbits can pass behind it.
+vec4 ascension(vec2 uv, float e2, float e3) {
+  vec2 p = uv / (uZoom * FIGURE_SCALE);
+  vec3 edgeCol = mix(uC1, uC3, 0.3);
+  vec3 hot = mix(uC3, vec3(1.0), 0.6);
+  // Head: a small bright orb, white at its center, with a soft green-cyan glow.
+  vec2 hp = p - headCenter();
+  float hr = length(hp) / (headRadius() * (1.0 + uRegion[0].w * 0.8));
+  float hz = sqrt(max(1.0 - hr * hr, 0.0));
+  float headIn = 1.0 - smoothstep(0.85, 1.1, hr);
+  vec3 head = (hot * (0.15 + 0.85 * pow(hz, 4.0)) + edgeCol * pow(1.0 - hz, 2.0) * 0.6) * headIn
+            + edgeCol * exp(-max(hr - 1.0, 0.0) * 1.6) * 0.22 * (1.0 - headIn);
+  // A pool of light where the trail meets the floor, like a reflection.
+  vec2 f = (p - trailEnd()) * vec2(1.0, 6.0);
+  float pool = exp(-length(f) * 9.0) * 0.5 + exp(-length(f) * 3.0) * 0.08;
+  vec3 col = head * smoothstep(0.2, 0.7, e2) + edgeCol * pool * smoothstep(0.5, 1.0, e2) * (0.6 + 0.4 * e3);
+  if (e3 > 0.0 && uv.y < -0.3) {
+    float far = 0.32 / (-uv.y);
+    vec2 g = vec2(uv.x * far, far + uPhase * 0.05);
+    col += uC1 * max(gridLine(g.x * 3.0, 0.02), gridLine(g.y * 3.0, 0.02)) * 0.04 * e3 * exp(-far * 0.5);
   }
-  return col;
+  float body = (1.0 - smoothstep(-0.03, 0.03, abs(p.x) - bodyWidth(p.y))) * smoothstep(trailEnd().y, 0.0, p.y)
+             * step(p.y, 0.22);
+  return vec4(col * (1.0 + uAmp * 0.6), body * e2);
 }
 
 vec3 background(vec2 uv) {
@@ -304,16 +405,20 @@ void main() {
     col = mix(col, surface.rgb, surface.a);
   }
 
-  float halo = exp(-max(closest - R, 0.0) * 6.0 / (0.25 + uBloom)) * 0.5 * uBloom * uGlow;
-  col += mix(uC1, uC2, 0.3) * halo * (uFamily == 2 ? 1.4 : 1.0);
-
   float e1 = clamp(uForm, 0.0, 1.0), e2 = clamp(uForm - 1.0, 0.0, 1.0), e3 = clamp(uForm - 2.0, 0.0, 1.0);
-  if (e2 > 0.0) col += ascension(uv, e2, e3) * uBright;
+  // Bloom stays controlled as the figure grows; the core gets a near-white heart instead.
+  float halo = exp(-max(closest - R, 0.0) * 6.0 / (0.25 + uBloom)) * 0.5 * uBloom * uGlow * (1.0 - 0.45 * e2);
+  col += mix(uC1, uC2, 0.3) * halo * (uFamily == 2 ? 1.4 : 1.0);
+  col += mix(uC3, vec3(1.0), 0.65) * exp(-closest / R * 6.0) * 0.35 * e2 * uGlow * uBright;
+
+  vec4 figure = e2 > 0.0 ? ascension(uv, e2, e3) : vec4(0.0);
+  col += figure.rgb * uBright;
 
   // Shells: glassy spheres around the core; the expanded form adds two and pulls them apart.
+  // Ascended, they fade back to faint glass so the chest never reads as a speaker cone.
   for (int i = 0; i < 3; i++) {
     float fi = float(i);
-    float amount = i < uShells ? 1.0 : (i < 2 ? e1 : 0.0);
+    float amount = (i < uShells ? 1.0 : (i < 2 ? e1 : 0.0)) * (1.0 - 0.5 * e2);
     float Rs = R * (1.14 + 0.05 * e1 + (0.1 + 0.06 * e1) * fi);
     if (amount <= 0.0 || closest >= Rs) continue;
     vec3 n = normalize(ro + rd * (b - sqrt(Rs * Rs - closest * closest)));
@@ -322,17 +427,25 @@ void main() {
     col += mix(uC1, uC3, 0.4) * (rim * 0.4 + bands * 0.05) * amount * uBright * (1.0 + uAmp * 0.5);
   }
 
-  // Orbiting nodes: they ignite one by one as the form expands, then circle the figure.
-  if (e1 > 0.0) {
-    vec2 radii = vec2(0.52, 0.14) * mix(1.0, 1.3, e2) * uZoom;
-    float orbit = exp(-abs(length(uv / radii) - 1.0) * 60.0) * 0.12 * e1;
+  // Orbits with nodes: the chest orbit ignites node by node as the form expands; full
+  // presence adds a second one at the waist. Their far half passes behind the body.
+  for (int j = 0; j < 2; j++) {
+    float on = j == 0 ? e1 : e3;
+    if (on <= 0.0) continue;
+    vec2 center = vec2(0.0, j == 0 ? 0.0 : -0.21) * uZoom;
+    vec2 radii = (j == 0 ? vec2(0.52, 0.14) * mix(1.0, 0.88, e2) : vec2(0.37, 0.075)) * uZoom;
+    vec2 e = (uv - center) / radii;
+    float hidden = 1.0 - 0.7 * figure.a;
+    float orbit = exp(-abs(length(e) - 1.0) * 60.0) * 0.12 * on * (e.y > 0.0 ? 0.35 * hidden : 1.0);
+    int count = j == 0 ? 8 : 5;
     float nodes = 0.0;
     for (int i = 0; i < 8; i++) {
+      if (i >= count) break;
       float fi = float(i);
-      float a = fi * 0.7853982 + uPhase * 0.25;
-      vec2 at = vec2(cos(a), sin(a)) * radii;
-      float behind = sin(a) > 0.0 && length(at) < R * 0.6 ? 0.25 : 1.0;
-      nodes += exp(-length(uv - at) * 110.0) * smoothstep(fi * 0.075, fi * 0.075 + 0.4, e1) * behind;
+      float a = fi * 2.0 * PI / float(count) + uPhase * (j == 0 ? 0.25 : -0.18);
+      vec2 at = center + vec2(cos(a), sin(a)) * radii;
+      float behind = sin(a) > 0.0 ? (length(at) < R * 0.6 ? 0.25 : 0.6 * hidden) : 1.0;
+      nodes += exp(-length(uv - at) * 110.0) * smoothstep(fi * 0.075, fi * 0.075 + 0.4, on) * behind;
     }
     col += (uC1 * orbit + uC3 * nodes * 1.6) * uBright;
   }
@@ -348,8 +461,9 @@ void main() {
     float t = -dot(ro, axis) / denom;
     if (t <= 0.0) continue;
     vec3 hp = ro + rd * t;
-    // The expanded form unlocks the rings outward; ascended, they circle the whole figure.
-    float ringR = R * (1.45 + 0.24 * fi) * (1.0 + uRingBoost * 0.06 + uAmp * 0.05) * (1.0 + 0.25 * e1 + 0.9 * e2);
+    // The expanded form unlocks the rings outward; ascended, they stay tilted around the
+    // chest core instead of framing the figure (a big outer ring reads as an icon).
+    float ringR = R * (1.45 + 0.24 * fi) * (1.0 + uRingBoost * 0.06 + uAmp * 0.05) * (1.0 + 0.25 * e1 + 0.35 * e2);
     float r = length(hp);
     vec3 side = normalize(cross(axis, vec3(0.0, 0.0, 1.0) + vec3(0.001)));
     vec3 up = cross(axis, side);
@@ -358,7 +472,16 @@ void main() {
     // Only the thin line is dashed: a dashed soft glow shows as hard-edged blocks.
     float ring = exp(-abs(r - ringR) * 110.0) * mix(0.35, 1.0, dash) + exp(-abs(r - ringR) * 20.0) * 0.12;
     if (t > hitT) ring *= 0.15 * (1.0 - surface.a);
-    col += mix(uC1, uC3, 0.35) * ring * (0.55 + uRingBoost * 0.9) * uBright;
+    col += mix(uC1, uC3, 0.35) * ring * (0.55 + uRingBoost * 0.9) * (1.0 - 0.3 * e2) * uBright;
+    // Ascended, small spheres ride the tilted rings, passing in front of and behind the core.
+    for (int k = 0; k < 2; k++) {
+      if (e2 <= 0.0) break;
+      float a = float(k) * PI + fi * 0.9 - uRingSpin * (1.0 + fi * 0.4) * (mod(fi, 2.0) < 1.0 ? 1.0 : -1.0);
+      vec3 at = (side * cos(a) + up * sin(a)) * ringR;
+      vec2 seen = uZoom * 1.8 * at.xy / (3.0 - at.z);
+      float hiddenByCore = at.z < 0.0 && length(at.xy) < R ? 0.15 : 1.0;
+      col += uC3 * exp(-length(uv - seen) * 150.0) * 1.3 * e2 * hiddenByCore * uBright;
+    }
   }
 
   float luma = dot(col, vec3(0.299, 0.587, 0.114));
@@ -369,10 +492,30 @@ void main() {
 }`;
 
 const PARTICLE_VERTEX = `#version 300 es
-uniform float uCount, uRadius, uPhase, uAmp, uDeform, uAspect, uZoom, uPointPx, uSurface, uSpin, uRise;
+uniform float uCount, uRadius, uPhase, uAmp, uDeform, uAspect, uZoom, uPointPx, uSurface, uSpin;
+uniform float uAsc, uFull, uFig, uStrands;  // ascended 0..1, full presence 0..1, figure scale
 uniform mat3 uRot;
 out float vLight;
+${FIGURE}
 mat3 turnY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c); }
+// Where free particle h sits on the ascended figure (xy, figure space) and how bright it
+// is there (z); z < 0 keeps it orbiting the core.
+vec3 figurePoint(float h) {
+  float k = fract(h * 5.13 + 0.37), u = fract(h * 91.7), v = fract(h * 13.31);
+  if (k < 0.22) {  // the trail dissolving into particles that drift down to the floor glow
+    float t = fract(u + uPhase * 0.03);
+    float y = mix(-0.12, FLOOR_Y * B_TRAIL_LEN, t);
+    float x = (v * 2.0 - 1.0) * (0.03 + 0.09 * t) * (1.0 + 1.5 * uFull * step(0.6, fract(h * 17.0)));
+    return vec3(shape(vec2(x, y), 0.0, 0.0), sin(t * 3.1416) * 0.9 * smoothstep(0.0, 0.5, uAsc));
+  }
+  if (k < 0.85) {  // riding along a strand, toward its end
+    float strand = (floor(v * uStrands) + 0.5) / uStrands;
+    float t = fract(u + uPhase * 0.04 * (0.5 + h));
+    vec3 at = strandPath(strand, t, uAsc, uFull, uPhase);
+    return vec3(at.xy, at.z * 1.1);
+  }
+  return vec3(0.0, 0.0, -1.0);
+}
 void main() {
   float i = float(gl_VertexID);
   float k = (i + 0.5) / uCount;
@@ -385,14 +528,25 @@ void main() {
                + uAmp * 0.14 * sin(h * 40.0 + uPhase * 3.0);
   p *= uRadius * (shell + wobble);
   p = uSurface > 0.5 ? transpose(uRot) * p : turnY(uSpin * (0.35 + h * 0.6)) * p;
-  // Ascending, the free particles drift upward in a slow column of light.
-  if (uSurface < 0.5) p.y += uRise * (fract(h * 7.31 + uPhase * 0.06) - 0.35) * 1.1;
   vec3 c = p - vec3(0.0, 0.0, 3.0);
   vec2 screen = 1.8 * uZoom * c.xy / (-c.z);
-  gl_Position = vec4(screen.x * 2.0 / uAspect, screen.y * 2.0, 0.0, 1.0);
-  gl_PointSize = uPointPx * (3.0 / -c.z) * (0.55 + h * 0.9);
+  float size = uPointPx * (3.0 / -c.z) * (0.55 + h * 0.9);
   float behind = (p.z < 0.0 && length(p.xy) < uRadius * 0.98) ? 0.2 : 1.0;
-  vLight = behind * (0.45 + 0.55 * sin(uPhase * 2.0 + h * 30.0) * 0.5 + 0.5) * (uSurface > 0.5 ? 1.0 : 0.55);
+  float light = behind * (0.45 + 0.55 * sin(uPhase * 2.0 + h * 30.0) * 0.5 + 0.5) * (uSurface > 0.5 ? 1.0 : 0.55);
+  // Ascending, most free particles leave the core one by one to trace the silhouette
+  // (before the volume fills it); descending, they fly back.
+  if (uAsc > 0.0) {
+    vec3 f = figurePoint(h);
+    if (f.z >= 0.0) {
+      float m = smoothstep(0.0, 0.3, uAsc - fract(h * 3.7) * 0.45);
+      screen = mix(screen, f.xy * uFig * FIGURE_SCALE, m);
+      light = mix(light, f.z, m);
+      size *= 1.0 - 0.25 * m;
+    }
+  }
+  gl_Position = vec4(screen.x * 2.0 / uAspect, screen.y * 2.0, 0.0, 1.0);
+  gl_PointSize = size;
+  vLight = light;
 }`;
 
 const PARTICLE_FRAGMENT = `#version 300 es
@@ -404,6 +558,54 @@ void main() {
   float d = length(gl_PointCoord - 0.5);
   float a = smoothstep(0.5, 0.0, d) * vLight;
   outColor = vec4(uColor * a, a);
+}`;
+
+// The ascended body: each strand is a ribbon of SEGMENTS quads following strandPath,
+// drawn additively with a soft falloff across it and beads of light running along it.
+const STRAND_SEGMENTS = 64;
+const STRAND_VERTEX = `#version 300 es
+uniform float uStrands, uPhase, uAspect, uFig, uAsc, uFull, uAmp, uCore, uThick;
+out float vAcross, vLight, vT, vH;
+${FIGURE}
+const float SEGMENTS = ${STRAND_SEGMENTS}.0;
+void main() {
+  int id = gl_VertexID;
+  int per = ${STRAND_SEGMENTS * 6};
+  float strand = float(id / per);
+  int local = id - (id / per) * per;
+  int corner = local - (local / 6) * 6;
+  float along = (corner == 2 || corner == 3 || corner == 5) ? 1.0 : 0.0;
+  float across = (corner == 1 || corner == 4 || corner == 5) ? 1.0 : -1.0;
+  float u = (strand + 0.5) / uStrands;
+  float t = (float(local / 6) + along) / SEGMENTS;
+  vec3 at = strandPath(u, t, uAsc, uFull, uPhase);
+  vec2 dir = strandPath(u, t + 0.01, uAsc, uFull, uPhase).xy - strandPath(u, t - 0.01, uAsc, uFull, uPhase).xy;
+  dir = normalize(dir + vec2(0.0, 1e-5));
+  float h = strandHash(u);
+  float width = (0.003 + 0.006 * fract(h * 7.7)) * (1.0 + uAmp * 0.4) * uThick;
+  vec2 pos = (at.xy + vec2(-dir.y, dir.x) * across * width) * uFig * FIGURE_SCALE;
+  gl_Position = vec4(pos.x * 2.0 / uAspect, pos.y * 2.0, 0.0, 1.0);
+  vAcross = across;
+  // Strands crossing the heart fade there, so the core stays readable through the body.
+  vLight = at.z * (0.55 + 0.45 * fract(h * 3.1)) * mix(0.25, 1.0, smoothstep(uCore, uCore * 1.7, length(at.xy)));
+  vT = t;
+  vH = h;
+}`;
+
+const STRAND_FRAGMENT = `#version 300 es
+precision highp float;
+uniform vec3 uC1, uC3;
+uniform float uPhase, uBright;
+in float vAcross, vLight, vT, vH;
+out vec4 outColor;
+void main() {
+  float x = vAcross * vAcross;
+  float core = exp(-x * 30.0);
+  float glow = exp(-x * 3.0) * 0.05;
+  float bead = pow(0.5 + 0.5 * sin(vT * 50.0 - uPhase * (2.0 + vH * 2.0) + vH * 40.0), 40.0);
+  vec3 tint = mix(uC1, mix(uC1, uC3, 0.6), fract(vH * 3.3));
+  float a = (core * 0.2 + glow + bead * core * 0.9) * vLight * uBright;
+  outColor = vec4(tint * a + vec3(bead * core * 0.25 * vLight), a);
 }`;
 
 function hexToRgb(hex) {
@@ -484,6 +686,7 @@ export class OrbRenderer {
     try {
       this.orb = link(gl, VERTEX, FRAGMENT);
       this.points = link(gl, PARTICLE_VERTEX, PARTICLE_FRAGMENT);
+      this.strands = link(gl, STRAND_VERTEX, STRAND_FRAGMENT);
     } catch (error) {
       this.onFailure(String(error));
       return;
@@ -674,7 +877,9 @@ export class OrbRenderer {
     // The core makes room as the form grows; ascended, it is the figure's heart.
     const expanded = Math.min(Math.max(this.form, 0), 1);
     const ascended = Math.min(Math.max(this.form - 1, 0), 1);
-    const size = c.size * (1 - 0.2 * expanded) * (1 - 0.55 * ascended);
+    const full = Math.min(Math.max(this.form - 2, 0), 1);
+    // Ascended, the core shrinks to a heart that fits inside the chest, between the shoulders.
+    const size = c.size * (1 - 0.2 * expanded) * (1 - 0.5 * ascended);
 
     const orb = this.orb;
     gl.useProgram(orb.program);
@@ -710,7 +915,33 @@ export class OrbRenderer {
     gl.uniform1f(u.uRingSpin, this.ringSpin);
     gl.uniform1f(u.uRingBoost, c.ringBoost);
     gl.uniformMatrix3fv(u.uRot, false, rot);
+    bodyUniforms(gl, u, p.body);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // The ascended body: fewer strands when auto-reduce steps in.
+    const body = p.body || {};
+    const strands = Math.round(quality.strands * (body.density ?? 1) * 0.75 ** this.reduce);
+    if (ascended > 0) {
+      const st = this.strands;
+      gl.useProgram(st.program);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      const s = st.uniforms;
+      gl.uniform1f(s.uStrands, strands);
+      gl.uniform1f(s.uPhase, this.phase);
+      gl.uniform1f(s.uAspect, this.canvas.width / this.canvas.height);
+      gl.uniform1f(s.uFig, c.zoom);
+      gl.uniform1f(s.uAsc, ascended);
+      gl.uniform1f(s.uFull, full);
+      gl.uniform1f(s.uAmp, c.amp);
+      gl.uniform1f(s.uThick, body.thickness ?? 1);
+      bodyUniforms(gl, s, body);
+      gl.uniform1f(s.uCore, (0.6 * size * 0.6) / 1.08);
+      gl.uniform1f(s.uBright, c.bright * (1 - c.dim));
+      gl.uniform3fv(s.uC1, primary);
+      gl.uniform3fv(s.uC3, accent);
+      gl.drawArrays(gl.TRIANGLES, 0, strands * STRAND_SEGMENTS * 6);
+    }
 
     const surface = p.family === "particles";
     const count = Math.round((surface ? Math.max(p.look.particles, 1500) : p.look.particles) * 0.5 ** this.reduce);
@@ -722,7 +953,11 @@ export class OrbRenderer {
       const v = pts.uniforms;
       gl.uniform1f(v.uCount, count);
       gl.uniform1f(v.uRadius, size * 0.6 * (1 + 0.07 * c.amp));
-      gl.uniform1f(v.uRise, ascended);
+      gl.uniform1f(v.uAsc, ascended);
+      gl.uniform1f(v.uFull, full);
+      gl.uniform1f(v.uFig, c.zoom);
+      gl.uniform1f(v.uStrands, strands);
+      bodyUniforms(gl, v, body);
       gl.uniform1f(v.uPhase, this.phase);
       gl.uniform1f(v.uAmp, c.amp);
       gl.uniform1f(v.uDeform, c.deform);

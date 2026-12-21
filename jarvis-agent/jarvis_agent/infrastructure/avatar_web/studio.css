@@ -106,3 +106,7 @@ dialog menu { display: flex; justify-content: flex-end; gap: 8px; padding: 0; ma
 .toast.bad { border-color: var(--bad); }
 /* Classes that set display must not beat the hidden attribute. */
 [hidden] { display: none !important; }
+/* Per-group "Restaurar padrão" in the Body section: secondary, never competing with sliders. */
+.reset { justify-self: start; background: transparent; font-size: 0.85em; }
+details details summary { padding: 10px 0; font-weight: 500; }
+details details .group { padding: 2px 0 12px; }
