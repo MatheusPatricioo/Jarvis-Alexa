@@ -2,9 +2,30 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from jarvis_agent.domain.complexity_rule import ComplexityRule
+
 
 class ConfigError(ValueError):
     pass
+
+
+MODEL_NAMES = ("local", "claude_code")
+
+
+@dataclass(frozen=True)
+class AiSettings:
+    """Which AI models answer free text and Pilot, and in which order."""
+
+    ollama_url: str
+    local_model: str
+    ollama_executable: Path | None
+    """When set, Jarvis starts `ollama serve` itself if it is not running."""
+    ollama_data_directory: Path | None
+    claude_code_executable: str
+    claude_code_model: str | None
+    simple_order: tuple[str, ...]
+    complex_order: tuple[str, ...]
+    complexity: ComplexityRule
 
 
 @dataclass(frozen=True)
@@ -19,15 +40,17 @@ class AgentConfig:
     routines_file: Path
     log_directory: Path
     projects_root: Path
-    anthropic_api_key: str | None
-    claude_fast_model: str
-    claude_strong_model: str
+    ai: AiSettings
 
 
 DEFAULT_PROJECTS_ROOT = "D:/dev/jarvis-projects"
-# Fast and cheap model first; the strong one only for complex phrases.
-DEFAULT_CLAUDE_FAST_MODEL = "claude-haiku-5-5"
-DEFAULT_CLAUDE_STRONG_MODEL = "claude-opus-5-5"
+DEFAULT_LOCAL_MODEL = "qwen3:8b"
+# Local GPU first; Claude Code (the owner's subscription) first only for complex requests.
+DEFAULT_SIMPLE_ORDER = "local,claude_code"
+DEFAULT_COMPLEX_ORDER = "claude_code,local"
+# Starting point, not a measured value: tune it in .env after a few days of use.
+DEFAULT_COMPLEX_MIN_WORDS = "20"
+DEFAULT_COMPLEX_KEYWORDS = "passo a passo,em seguida,depois disso"
 
 REQUIRED_VARIABLES = (
     "MQTT_HOST",
@@ -37,6 +60,44 @@ REQUIRED_VARIABLES = (
     "ROUTINES_FILE",
     "LOG_DIRECTORY",
 )
+
+
+def _names(raw: str) -> tuple[str, ...]:
+    return tuple(name.strip() for name in raw.split(",") if name.strip())
+
+
+def _model_order(environment: Mapping[str, str], variable: str, default: str) -> tuple[str, ...]:
+    order = _names(environment.get(variable) or default)
+    unknown = [name for name in order if name not in MODEL_NAMES]
+    if unknown or not order:
+        raise ConfigError(f"{variable} takes {' and/or '.join(MODEL_NAMES)}, comma separated")
+    return order
+
+
+def load_ai_settings(environment: Mapping[str, str]) -> AiSettings:
+    ollama_url = environment.get("OLLAMA_URL") or "http://127.0.0.1:11434"
+    if not ollama_url.startswith(("http://", "https://")):
+        raise ConfigError("OLLAMA_URL must start with http:// or https://")
+    min_words = environment.get("AI_COMPLEX_MIN_WORDS") or DEFAULT_COMPLEX_MIN_WORDS
+    if not min_words.isdigit():
+        raise ConfigError("AI_COMPLEX_MIN_WORDS must be a whole number (0 turns it off)")
+    ollama_executable = environment.get("OLLAMA_EXECUTABLE")
+    ollama_data = environment.get("OLLAMA_DATA_DIRECTORY")
+    return AiSettings(
+        ollama_url=ollama_url,
+        local_model=environment.get("LOCAL_MODEL") or DEFAULT_LOCAL_MODEL,
+        ollama_executable=Path(ollama_executable) if ollama_executable else None,
+        ollama_data_directory=Path(ollama_data) if ollama_data else None,
+        claude_code_executable=environment.get("CLAUDE_CODE_EXECUTABLE") or "claude",
+        claude_code_model=environment.get("CLAUDE_CODE_MODEL") or None,
+        simple_order=_model_order(environment, "AI_SIMPLE_ORDER", DEFAULT_SIMPLE_ORDER),
+        complex_order=_model_order(environment, "AI_COMPLEX_ORDER", DEFAULT_COMPLEX_ORDER),
+        complexity=ComplexityRule(
+            complex_tasks=frozenset(_names(environment.get("AI_COMPLEX_TASKS", ""))),
+            min_words=int(min_words),
+            keywords=_names(environment.get("AI_COMPLEX_KEYWORDS", DEFAULT_COMPLEX_KEYWORDS)),
+        ),
+    )
 
 
 def load_config(environment: Mapping[str, str]) -> AgentConfig:
@@ -55,7 +116,5 @@ def load_config(environment: Mapping[str, str]) -> AgentConfig:
         routines_file=Path(environment["ROUTINES_FILE"]),
         log_directory=Path(environment["LOG_DIRECTORY"]),
         projects_root=Path(environment.get("PROJECTS_ROOT", DEFAULT_PROJECTS_ROOT)),
-        anthropic_api_key=environment.get("ANTHROPIC_API_KEY") or None,
-        claude_fast_model=environment.get("CLAUDE_FAST_MODEL", DEFAULT_CLAUDE_FAST_MODEL),
-        claude_strong_model=environment.get("CLAUDE_STRONG_MODEL", DEFAULT_CLAUDE_STRONG_MODEL),
+        ai=load_ai_settings(environment),
     )

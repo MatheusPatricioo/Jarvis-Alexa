@@ -3,9 +3,7 @@
 import logging
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Protocol, cast
-
-from anthropic import Anthropic
+from typing import Protocol
 
 from jarvis_agent.application.action_registry import ActionRegistry
 from jarvis_agent.application.actions.create_project import CreateProjectAction
@@ -14,13 +12,17 @@ from jarvis_agent.application.actions.lock_computer import LockComputerAction
 from jarvis_agent.application.actions.open_app import OpenAppAction
 from jarvis_agent.application.actions.open_url import OpenUrlAction
 from jarvis_agent.application.actions.run_routine import RunRoutineAction
-from jarvis_agent.application.escalating_action_planner import EscalatingActionPlanner
+from jarvis_agent.application.model_router import ModelRouter
+from jarvis_agent.application.ports import TextModel
 from jarvis_agent.domain.action import Action
-from jarvis_agent.infrastructure.claude_action_planner import ClaudeActionPlanner, ClaudeMessages
-from jarvis_agent.infrastructure.claude_tools import ESCALATE_TOOL, build_action_tools
+from jarvis_agent.infrastructure.claude_code_model import ClaudeCodeModel
+from jarvis_agent.infrastructure.config import AiSettings
 from jarvis_agent.infrastructure.directory_project_workspace import DirectoryProjectWorkspace
 from jarvis_agent.infrastructure.json_app_catalog import JsonAppCatalog
 from jarvis_agent.infrastructure.json_routine_catalog import JsonRoutineCatalog
+from jarvis_agent.infrastructure.model_action_planner import ModelActionPlanner
+from jarvis_agent.infrastructure.ollama_model import OllamaModel
+from jarvis_agent.infrastructure.ollama_server import OllamaServer
 from jarvis_agent.infrastructure.subprocess_app_launcher import SubprocessAppLauncher
 from jarvis_agent.infrastructure.webbrowser_url_opener import WebbrowserUrlOpener
 from jarvis_agent.infrastructure.windows_screen_locker import WindowsScreenLocker
@@ -36,11 +38,7 @@ class ActionSettings(Protocol):
     @property
     def projects_root(self) -> Path: ...
     @property
-    def anthropic_api_key(self) -> str | None: ...
-    @property
-    def claude_fast_model(self) -> str: ...
-    @property
-    def claude_strong_model(self) -> str: ...
+    def ai(self) -> AiSettings: ...
 
 
 def configure_logging(log_directory: Path, file_name: str) -> None:
@@ -55,29 +53,19 @@ def configure_logging(log_directory: Path, file_name: str) -> None:
     )
 
 
-def build_free_text_action(
-    settings: ActionSettings, app_catalog: JsonAppCatalog, allowed_actions: list[Action]
-) -> FreeTextAction:
-    """Fast, cheap model first; the strong model only when the fast one escalates."""
-    client = Anthropic(api_key=settings.anthropic_api_key)
-    action_tools = build_action_tools(app_catalog.app_names())
-    fast_planner = ClaudeActionPlanner(
-        messages=cast(ClaudeMessages, client.messages),
-        model=settings.claude_fast_model,
-        tools=[*action_tools, ESCALATE_TOOL],
-        effort="low",
-    )
-    strong_planner = ClaudeActionPlanner(
-        messages=cast(ClaudeMessages, client.beta.messages),
-        model=settings.claude_strong_model,
-        tools=action_tools,
-        effort="medium",
-        # If the strong model declines, the API retries on a fallback model in the same call.
-        extra_params={"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"},
-    )
-    return FreeTextAction(
-        EscalatingActionPlanner(fast_planner, strong_planner), ActionRegistry(allowed_actions)
-    )
+def start_local_model(ai: AiSettings) -> None:
+    """Starts the portable Ollama if it is configured and not running yet."""
+    if ai.ollama_executable and ai.ollama_data_directory:
+        OllamaServer(ai.ollama_executable, ai.ollama_data_directory, ai.ollama_url).ensure_running()
+
+
+def build_model_router(ai: AiSettings) -> ModelRouter:
+    """Local model on the GPU and Claude Code, in the orders set in .env."""
+    models: dict[str, TextModel] = {
+        "local": OllamaModel(ai.ollama_url, ai.local_model),
+        "claude_code": ClaudeCodeModel(ai.claude_code_executable, ai.claude_code_model),
+    }
+    return ModelRouter(models, ai.simple_order, ai.complex_order, ai.complexity)
 
 
 def build_routine_actions(
@@ -104,11 +92,7 @@ def build_action_registry(
         LockComputerAction(WindowsScreenLocker()),
     ]
     routine_actions = build_routine_actions(settings, allowed_actions)
-    # Free-text phrases need Claude, so they are only accepted when a key is configured.
-    free_text_actions: list[Action] = []
-    if settings.anthropic_api_key:
-        free_text_actions.append(build_free_text_action(settings, app_catalog, allowed_actions))
-    registry = ActionRegistry(
-        [*allowed_actions, *routine_actions, *free_text_actions, *channel_actions]
-    )
+    planner = ModelActionPlanner(build_model_router(settings.ai), app_catalog.app_names())
+    free_text = FreeTextAction(planner, ActionRegistry(allowed_actions))
+    registry = ActionRegistry([*allowed_actions, *routine_actions, free_text, *channel_actions])
     return registry, app_catalog, [routine.name for routine in routine_actions]

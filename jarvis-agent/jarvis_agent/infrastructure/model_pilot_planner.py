@@ -1,12 +1,10 @@
 import re
 from collections.abc import Sequence
 
-from anthropic import APIError
-
-from jarvis_agent.domain.errors import PlannerUnavailableError
+from jarvis_agent.application.model_router import ModelRouter
 from jarvis_agent.domain.pilot import PilotStep, PilotStepKind, Screen
-from jarvis_agent.infrastructure.claude_action_planner import ClaudeMessages
 
+TASK = "pilot"
 MAX_CONTROLS = 150
 
 SYSTEM_PROMPT = """You drive one Windows PC for its owner, who speaks Brazilian Portuguese.
@@ -26,7 +24,7 @@ Write every step you can do on this screen. After a step that opens another wind
 page, stop: you will get the new screen. Write done only after you have seen the result.
 Never repeat a step that already worked. Never close, delete, buy or send anything the
 request did not ask for. Never type passwords or card numbers. If you cannot do it, say
-why and then done."""
+why and then done. If the request is too hard for you, reply only: escalate"""
 
 STEP_LINE = re.compile(
     r"^\s*(?P<kind>click|type|press|scroll|wait|say|done)\b\s*"
@@ -70,26 +68,18 @@ def describe_screen(request: str, screen: Screen, done: Sequence[str]) -> str:
     return "\n".join(lines)
 
 
-class ClaudePilotPlanner:
-    """Asks Claude for the next steps on the current screen."""
+class ModelPilotPlanner:
+    """Asks the routed models for the next steps on the current screen.
 
-    def __init__(self, messages: ClaudeMessages, model: str) -> None:
-        self._messages = messages
-        self._model = model
+    A reply with no valid step (or "escalate") goes to the next model.
+    """
+
+    def __init__(self, router: ModelRouter) -> None:
+        self._router = router
 
     def next_steps(self, request: str, screen: Screen, done: Sequence[str]) -> list[PilotStep]:
-        try:
-            response = self._messages.create(
-                model=self._model,
-                max_tokens=1024,
-                system=SYSTEM_PROMPT,
-                messages=[{"role": "user", "content": describe_screen(request, screen, done)}],
-            )
-        except APIError as error:
-            raise PlannerUnavailableError(f"{self._model}: {error}") from error
-        if response.stop_reason == "refusal":
-            return []
-        reply = "".join(
-            str(getattr(block, "text", "")) for block in response.content if block.type == "text"
+        prompt = describe_screen(request, screen, done)
+        steps = self._router.ask(
+            TASK, request, SYSTEM_PROMPT, prompt, lambda reply: parse_pilot_steps(reply) or None
         )
-        return parse_pilot_steps(reply)
+        return steps or []

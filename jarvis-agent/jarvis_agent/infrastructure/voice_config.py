@@ -3,10 +3,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from jarvis_agent.infrastructure.config import (
-    DEFAULT_CLAUDE_FAST_MODEL,
-    DEFAULT_CLAUDE_STRONG_MODEL,
     DEFAULT_PROJECTS_ROOT,
+    AiSettings,
     ConfigError,
+    load_ai_settings,
 )
 from jarvis_agent.infrastructure.windows_hotkey import parse_hotkey
 
@@ -24,9 +24,7 @@ class VoiceConfig:
     routines_file: Path
     log_directory: Path
     projects_root: Path
-    anthropic_api_key: str | None
-    claude_fast_model: str
-    claude_strong_model: str
+    ai: AiSettings
     wake_word: str
     whisper_model: str
     whisper_model_directory: Path
@@ -69,9 +67,7 @@ def load_voice_config(environment: Mapping[str, str]) -> VoiceConfig:
         routines_file=Path(environment["ROUTINES_FILE"]),
         log_directory=Path(environment["LOG_DIRECTORY"]),
         projects_root=Path(environment.get("PROJECTS_ROOT", DEFAULT_PROJECTS_ROOT)),
-        anthropic_api_key=environment.get("ANTHROPIC_API_KEY") or None,
-        claude_fast_model=environment.get("CLAUDE_FAST_MODEL", DEFAULT_CLAUDE_FAST_MODEL),
-        claude_strong_model=environment.get("CLAUDE_STRONG_MODEL", DEFAULT_CLAUDE_STRONG_MODEL),
+        ai=load_ai_settings(environment),
         wake_word=environment.get("VOICE_WAKE_WORD", "jarvis"),
         whisper_model=environment.get("WHISPER_MODEL", "large-v3-turbo"),
         whisper_model_directory=Path(environment["WHISPER_MODEL_DIRECTORY"]),

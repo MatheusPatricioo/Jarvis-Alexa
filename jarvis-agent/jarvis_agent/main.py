@@ -3,7 +3,7 @@ import os
 from dotenv import load_dotenv
 
 from jarvis_agent.application.process_command import ProcessCommandUseCase
-from jarvis_agent.composition import build_action_registry, configure_logging
+from jarvis_agent.composition import build_action_registry, configure_logging, start_local_model
 from jarvis_agent.infrastructure.config import load_config
 from jarvis_agent.infrastructure.json_command_parser import JsonCommandParser
 from jarvis_agent.infrastructure.logging_outcome_listener import LoggingOutcomeListener
@@ -16,6 +16,7 @@ def main() -> None:
     load_dotenv()
     config = load_config(os.environ)
     configure_logging(config.log_directory, "jarvis-agent.log")
+    start_local_model(config.ai)
 
     action_registry, _, _ = build_action_registry(config)
     mqtt_client = create_mqtt_client(config)

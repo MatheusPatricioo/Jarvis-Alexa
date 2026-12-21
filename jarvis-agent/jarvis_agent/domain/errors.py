@@ -23,4 +23,4 @@ class TranscriptionError(RuntimeError):
 
 
 class PlannerUnavailableError(RuntimeError):
-    """The model that plans free-text phrases could not answer (outage, network, quota)."""
+    """No AI model could answer (not running, timeout, network, quota)."""

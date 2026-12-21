@@ -1,6 +1,7 @@
 import unittest
 from pathlib import Path
 
+from jarvis_agent.domain.complexity_rule import ComplexityRule
 from jarvis_agent.infrastructure.config import ConfigError, load_config
 
 
@@ -41,25 +42,39 @@ class LoadConfigTest(unittest.TestCase):
         self.assertEqual("jarvis/pc/commands", config.commands_topic)
         self.assertEqual("jarvis/pc/events", config.events_topic)
 
-    def test_uses_fast_and_strong_claude_models_by_default(self) -> None:
-        config = load_config(self.environment)
+    def test_routes_local_model_first_and_claude_code_for_complex_by_default(self) -> None:
+        ai = load_config(self.environment).ai
 
-        self.assertEqual("claude-haiku-5-5", config.claude_fast_model)
-        self.assertEqual("claude-opus-5-5", config.claude_strong_model)
+        self.assertEqual(("local", "claude_code"), ai.simple_order)
+        self.assertEqual(("claude_code", "local"), ai.complex_order)
+        self.assertEqual("qwen3:8b", ai.local_model)
+        self.assertEqual("http://127.0.0.1:11434", ai.ollama_url)
+        self.assertIsNone(ai.ollama_executable)
 
-    def test_reads_claude_models_from_environment(self) -> None:
-        self.environment["CLAUDE_FAST_MODEL"] = "claude-sonnet-5-5"
-        self.environment["CLAUDE_STRONG_MODEL"] = "claude-fable-5-2"
+    def test_reads_model_order_and_complexity_from_environment(self) -> None:
+        self.environment["AI_SIMPLE_ORDER"] = "claude_code"
+        self.environment["AI_COMPLEX_TASKS"] = "pilot, free_text"
+        self.environment["AI_COMPLEX_MIN_WORDS"] = "0"
+        self.environment["AI_COMPLEX_KEYWORDS"] = "analisa"
 
-        config = load_config(self.environment)
+        ai = load_config(self.environment).ai
 
-        self.assertEqual("claude-sonnet-5-5", config.claude_fast_model)
-        self.assertEqual("claude-fable-5-2", config.claude_strong_model)
+        self.assertEqual(("claude_code",), ai.simple_order)
+        self.assertEqual(
+            ComplexityRule(frozenset({"pilot", "free_text"}), 0, ("analisa",)), ai.complexity
+        )
 
-    def test_leaves_free_text_off_without_anthropic_key(self) -> None:
-        config = load_config(self.environment)
+    def test_unknown_model_in_order_is_an_error(self) -> None:
+        self.environment["AI_COMPLEX_ORDER"] = "claude_code,gpt"
 
-        self.assertIsNone(config.anthropic_api_key)
+        with self.assertRaisesRegex(ConfigError, "AI_COMPLEX_ORDER"):
+            load_config(self.environment)
+
+    def test_non_http_ollama_url_is_an_error(self) -> None:
+        self.environment["OLLAMA_URL"] = "file:///C:/secrets"
+
+        with self.assertRaisesRegex(ConfigError, "OLLAMA_URL"):
+            load_config(self.environment)
 
     def test_keeps_projects_on_drive_d_by_default(self) -> None:
         config = load_config(self.environment)

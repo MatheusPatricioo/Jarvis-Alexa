@@ -58,6 +58,16 @@ class KnownCommandMatcher(Protocol):
         """Returns the command for a simple, known phrase, or None to ask the model."""
 
 
+class TextModel(Protocol):
+    """One AI model that answers a prompt with text (local GPU or Claude Code)."""
+
+    @property
+    def name(self) -> str: ...
+
+    def complete(self, system: str, prompt: str) -> str:
+        """Raises PlannerUnavailableError when the model cannot answer."""
+
+
 class ActionPlanner(Protocol):
     def plan(self, text: str) -> ActionPlan:
         """Raises PlannerUnavailableError when the model cannot be reached."""

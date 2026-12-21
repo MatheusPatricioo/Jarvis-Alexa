@@ -1,0 +1,78 @@
+"""Claude through the Claude Code CLI already signed in on this PC (`claude -p`).
+
+It uses the owner's subscription, so no API key. Tools and MCP servers are off: here the
+model only answers with text, and Jarvis decides what runs.
+"""
+
+import subprocess
+import sys
+from collections.abc import Callable, Sequence
+from typing import Any
+
+from jarvis_agent.domain.errors import PlannerUnavailableError
+
+# No console window flashing up from the tray app.
+NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+MAX_ERROR_CHARS = 300
+
+Run = Callable[..., "subprocess.CompletedProcess[str]"]
+
+
+class ClaudeCodeModel:
+    name = "claude_code"
+
+    def __init__(
+        self,
+        executable: str,
+        model: str | None = None,
+        timeout_s: float = 180.0,
+        run: Run = subprocess.run,
+    ) -> None:
+        self._executable = executable
+        self._model = model
+        self._timeout_s = timeout_s
+        self._run = run
+
+    def command(self, system: str) -> list[str]:
+        command = [
+            self._executable,
+            "-p",
+            "--output-format",
+            "text",
+            "--system-prompt",
+            system,
+            "--tools",
+            "",
+            "--strict-mcp-config",
+            "--disable-slash-commands",
+            "--no-session-persistence",
+        ]
+        if self._model:
+            command += ["--model", self._model]
+        return command
+
+    def complete(self, system: str, prompt: str) -> str:
+        return self.run_command(self.command(system), prompt)
+
+    def run_command(self, command: Sequence[str], prompt: str, **options: Any) -> str:
+        """The prompt goes on stdin, so its length and quotes never touch the command line."""
+        try:
+            result = self._run(
+                list(command),
+                input=prompt,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=self._timeout_s,
+                check=False,
+                creationflags=NO_WINDOW,
+                **options,
+            )
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise PlannerUnavailableError(f"claude code: {error}") from error
+        reply = (result.stdout or "").strip()
+        if result.returncode != 0 or not reply:
+            detail = (result.stderr or result.stdout or "").strip()[-MAX_ERROR_CHARS:]
+            raise PlannerUnavailableError(f"claude code exit {result.returncode}: {detail}")
+        return reply

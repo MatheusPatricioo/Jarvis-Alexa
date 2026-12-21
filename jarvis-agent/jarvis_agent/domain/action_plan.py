@@ -5,7 +5,6 @@ from enum import Enum
 class PlanDecision(Enum):
     RUN_ACTION = "run_action"
     NO_MATCHING_ACTION = "no_matching_action"
-    NEEDS_STRONGER_MODEL = "needs_stronger_model"
 
 
 @dataclass(frozen=True)
@@ -23,7 +22,3 @@ class ActionPlan:
     @classmethod
     def no_matching_action(cls) -> "ActionPlan":
         return cls(PlanDecision.NO_MATCHING_ACTION)
-
-    @classmethod
-    def needs_stronger_model(cls) -> "ActionPlan":
-        return cls(PlanDecision.NEEDS_STRONGER_MODEL)

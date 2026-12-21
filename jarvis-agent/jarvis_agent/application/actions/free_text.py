@@ -8,7 +8,7 @@ from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.errors import PlannerUnavailableError
 
 NO_MATCHING_ACTION_REPLY = "não sei fazer isso ainda"
-PLANNER_UNAVAILABLE_REPLY = "o Claude não respondeu agora, tenta de novo daqui a pouco"
+PLANNER_UNAVAILABLE_REPLY = "a IA não respondeu agora, tenta de novo daqui a pouco"
 
 logger = logging.getLogger(__name__)
 

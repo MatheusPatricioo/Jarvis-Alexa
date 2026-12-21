@@ -45,22 +45,30 @@ jarvis_agent/
 - **Observer:** `ProcessCommandUseCase` avisa todos os `CommandOutcomeListener`. Hoje são dois: um publica no MQTT, outro grava no log. Avisar a Alexa depois é só mais um listener.
 - **Ports and adapters:** a aplicação depende de interfaces (`ports.py`); JSON, MQTT e `subprocess` ficam na infraestrutura e entram pelo construtor (inversão de dependência).
 
-## jarvis-brain: frase livre com Claude
+## jarvis-brain: IA local primeiro, Claude Code no complexo
 
-O comando `{"action": "free_text", "text": "abre o YouTube"}` passa pelo Claude,
-que só escolhe uma ferramenta da allowlist: `open_app`, `open_url` (só
-`https://`) ou `create_project` (só dentro de `PROJECTS_ROOT`, sem sobrescrever).
+O comando `{"action": "free_text", "text": "abre o YouTube"}` (e o modo piloto) passa por
+uma IA, que só escolhe uma ação da allowlist: `open_app`, `open_url` (só `https://`) ou
+`create_project` (só dentro de `PROJECTS_ROOT`, sem sobrescrever). Não usa API paga.
 
-- **Modelo rápido primeiro:** `CLAUDE_FAST_MODEL` (padrão `claude-haiku-5-5`)
-  responde tudo. Se a frase for ambígua, ele chama `ask_stronger_model` e só então
-  o `CLAUDE_STRONG_MODEL` (padrão `claude-opus-5-5`) entra. Isso é a corrente do
-  `EscalatingActionPlanner`.
-- **O Claude só propõe:** cada ação valida o próprio parâmetro antes de rodar, e
-  ação fora da allowlist é recusada e fica no log.
+- **Modelo local na GPU:** Ollama portátil em `D:\projetos\ollama` (programa em `bin`,
+  modelos em `models`), modelo `qwen3:8b`. Com `OLLAMA_EXECUTABLE` e
+  `OLLAMA_DATA_DIRECTORY` no `.env`, o Jarvis liga o Ollama sozinho se ele não estiver no ar.
+- **Claude Code:** o `claude -p` já logado no PC (plano do Matheus), sem ferramentas: só
+  responde texto, quem executa é o Jarvis.
+- **Ordem configurável:** `AI_SIMPLE_ORDER=local,claude_code` e
+  `AI_COMPLEX_ORDER=claude_code,local`. Se um modelo falha (fora do ar, timeout) ou dá
+  resposta que não serve, o próximo da lista responde (`ModelRouter`).
+- **O que é "complexo":** basta um destes: a tarefa está em `AI_COMPLEX_TASKS` (`free_text`,
+  `pilot`), a frase tem `AI_COMPLEX_MIN_WORDS` palavras ou mais (padrão 20, um ponto de
+  partida para ajustar; 0 desliga) ou tem uma palavra de `AI_COMPLEX_KEYWORDS`. O modelo
+  local também pode responder `escalate` quando não tem certeza, e a frase sobe.
+- **A IA só propõe:** cada ação valida o próprio parâmetro antes de rodar, e ação fora da
+  allowlist é recusada e fica no log.
 - **Sem ação que sirva:** a resposta é "não sei fazer isso ainda" e nada roda.
-- **Sem chave:** com `ANTHROPIC_API_KEY` vazio, o `free_text` fica desligado e o
-  resto do agente funciona igual.
 
+No código: porta `TextModel` com dois adaptadores (`OllamaModel`, `ClaudeCodeModel`),
+`ModelRouter` na aplicação e a regra `ComplexityRule` no domínio.
 ## Canal de voz: celular e microfones do quarto
 
 `python -m jarvis_agent.voice_main` liga o segundo canal de entrada, ao lado do MQTT.
@@ -70,7 +78,7 @@ celular (Termux) ──TCP + token──┐
 microfones do PC ───────────────┼─> corte por silêncio ─> Whisper na GPU ─> "jarvis ..."?
                                                                                   │
                          frase conhecida ("abre o chrome") ─> ação direto, sem IA │
-                         qualquer outra frase ──────────────> free_text (Claude) ─┘
+                         qualquer outra frase ──────────────> free_text (IA) ────┘
 ```
 
 - **O celular só escuta.** `phone/stream-mic.sh` manda o microfone para o PC pela rede
@@ -79,7 +87,7 @@ microfones do PC ───────────────┼─> corte por 
   roda na GPU; sem as DLLs CUDA, cai para a CPU.
 - **Sem IA para o simples:** abrir app do `apps.json`, abrir um domínio falado
   ("abre o site youtube ponto com"), bloquear o PC e rodar uma rotina pelo nome.
-  O resto vai para o Claude, e só se `ANTHROPIC_API_KEY` estiver preenchida.
+  O resto vai para a IA (local primeiro, Claude Code no complexo).
 - **Só fala com "jarvis" no começo** vira comando (`VOICE_WAKE_WORD`).
 - **Mais microfones no quarto:** `VOICE_MICROPHONES=default,USB Mic`; cada um aparece
   no log com o próprio nome (`pc-mic-1`, `pc-mic-2`).
@@ -161,7 +169,7 @@ navegador, Apache-2.0). Nenhum arquivo dele foi copiado.
 
 Diga **"Jarvis, piloto, <pedido>"**, por exemplo "Jarvis, piloto, pesquisa previsão do
 tempo no Chrome". O Jarvis lê os botões e campos da janela que está na frente (pela
-acessibilidade do Windows), pergunta ao Claude o próximo passo, clica e digita, uma tela por
+acessibilidade do Windows), pergunta à IA o próximo passo, clica e digita, uma tela por
 vez, até terminar ou chegar a 8 telas.
 
 **Para parar na hora:** aperte **Esc** ou mexa o mouse. Ele para antes do próximo passo.
@@ -178,8 +186,7 @@ Se você disser não, ele não faz nada e encerra o pedido.
 
 Limites:
 
-- só funciona no canal de voz (você está no PC para parar), no Windows e com
-  `ANTHROPIC_API_KEY` no `.env`;
+- só funciona no canal de voz (você está no PC para parar) e no Windows;
 - enquanto pilota, o Jarvis não escuta outros comandos;
 - só enxerga o que tem nome na acessibilidade do Windows: em jogos e telas desenhadas
   (canvas), ele não vê os botões.

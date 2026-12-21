@@ -2,9 +2,7 @@ import os
 import sys
 import threading
 from dataclasses import dataclass
-from typing import cast
 
-from anthropic import Anthropic
 from dotenv import load_dotenv
 
 from jarvis_agent.application.actions.pilot import PilotAction
@@ -12,18 +10,22 @@ from jarvis_agent.application.manual_activation import ManualActivation
 from jarvis_agent.application.ports import AvatarDisplay
 from jarvis_agent.application.process_utterance import ProcessUtteranceUseCase
 from jarvis_agent.application.voice_loop import VoiceLoop
-from jarvis_agent.composition import build_action_registry, configure_logging
+from jarvis_agent.composition import (
+    build_action_registry,
+    build_model_router,
+    configure_logging,
+    start_local_model,
+)
 from jarvis_agent.domain.action import Action
 from jarvis_agent.domain.avatar_state import AvatarState
 from jarvis_agent.infrastructure.avatar_server import AvatarServer
-from jarvis_agent.infrastructure.claude_action_planner import ClaudeMessages
-from jarvis_agent.infrastructure.claude_pilot_planner import ClaudePilotPlanner
 from jarvis_agent.infrastructure.faster_whisper_transcriber import FasterWhisperTranscriber
 from jarvis_agent.infrastructure.held_avatar_state import HeldAvatarState
 from jarvis_agent.infrastructure.logging_outcome_listener import LoggingOutcomeListener
 from jarvis_agent.infrastructure.merged_audio_sources import ClipStream, merge_audio_sources
 from jarvis_agent.infrastructure.message_box_confirmer import MessageBoxConfirmer
 from jarvis_agent.infrastructure.microphone_audio_source import MicrophoneAudioSource
+from jarvis_agent.infrastructure.model_pilot_planner import ModelPilotPlanner
 from jarvis_agent.infrastructure.phone_audio_source import PhoneAudioSource
 from jarvis_agent.infrastructure.portuguese_command_matcher import PortugueseCommandMatcher
 from jarvis_agent.infrastructure.speech_segmenter import SpeechSegmenter
@@ -58,13 +60,12 @@ def build_audio_streams(config: VoiceConfig, avatar: AvatarDisplay) -> list[Clip
 
 
 def build_pilot_actions(config: VoiceConfig) -> list[Action]:
-    """Pilot drives the mouse, so it is voice only (the owner is at the PC to stop it),
-    Windows only, and needs Claude to read the screen."""
-    if sys.platform != "win32" or not config.anthropic_api_key:
+    """Pilot drives the mouse, so it is voice only (the owner is at the PC to stop it)
+    and Windows only."""
+    if sys.platform != "win32":
         return []
-    client = Anthropic(api_key=config.anthropic_api_key)
     desktop = UiaDesktop()
-    planner = ClaudePilotPlanner(cast(ClaudeMessages, client.messages), config.claude_strong_model)
+    planner = ModelPilotPlanner(build_model_router(config.ai))
     return [PilotAction(desktop, desktop, planner, UserStopSwitch(), MessageBoxConfirmer())]
 
 
@@ -128,6 +129,7 @@ def main() -> None:
     load_dotenv()
     config = load_voice_config(os.environ)
     configure_logging(config.log_directory, "jarvis-voice.log")
+    start_local_model(config.ai)
     channel = build_voice_channel(config)
     channel.start_background()
     channel.listen()

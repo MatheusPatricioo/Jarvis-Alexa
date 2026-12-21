@@ -48,14 +48,6 @@ class FreeTextActionTest(unittest.TestCase):
         self.assertEqual(ActionResult.failed("action 'run_shell' is not allowed"), result)
         self.assertEqual([], self.open_url_action.received_commands)
 
-    def test_answers_it_cannot_when_strong_model_also_escalates(self) -> None:
-        planner = FixedPlanner(ActionPlan.needs_stronger_model())
-        action = FreeTextAction(planner, self.allowed_actions)
-
-        result = action.execute(Command("free_text", text="resolve minha vida"))
-
-        self.assertEqual(ActionResult.failed(NO_MATCHING_ACTION_REPLY), result)
-
     def test_answers_it_failed_when_planner_is_unavailable(self) -> None:
         action = FreeTextAction(UnavailablePlanner(), self.allowed_actions)
 

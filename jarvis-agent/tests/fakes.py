@@ -127,3 +127,18 @@ class RecordingAvatar:
 
     def show(self, state: AvatarState) -> None:
         self.states.append(state)
+
+
+class ScriptedModel:
+    """A TextModel that gives `reply`, or fails when `reply` is None."""
+
+    def __init__(self, name: str, reply: str | None) -> None:
+        self.name = name
+        self.reply = reply
+        self.prompts: list[tuple[str, str]] = []
+
+    def complete(self, system: str, prompt: str) -> str:
+        self.prompts.append((system, prompt))
+        if self.reply is None:
+            raise PlannerUnavailableError(f"{self.name} is down")
+        return self.reply

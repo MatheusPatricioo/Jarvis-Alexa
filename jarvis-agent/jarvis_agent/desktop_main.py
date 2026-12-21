@@ -12,7 +12,7 @@ import threading
 
 from dotenv import load_dotenv
 
-from jarvis_agent.composition import configure_logging
+from jarvis_agent.composition import configure_logging, start_local_model
 from jarvis_agent.infrastructure.app_window import BrowserAppWindow
 from jarvis_agent.infrastructure.config import ConfigError
 from jarvis_agent.infrastructure.tray_icon import TrayIcon
@@ -38,6 +38,7 @@ def main() -> None:
         show_error(f"Jarvis não abriu: {error}.\nConfira o .env (veja o .env.example).")
         raise SystemExit(1) from error
     configure_logging(config.log_directory, "jarvis-desktop.log")
+    start_local_model(config.ai)
 
     channel = build_voice_channel(config)
     channel.start_background()
