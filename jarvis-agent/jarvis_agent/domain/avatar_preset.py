@@ -30,12 +30,39 @@ SCREEN_MODES = ("cinema", "focus")
 CORNERS = ("bottom-right", "bottom-left", "top-right", "top-left")
 """Where the focus card sits on its monitor."""
 FORM_LEVELS = (1, 4)
-"""1 compact orb, 2 expanded orb (shells, orbiting nodes), 3 ascended (a figure of light
-around the core), 4 full cinematic presence (halo, wings, rays). Presentation only."""
+"""1 compact orb, 2 expanded orb (shells, orbiting nodes), 3 ascended (a body of strands of
+light around the core), 4 full presence (halo of strands, open arms, waist orbit, floor
+glow). Presentation only."""
 TRANSITIONS = ("instant", "cinematic")
 QUALITIES = ("low", "medium", "high")
 FPS_CAPS = (30, 60, 0)
 """0: as fast as the monitor refreshes."""
+BODY_LIMITS: Mapping[str, tuple[float, float]] = {
+    "height": (0.8, 1.2),
+    "width": (0.8, 1.35),
+    "shoulders": (0.75, 1.4),
+    "neck": (0.3, 2.5),
+    "head": (0.5, 2.0),
+    "waist": (0.4, 2.5),
+    "armLength": (0.4, 1.5),
+    "armSpread": (0.0, 2.0),
+    "armCurve": (0.0, 2.0),
+    "trailLength": (0.5, 1.2),
+    "trailTwist": (0.0, 3.0),
+    "halo": (0.0, 2.0),
+    "density": (0.3, 1.5),
+    "thickness": (0.4, 2.5),
+}
+"""The ascended body's shape (forms 3 and 4), as multipliers of the default figure (1.0).
+Same limits as BODY_GROUPS in avatar_web/renderer.js; they keep extremes organic."""
+BODY_REGIONS = ("head", "shoulders", "chest", "waist", "trail")
+REGION_LIMITS: Mapping[str, tuple[float, float]] = {
+    "stretch": (-0.6, 0.6),
+    "squeeze": (-0.6, 0.6),
+    "twist": (-1.0, 1.0),
+    "inflate": (-0.6, 0.6),
+}
+"""Per-region deformations of the body, 0 = none."""
 MAX_NAME = 40
 PRESET_VERSION = 1
 
@@ -111,6 +138,13 @@ SCHEMA: Mapping[str, Field | Mapping[str, Any]] = {
         "level": Number(*FORM_LEVELS, FORM_LEVELS[0], whole=True),
         "autoAscend": Flag(False),
         "transition": Choice(TRANSITIONS, "instant"),
+    },
+    "body": {
+        **{key: Number(low, high, 1.0) for key, (low, high) in BODY_LIMITS.items()},
+        "regions": {
+            region: {key: Number(low, high, 0.0) for key, (low, high) in REGION_LIMITS.items()}
+            for region in BODY_REGIONS
+        },
     },
     "states": {
         state.value: {
@@ -201,6 +235,12 @@ def _builtin(preset_id: str, name: str, **groups: Mapping[str, object] | str) ->
     return {"id": f"builtin:{preset_id}", "builtin": True, **validate_preset(data)}
 
 
+ASCENSION_COLORS = {
+    "primary": "#1fe69a",
+    "secondary": "#0e4f63",
+    "accent": "#8ff3ff",
+    "background": "#02060c",
+}
 BUILTIN_PRESETS: tuple[dict[str, object], ...] = (
     _builtin("jarvis-classic", "Jarvis Classic"),
     _builtin(
@@ -302,6 +342,25 @@ BUILTIN_PRESETS: tuple[dict[str, object], ...] = (
         "Jarvis Ascended",
         look={"rings": 3, "shells": 2, "particles": 1800, "bloom": 1.3},
         form={"level": 3, "autoAscend": True, "transition": "cinematic"},
+    ),
+    # The full form (level 4) in emerald and cyan on dark navy, one per performance tier:
+    # Focus/Balanced/Cinematic map to the low/medium/high qualities, all with auto-reduce.
+    *(
+        _builtin(
+            f"ascension-{tier}",
+            f"Ascension {name}",
+            colors=ASCENSION_COLORS,
+            look={"rings": rings, "shells": 1, "particles": particles, "bloom": bloom},
+            motion={"rotation": 0.6, "deformation": 0.3},
+            form={"level": 4, "transition": "cinematic"},
+            body={"density": density},
+            performance={"quality": quality, "fps": fps, "autoReduce": True},
+        )
+        for tier, name, quality, fps, particles, bloom, rings, density in (
+            ("focus", "Focus", "low", 30, 900, 0.8, 2, 0.8),
+            ("balanced", "Balanced", "medium", 60, 1800, 1.0, 2, 1.0),
+            ("cinematic", "Cinematic", "high", 60, 3000, 1.2, 3, 1.2),
+        )
     ),
     _builtin(
         "ultron-deity",

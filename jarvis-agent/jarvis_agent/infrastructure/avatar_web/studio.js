@@ -1,6 +1,6 @@
 // Avatar Studio: pick a preset, change it with a live preview, save, export and import.
 // Saving is automatic; the server validates every preset (it is data, never code).
-import { OrbRenderer, snapshot } from "/static/renderer.js";
+import { BODY_GROUPS, BODY_REGIONS, OrbRenderer, REGION_FIELDS, snapshot } from "/static/renderer.js";
 import { STATE_LABELS, api, connect } from "/static/link.js";
 
 const $ = (id) => document.getElementById(id);
@@ -29,7 +29,7 @@ const GROUPS = [
   ] },
 ];
 // Stage 10 form ladder: the same Jarvis, drawn bigger; never a new permission.
-const FORM_LABELS = [[1, "Orbe"], [2, "Expandido"], [3, "Ascendido"], [4, "Presença total"]];
+const FORM_LABELS = [[1, "Compacta"], [2, "Expandida"], [3, "Torso de luz"], [4, "Completa"]];
 const COLOR_LABELS = { primary: "Principal", secondary: "Secundária", accent: "Destaque", background: "Fundo" };
 
 let presets = [];
@@ -37,6 +37,8 @@ let activeId = "";
 let selected = null;
 let previewState = "idle";
 let editState = "idle";
+let editRegion = "chest";
+let bodyPreview = false;  // the Body section is open: the preview shows the full form
 let monitors = [];
 const thumbs = new Map();
 
@@ -220,6 +222,7 @@ function renderControls() {
     }
     root.append(section(group.title, Boolean(group.open), ...fields));
   }
+  root.append(bodySection(p));
 
   const tabs = Object.assign(document.createElement("div"), { className: "state-tabs" });
   for (const state of STATES) {
@@ -259,6 +262,45 @@ function renderControls() {
     check("Reduzir partículas e bloom se o FPS cair", p.performance.autoReduce,
       (v) => change((preset) => { preset.performance.autoReduce = v; })),
   ));
+}
+
+// The ascended body (forms 3 and 4): proportions, arms, trail, strands and per-region
+// deformations, each group with its own reset. Opening it shows the full form in the preview.
+function resetButton(label, onClick) {
+  const button = Object.assign(document.createElement("button"), { type: "button", className: "reset", textContent: label });
+  button.addEventListener("click", onClick);
+  return button;
+}
+function bodySection(p) {
+  const groups = BODY_GROUPS.map((group) => section(group.title, false,
+    ...group.fields.map(([key, label, min, max]) =>
+      slider(label, p.body[key], min, max, 0.01, (v) => change((preset) => { preset.body[key] = v; }))),
+    resetButton("Restaurar padrão", () => change((preset) => {
+      for (const [key, , , , value] of group.fields) preset.body[key] = value;
+    }, true))));
+  const regionTabs = Object.assign(document.createElement("div"), { className: "state-tabs" });
+  for (const [region, label] of BODY_REGIONS) {
+    const tab = Object.assign(document.createElement("button"), { type: "button", className: "chip", textContent: label });
+    tab.setAttribute("aria-checked", String(region === editRegion));
+    tab.addEventListener("click", () => { editRegion = region; renderControls(); });
+    regionTabs.append(tab);
+  }
+  const regions = section("Deformar por região", false, regionTabs,
+    ...REGION_FIELDS.map(([key, label, min, max]) =>
+      slider(label, p.body.regions[editRegion][key], min, max, 0.01, (v) => change((preset) => { preset.body.regions[editRegion][key] = v; }))),
+    resetButton("Restaurar esta região", () => change((preset) => {
+      for (const [key, , , , value] of REGION_FIELDS) preset.body.regions[editRegion][key] = value;
+    }, true)));
+  const body = section("Corpo (formas 3 e 4)", false,
+    Object.assign(document.createElement("p"), { className: "note", textContent: "Com esta seção aberta, a prévia mostra a forma completa. As partículas ficam em Aparência." }),
+    ...groups, regions,
+    resetButton("Restaurar todo o corpo", () => change((preset) => {
+      for (const group of BODY_GROUPS) for (const [key, , , , value] of group.fields) preset.body[key] = value;
+      for (const [region] of BODY_REGIONS) for (const [key, , , , value] of REGION_FIELDS) preset.body.regions[region][key] = value;
+    }, true)));
+  bodyPreview = body.open;
+  body.addEventListener("toggle", () => { bodyPreview = body.open; });
+  return body;
 }
 
 // --- editing and saving ----------------------------------------------------------
@@ -410,7 +452,7 @@ setInterval(() => {
   const talking = $("simulate-voice").checked;
   // A made-up speech envelope: syllables (fast) inside phrases (slow), for the preview only.
   const amplitude = talking ? Math.max(0, Math.sin(voiceClock * 9) * 0.5 + 0.5) * (0.4 + 0.6 * Math.abs(Math.sin(voiceClock * 1.3))) : 0;
-  renderer.setFrame({ state: previewState, amplitude });
+  renderer.setFrame({ state: previewState, amplitude, form_level: bodyPreview ? 4 : 0 });
 }, 50);
 
 // --- start -----------------------------------------------------------------------
