@@ -24,6 +24,6 @@ pythonpath = ["."]
 testpaths = ["tests"]
 
 [[tool.mypy.overrides]]
-# Neither ships type hints; both are only used behind the SpeechToText and microphone adapters.
-module = ["faster_whisper", "sounddevice"]
+# None ships type hints; each is only used behind one adapter (speech, microphone, tray).
+module = ["faster_whisper", "sounddevice", "pystray"]
 ignore_missing_imports = true

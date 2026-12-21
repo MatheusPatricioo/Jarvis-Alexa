@@ -5,3 +5,6 @@ anthropic>=2.20,<3
 faster-whisper>=1.2,<2
 numpy>=2.5,<3
 sounddevice>=0.5,<1
+# Desktop app: tray icon near the clock.
+pystray>=0.19,<1
+pillow>=13,<14

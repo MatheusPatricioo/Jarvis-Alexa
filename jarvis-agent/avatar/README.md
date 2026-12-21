@@ -15,6 +15,8 @@ Formatos aceitos: `.svg`, `.png`, `.apng`, `.gif`, `.webp`, `.jpg`, `.jpeg` (ima
 Use quadrado com fundo transparente ou escuro. O nome tem que ser exatamente o do estado, por exemplo `idle.png` ou `speaking.webm`.
 Se houver dois arquivos para o mesmo estado, vale o primeiro em ordem alfabética. Se faltar um, a tela mostra o nome do estado.
 
+O ícone da bandeja do app de desktop é o `icon.png`, quadrado e com fundo transparente.
+
 Depois de trocar, aperte F5 na janela do avatar.
 
 Para ver os quatro estados sem microfone, rode o modo de prévia (veja o README do jarvis-agent).

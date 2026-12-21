@@ -43,14 +43,13 @@ def build_audio_streams(config: VoiceConfig, avatar: AvatarDisplay) -> list[Clip
     return streams
 
 
-def main() -> None:
-    """Composition root of the voice channel: phone and PC mics -> Whisper -> actions."""
-    load_dotenv()
-    config = load_voice_config(os.environ)
-    configure_logging(config.log_directory, "jarvis-voice.log")
+def build_voice_channel(config: VoiceConfig) -> tuple[VoiceLoop, AvatarServer]:
+    """Phone and PC mics -> Whisper -> actions, with the avatar page showing each step.
 
+    Nothing runs yet: start the server and run the loop (it blocks while it listens).
+    """
     avatar = HeldAvatarState()
-    AvatarServer(avatar.current, config.avatar_directory, port=config.avatar_port).start()
+    server = AvatarServer(avatar.current, config.avatar_directory, port=config.avatar_port)
 
     action_registry, app_catalog, routine_names = build_action_registry(config)
     process_utterance = ProcessUtteranceUseCase(
@@ -62,7 +61,17 @@ def main() -> None:
     )
     transcriber = FasterWhisperTranscriber(config.whisper_model, config.whisper_model_directory)
     clips = merge_audio_sources(build_audio_streams(config, avatar))
-    VoiceLoop(clips, transcriber, process_utterance, avatar).run()
+    return VoiceLoop(clips, transcriber, process_utterance, avatar), server
+
+
+def main() -> None:
+    """Composition root of the voice channel in a console window."""
+    load_dotenv()
+    config = load_voice_config(os.environ)
+    configure_logging(config.log_directory, "jarvis-voice.log")
+    voice_loop, avatar_server = build_voice_channel(config)
+    avatar_server.start()
+    voice_loop.run()
 
 
 if __name__ == "__main__":

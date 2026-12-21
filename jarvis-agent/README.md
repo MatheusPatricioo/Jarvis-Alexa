@@ -131,6 +131,25 @@ No código, o avatar é a porta `AvatarDisplay`. O pipeline de voz só diz o est
 desenha é o adaptador (`HeldAvatarState` + `AvatarServer`). A ideia do avatar com estados
 vem do Open Ultron (Apache-2.0); nenhum arquivo dele foi copiado.
 
+## App de desktop
+
+O `Jarvis.cmd` (dentro de `jarvis-agent`) abre o Jarvis como app, sem janela de console:
+
+- um ícone na bandeja, perto do relógio. Enquanto ele estiver lá, o Jarvis está ouvindo;
+- o avatar numa janela própria, sem abas (modo app do Edge ou do Chrome).
+
+No ícone da bandeja: clique duplo ou **Abrir Jarvis** reabre a janela do avatar, e
+**Sair** desliga o Jarvis. Fechar só a janela não desliga, ele continua ouvindo.
+
+Antes da primeira vez, o `.env` precisa da parte de voz (`WHISPER_MODEL_DIRECTORY` e
+`VOICE_MICROPHONES` ou `VOICE_PHONE_TOKEN`; veja o `.env.example`). Se faltar algo, aparece
+uma caixa de erro dizendo o quê. O log fica em `LOG_DIRECTORY\jarvis-desktop.log`.
+
+O ícone da bandeja é `avatar/icon.png`; para trocar, substitua o arquivo.
+
+O modelo vem do app de desktop do Open Ultron (ícone na bandeja + janela no modo app do
+navegador, Apache-2.0). Nenhum arquivo dele foi copiado.
+
 ## Rodando no Windows, passo a passo
 
 ### 1. Clonar no D:
