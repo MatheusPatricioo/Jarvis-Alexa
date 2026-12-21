@@ -1,7 +1,10 @@
 from collections.abc import Mapping, Sequence
 from typing import Any, Protocol
 
+from anthropic import APIError
+
 from jarvis_agent.domain.action_plan import ActionPlan
+from jarvis_agent.domain.errors import PlannerUnavailableError
 from jarvis_agent.infrastructure.claude_tools import ESCALATE_TOOL_NAME, ToolDefinition
 
 SYSTEM_PROMPT = (
@@ -49,16 +52,20 @@ class ClaudeActionPlanner:
         self._extra_params = dict(extra_params or {})
 
     def plan(self, text: str) -> ActionPlan:
-        response = self._messages.create(
-            model=self._model,
-            max_tokens=4096,
-            system=SYSTEM_PROMPT,
-            tools=self._tools,
-            tool_choice={"type": "auto", "disable_parallel_tool_use": True},
-            output_config={"effort": self._effort},
-            messages=[{"role": "user", "content": text}],
-            **self._extra_params,
-        )
+        try:
+            response = self._messages.create(
+                model=self._model,
+                max_tokens=4096,
+                system=SYSTEM_PROMPT,
+                tools=self._tools,
+                tool_choice={"type": "auto", "disable_parallel_tool_use": True},
+                output_config={"effort": self._effort},
+                messages=[{"role": "user", "content": text}],
+                **self._extra_params,
+            )
+        except APIError as error:
+            # Outage, timeout, network or quota: the agent must keep running.
+            raise PlannerUnavailableError(f"{self._model}: {error}") from error
         if response.stop_reason == "refusal":
             return ActionPlan.no_matching_action()
 

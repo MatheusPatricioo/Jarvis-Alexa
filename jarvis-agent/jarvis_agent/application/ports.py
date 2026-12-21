@@ -44,4 +44,5 @@ class ScreenLocker(Protocol):
 
 
 class ActionPlanner(Protocol):
-    def plan(self, text: str) -> ActionPlan: ...
+    def plan(self, text: str) -> ActionPlan:
+        """Raises PlannerUnavailableError when the model cannot be reached."""

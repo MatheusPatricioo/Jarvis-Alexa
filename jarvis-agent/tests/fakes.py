@@ -5,6 +5,7 @@ from jarvis_agent.domain.command_outcome import CommandOutcome
 from jarvis_agent.domain.errors import (
     AppLaunchError,
     InvalidCommandError,
+    PlannerUnavailableError,
     ProjectAlreadyExistsError,
     ScreenLockError,
     UrlOpenError,
@@ -99,6 +100,11 @@ class FixedPlanner:
     def plan(self, text: str) -> ActionPlan:
         self.received_texts.append(text)
         return self._plan
+
+
+class UnavailablePlanner:
+    def plan(self, text: str) -> ActionPlan:
+        raise PlannerUnavailableError("API is down")
 
 
 class RecordingScreenLocker:

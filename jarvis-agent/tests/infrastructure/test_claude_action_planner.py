@@ -2,7 +2,11 @@ import unittest
 from dataclasses import dataclass, field
 from typing import Any
 
+import httpx2
+from anthropic import APIConnectionError
+
 from jarvis_agent.domain.action_plan import ActionPlan
+from jarvis_agent.domain.errors import PlannerUnavailableError
 from jarvis_agent.infrastructure.claude_action_planner import ClaudeActionPlanner
 from jarvis_agent.infrastructure.claude_tools import ESCALATE_TOOL_NAME
 
@@ -46,7 +50,20 @@ def build_planner(messages: FakeClaudeMessages) -> ClaudeActionPlanner:
     )
 
 
+class DownClaudeMessages:
+    def create(self, **params: Any) -> FakeResponse:
+        raise APIConnectionError(request=httpx2.Request("POST", "https://api.anthropic.com"))
+
+
 class ClaudeActionPlannerTest(unittest.TestCase):
+    def test_raises_planner_unavailable_when_api_is_down(self) -> None:
+        planner = ClaudeActionPlanner(
+            messages=DownClaudeMessages(), model="claude-haiku-5-5", tools=[], effort="low"
+        )
+
+        with self.assertRaises(PlannerUnavailableError):
+            planner.plan("abre o YouTube")
+
     def test_turns_tool_use_into_action_plan(self) -> None:
         messages = FakeClaudeMessages(
             FakeResponse([FakeToolUseBlock("open_url", {"target": "https://www.youtube.com"})])

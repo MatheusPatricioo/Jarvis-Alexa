@@ -1,11 +1,15 @@
 import unittest
 
 from jarvis_agent.application.action_registry import ActionRegistry
-from jarvis_agent.application.actions.free_text import NO_MATCHING_ACTION_REPLY, FreeTextAction
+from jarvis_agent.application.actions.free_text import (
+    NO_MATCHING_ACTION_REPLY,
+    PLANNER_UNAVAILABLE_REPLY,
+    FreeTextAction,
+)
 from jarvis_agent.domain.action_plan import ActionPlan
 from jarvis_agent.domain.action_result import ActionResult
 from jarvis_agent.domain.command import Command
-from tests.fakes import FixedPlanner, FixedResultAction
+from tests.fakes import FixedPlanner, FixedResultAction, UnavailablePlanner
 
 
 class FreeTextActionTest(unittest.TestCase):
@@ -51,6 +55,14 @@ class FreeTextActionTest(unittest.TestCase):
         result = action.execute(Command("free_text", text="resolve minha vida"))
 
         self.assertEqual(ActionResult.failed(NO_MATCHING_ACTION_REPLY), result)
+
+    def test_answers_it_failed_when_planner_is_unavailable(self) -> None:
+        action = FreeTextAction(UnavailablePlanner(), self.allowed_actions)
+
+        result = action.execute(Command("free_text", text="abre o YouTube"))
+
+        self.assertEqual(ActionResult.failed(PLANNER_UNAVAILABLE_REPLY), result)
+        self.assertEqual([], self.open_url_action.received_commands)
 
     def test_fails_without_text(self) -> None:
         planner = FixedPlanner(ActionPlan.run("open_url", "https://www.youtube.com"))
