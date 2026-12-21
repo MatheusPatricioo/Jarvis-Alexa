@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis Avatar</title>
+<link rel="stylesheet" href="/static/display.css">
+</head>
+<body class="cinema">
+<canvas id="orb" aria-hidden="true"></canvas>
+<div id="fallback" class="fallback" hidden><div class="css-orb"></div></div>
+<div id="art" class="art" hidden></div>
+
+<section class="hud" aria-live="polite">
+  <p id="state" class="state">conectando…</p>
+  <div id="action" class="action" hidden>
+    <span id="action-icon" class="action-icon" aria-hidden="true"></span>
+    <div>
+      <p id="action-name" class="action-name"></p>
+      <p id="action-detail" class="action-detail"></p>
+    </div>
+  </div>
+  <p id="transcript" class="transcript" hidden></p>
+</section>
+
+<p id="offline" class="offline" hidden>Jarvis desconectado · tentando de novo…</p>
+<p class="hint">Esc esconde · ícone da bandeja ou Ctrl+Alt+J mostra de novo</p>
+<script type="module" src="/static/display.js"></script>
+</body>
+</html>

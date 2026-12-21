@@ -15,7 +15,9 @@ class SpeechSegmenter:
     shorter than `min_speech_ms` (a cough, a click) are dropped; clips are cut at
     `max_clip_s` so a TV left on cannot grow one clip forever.
     `on_speech_start` runs on the first loud frame of a clip and `on_speech_dropped` when
-    that clip turns out too short to keep, so the avatar can show it is listening.
+    that clip turns out too short to keep, so the avatar can show it is listening;
+    `on_level` gets the loudness of every frame inside a clip (and 0 when it ends), so the
+    avatar can move with the voice and not with every noise in the room.
     shortcut: a loudness threshold, not a VAD model; move to Silero VAD if the room is noisy.
     """
 
@@ -28,6 +30,7 @@ class SpeechSegmenter:
         pre_roll_ms: int = 300,
         on_speech_start: Callable[[], None] = lambda: None,
         on_speech_dropped: Callable[[], None] = lambda: None,
+        on_level: Callable[[float], None] = lambda rms: None,
     ) -> None:
         self._threshold = threshold
         self._silence_frames = silence_ms // FRAME_MS
@@ -37,13 +40,15 @@ class SpeechSegmenter:
         self._pre_roll_frames = max(pre_roll_ms // FRAME_MS, 1)
         self._on_speech_start = on_speech_start
         self._on_speech_dropped = on_speech_dropped
+        self._on_level = on_level
 
     def clips(self, chunks: Iterable[bytes], source: str) -> Iterator[AudioClip]:
         pre_roll: list[bytes] = []
         speech: list[bytes] = []
         loud_frames = quiet_run = 0
         for frame in self._frames(chunks):
-            loud = self._rms(frame) >= self._threshold
+            rms = self._rms(frame)
+            loud = rms >= self._threshold
             if not speech:
                 pre_roll = [*pre_roll, frame][-self._pre_roll_frames :]
                 if loud:
@@ -52,6 +57,7 @@ class SpeechSegmenter:
                 continue
 
             speech.append(frame)
+            self._on_level(rms)
             loud_frames += loud
             quiet_run = 0 if loud else quiet_run + 1
             if quiet_run >= self._silence_frames or len(speech) >= self._max_frames:
@@ -60,6 +66,7 @@ class SpeechSegmenter:
                 else:
                     self._on_speech_dropped()
                 speech, loud_frames, quiet_run = [], 0, 0
+                self._on_level(0.0)
 
     @staticmethod
     def _frames(chunks: Iterable[bytes]) -> Iterator[bytes]:

@@ -1,4 +1,5 @@
 import logging
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -23,7 +24,9 @@ def load_icon_image(path: Path) -> Image.Image:
 class TrayIcon:
     """The icon near the clock: Jarvis keeps listening while it is there.
 
-    Double-click (or "Abrir Jarvis") opens the avatar window; "Sair" stops Jarvis.
+    Double-click (or "Mostrar avatar") shows the avatar; "Esconder avatar" hides it;
+    "Avatar Studio" opens the editor; "Sair" stops Jarvis. Menu clicks run on their own
+    thread: opening a window may wait for the browser.
     """
 
     def __init__(
@@ -31,10 +34,14 @@ class TrayIcon:
         icon_path: Path,
         on_open: Callable[[], None],
         on_quit: Callable[[], None],
+        on_hide: Callable[[], None] = lambda: None,
+        on_studio: Callable[[], None] = lambda: None,
     ) -> None:
         self._icon_path = icon_path
         self._on_open = on_open
         self._on_quit = on_quit
+        self._on_hide = on_hide
+        self._on_studio = on_studio
         self._icon: Any = None
 
     def notify(self, message: str) -> None:
@@ -51,8 +58,14 @@ class TrayIcon:
             icon.stop()
             self._on_quit()
 
+        def later(action: Callable[[], None]) -> Callable[[], None]:
+            return lambda: threading.Thread(target=action, daemon=True).start()
+
         menu = pystray.Menu(
-            pystray.MenuItem("Abrir Jarvis", lambda: self._on_open(), default=True),
+            pystray.MenuItem("Mostrar avatar", later(self._on_open), default=True),
+            pystray.MenuItem("Esconder avatar", later(self._on_hide)),
+            pystray.MenuItem("Avatar Studio", later(self._on_studio)),
+            pystray.Menu.SEPARATOR,
             pystray.MenuItem("Sair", quit_jarvis),
         )
         self._icon = pystray.Icon("jarvis", load_icon_image(self._icon_path), "Jarvis", menu)

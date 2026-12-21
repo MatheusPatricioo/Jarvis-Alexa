@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avatar Studio</title>
+<link rel="stylesheet" href="/static/studio.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="dot" aria-hidden="true"></span>
+    <h1>Avatar Studio</h1>
+    <span id="save-status" class="save-status" aria-live="polite"></span>
+  </div>
+  <div class="top-actions">
+    <button id="show-avatar" class="ghost" type="button">Mostrar avatar</button>
+    <button id="save" type="button">Salvar</button>
+    <button id="use" class="primary" type="button">Usar no avatar</button>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="gallery" aria-label="Presets">
+    <h2>Presets</h2>
+    <ul id="preset-list" class="preset-list"></ul>
+    <div class="gallery-actions">
+      <button id="duplicate" type="button">Duplicar</button>
+      <button id="rename" type="button">Renomear</button>
+      <button id="export" type="button">Exportar</button>
+      <button id="delete" class="danger" type="button">Excluir</button>
+      <label class="import">Importar…<input id="import" type="file" accept=".json,application/json" hidden></label>
+    </div>
+  </aside>
+
+  <section class="preview" aria-label="Prévia ao vivo">
+    <div class="stage">
+      <canvas id="preview" aria-hidden="true"></canvas>
+      <p id="builtin-note" class="builtin-note" hidden>Preset de fábrica: ao mudar algo, o Studio cria uma cópia sua.</p>
+    </div>
+    <div class="simulator">
+      <div id="state-chips" class="chips" role="radiogroup" aria-label="Estado da prévia"></div>
+      <label class="toggle"><input id="simulate-voice" type="checkbox"> Simular voz</label>
+    </div>
+  </section>
+
+  <section class="controls" aria-label="Ajustes">
+    <div id="controls"></div>
+  </section>
+</main>
+
+<dialog id="name-dialog">
+  <form method="dialog">
+    <h3 id="name-title">Nome do preset</h3>
+    <input id="name-input" maxlength="40" required autocomplete="off">
+    <menu>
+      <button value="cancel" type="submit" formnovalidate>Cancelar</button>
+      <button value="ok" class="primary" type="submit">Salvar</button>
+    </menu>
+  </form>
+</dialog>
+<dialog id="confirm-dialog">
+  <form method="dialog">
+    <h3 id="confirm-text"></h3>
+    <menu>
+      <button value="cancel" type="submit">Cancelar</button>
+      <button value="ok" class="danger" type="submit">Excluir</button>
+    </menu>
+  </form>
+</dialog>
+<p id="toast" class="toast" role="status" hidden></p>
+<script type="module" src="/static/studio.js"></script>
+</body>
+</html>

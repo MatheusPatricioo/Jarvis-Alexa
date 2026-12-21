@@ -8,3 +8,7 @@ class AvatarState(StrEnum):
     LISTENING = "listening"
     THINKING = "thinking"
     SPEAKING = "speaking"
+    EXECUTING = "executing"
+    ERROR = "error"
+    LOCKED = "locked"
+    """Windows is locked: the avatar rests until the owner unlocks it."""

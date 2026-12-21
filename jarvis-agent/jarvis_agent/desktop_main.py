@@ -1,5 +1,6 @@
-"""Jarvis as a desktop app: a tray icon that keeps the voice channel listening and opens
-the avatar in its own window.
+"""Jarvis as a desktop app: a tray icon that keeps the voice channel listening and shows
+the avatar borderless on its monitor (monitor 2 by default), with the Avatar Studio a
+click away.
 
 Start it with Jarvis.cmd (no console window), or: python -m jarvis_agent.desktop_main
 """
@@ -13,13 +14,17 @@ import threading
 from dotenv import load_dotenv
 
 from jarvis_agent.composition import configure_logging, start_local_model
-from jarvis_agent.infrastructure.app_window import BrowserAppWindow
 from jarvis_agent.infrastructure.config import ConfigError
 from jarvis_agent.infrastructure.tray_icon import TrayIcon
 from jarvis_agent.infrastructure.voice_config import load_voice_config
+from jarvis_agent.infrastructure.windows_avatar_window import WindowsAvatarWindow
+from jarvis_agent.infrastructure.windows_monitors import make_dpi_aware
 from jarvis_agent.voice_main import build_voice_channel
 
 logger = logging.getLogger(__name__)
+
+
+ERROR_ALREADY_EXISTS = 183
 
 
 def show_error(message: str) -> None:
@@ -30,8 +35,21 @@ def show_error(message: str) -> None:
         print(message, file=sys.stderr)
 
 
+def already_running() -> bool:
+    """A second Jarvis would hear and run every phrase twice: only one per Windows session."""
+    if sys.platform != "win32":
+        return False
+    kernel32 = ctypes.windll.kernel32
+    # The handle stays open for the life of the process; Windows frees the mutex on exit.
+    kernel32.CreateMutexW(None, False, "Local\\JarvisDesktop")
+    return bool(kernel32.GetLastError() == ERROR_ALREADY_EXISTS)
+
+
 def main() -> None:
+    if already_running():
+        return
     load_dotenv()
+    make_dpi_aware()
     try:
         config = load_voice_config(os.environ)
     except ConfigError as error:
@@ -41,16 +59,31 @@ def main() -> None:
     start_local_model(config.ai)
 
     # The lambdas reach the window and the channel built below (late binding).
+    def quit_jarvis() -> None:
+        window.close_all()
+        channel.avatar_server.close()
+
     tray = TrayIcon(
         config.avatar_directory / "icon.png",
-        lambda: window.open(),
-        lambda: channel.avatar_server.close(),
+        on_open=lambda: window.show(),
+        on_quit=quit_jarvis,
+        on_hide=lambda: window.hide(),
+        on_studio=lambda: window.open_studio(),
     )
     try:
         channel = build_voice_channel(config, notifier=tray)
     except ConfigError as error:
         show_error(f"Jarvis não abriu: {error}.")
         raise SystemExit(1) from error
+    server = channel.avatar_server
+    window = WindowsAvatarWindow(
+        server.url,
+        server.studio_url,
+        config.avatar_browser_profile,
+        config.avatar_monitor,
+        server.active_screen,
+    )
+    server.window = window
     channel.start_background()
 
     def listen() -> None:
@@ -61,8 +94,7 @@ def main() -> None:
 
     threading.Thread(target=listen, daemon=True, name="jarvis-voice").start()
 
-    window = BrowserAppWindow(channel.avatar_server.url)
-    window.open()
+    threading.Thread(target=window.show, daemon=True, name="jarvis-avatar-window").start()
     # The listening thread is a daemon: leaving the tray ends the whole app.
     tray.run()
 

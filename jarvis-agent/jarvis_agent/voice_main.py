@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 from jarvis_agent.application.actions.pilot import PilotAction
 from jarvis_agent.application.actions.project_question import ProjectQuestionAction
 from jarvis_agent.application.actions.project_task import ProjectTaskAction
+from jarvis_agent.application.avatar_hub import AvatarHub
 from jarvis_agent.application.confirmation_gate import (
     ConfirmationGate,
     Policy,
@@ -17,12 +18,13 @@ from jarvis_agent.application.confirmation_gate import (
 )
 from jarvis_agent.application.manual_activation import ManualActivation
 from jarvis_agent.application.notifying_outcome_listener import NotifyingOutcomeListener
-from jarvis_agent.application.ports import AvatarDisplay, Notifier
+from jarvis_agent.application.ports import Notifier
 from jarvis_agent.application.process_utterance import ProcessUtteranceUseCase
 from jarvis_agent.application.speaker_gate import SpeakerGate
 from jarvis_agent.application.voice_confirmer import VoiceConfirmer
 from jarvis_agent.application.voice_loop import VoiceLoop
 from jarvis_agent.areas import build_areas
+from jarvis_agent.areas.avatar import avatar_area
 from jarvis_agent.composition import (
     build_action_registry,
     build_model_router,
@@ -31,12 +33,13 @@ from jarvis_agent.composition import (
 )
 from jarvis_agent.domain.action import Action
 from jarvis_agent.domain.avatar_state import AvatarState
+from jarvis_agent.infrastructure.avatar_remote import AvatarRemote
 from jarvis_agent.infrastructure.avatar_server import AvatarServer
 from jarvis_agent.infrastructure.claude_code_model import ClaudeCodeModel
 from jarvis_agent.infrastructure.claude_code_project_agent import ClaudeCodeProjectAgent
 from jarvis_agent.infrastructure.config import ConfigError
 from jarvis_agent.infrastructure.faster_whisper_transcriber import FasterWhisperTranscriber
-from jarvis_agent.infrastructure.held_avatar_state import HeldAvatarState
+from jarvis_agent.infrastructure.json_preset_store import JsonPresetStore
 from jarvis_agent.infrastructure.json_voiceprint_store import JsonVoiceprintStore
 from jarvis_agent.infrastructure.logging_notifier import LoggingNotifier
 from jarvis_agent.infrastructure.logging_outcome_listener import LoggingOutcomeListener
@@ -59,15 +62,24 @@ from jarvis_agent.infrastructure.voice_config import (
     load_voice_config,
 )
 from jarvis_agent.infrastructure.windows_hotkey import GlobalHotkey
+from jarvis_agent.infrastructure.windows_monitors import list_monitors
+from jarvis_agent.infrastructure.windows_session import watch_session_lock
 
 
-def build_audio_streams(config: VoiceConfig, avatar: AvatarDisplay) -> list[ClipStream]:
+def voice_level(rms: float) -> float:
+    """Microphone loudness (int16 RMS) as 0..1 for the avatar; quiet speech still moves it."""
+    return float(min(max(rms - 300.0, 0.0) / 3000.0, 1.0) ** 0.6)
+
+
+def build_audio_streams(config: VoiceConfig, avatar: AvatarHub) -> list[ClipStream]:
     """The phone (if paired) and every PC microphone, each named for the logs."""
 
     def segmenter() -> SpeechSegmenter:
         return SpeechSegmenter(
+            silence_ms=config.silence_ms,
             on_speech_start=lambda: avatar.show(AvatarState.LISTENING),
             on_speech_dropped=lambda: avatar.show(AvatarState.IDLE),
+            on_level=lambda rms: avatar.level(voice_level(rms)),
         )
 
     streams: list[ClipStream] = []
@@ -170,8 +182,9 @@ class VoiceChannel:
     hotkey: GlobalHotkey | None
 
     def start_background(self) -> None:
-        """The avatar page and the activation hotkey; neither blocks."""
+        """The avatar page, the lock watcher and the activation hotkey; none blocks."""
         self.avatar_server.start()
+        watch_session_lock(self.avatar_server.hub.set_locked)
         if self.hotkey:
             self.hotkey.start()
 
@@ -184,8 +197,15 @@ def build_voice_channel(config: VoiceConfig, notifier: Notifier | None = None) -
     """Phone and PC mics -> Whisper -> actions, with the avatar page showing each step and
     the hotkey as a stand-in for the wake word. Nothing runs until it is started.
     """
-    avatar = HeldAvatarState()
-    server = AvatarServer(avatar.current, config.avatar_directory, port=config.avatar_port)
+    avatar = AvatarHub()
+    server = AvatarServer(
+        avatar,
+        JsonPresetStore(config.avatar_presets_file),
+        config.avatar_directory,
+        config.avatar_exports_directory,
+        monitors=lambda: [monitor.to_json() for monitor in list_monitors()],
+        port=config.avatar_port,
+    )
     manual_activation = ManualActivation()
 
     notifier = notifier or LoggingNotifier()
@@ -196,7 +216,10 @@ def build_voice_channel(config: VoiceConfig, notifier: Notifier | None = None) -
         clips, transcriber, notifier, speaker_gate, confirm_timeout_s(os.environ)
     )
     project_actions, project_names = build_project_actions(config, notifier)
-    areas = build_areas(os.environ, ConfirmationGate(confirmer, confirm_policies(os.environ)))
+    areas = [
+        *build_areas(os.environ, ConfirmationGate(confirmer, confirm_policies(os.environ))),
+        avatar_area(AvatarRemote(server)),
+    ]
     action_registry, app_catalog, routine_names = build_action_registry(
         config, [*build_pilot_actions(config), *project_actions], areas
     )
@@ -207,7 +230,7 @@ def build_voice_channel(config: VoiceConfig, notifier: Notifier | None = None) -
             app_catalog.app_names(), routine_names, project_names, rules
         ),
         action_registry=action_registry,
-        listeners=[LoggingOutcomeListener(), NotifyingOutcomeListener(notifier)],
+        listeners=[LoggingOutcomeListener(), NotifyingOutcomeListener(notifier), avatar],
         avatar=avatar,
         manual_activation=manual_activation,
     )
@@ -215,6 +238,8 @@ def build_voice_channel(config: VoiceConfig, notifier: Notifier | None = None) -
     def on_hotkey() -> None:
         manual_activation.arm()
         avatar.show(AvatarState.LISTENING)
+        # Opening the window can wait for the browser; the hotkey thread must not.
+        threading.Thread(target=server.window.show, daemon=True).start()
         # shortcut: a timer per press; nothing said in time sends the avatar back to idle.
         timer = threading.Timer(manual_activation.window_s, idle_if_unused)
         timer.daemon = True

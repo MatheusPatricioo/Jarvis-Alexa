@@ -16,6 +16,12 @@ DEFAULT_HOTKEY = "ctrl+alt+j"
 PROJECT_PERMISSION_MODES = ("default", "acceptEdits", "plan", "auto", "dontAsk")
 # The placeholder drawings shipped with the agent; AVATAR_DIRECTORY points to your own.
 DEFAULT_AVATAR_DIRECTORY = Path(__file__).resolve().parents[2] / "avatar"
+# The avatar's own data, next to the agent on drive D (all git-ignored).
+AGENT_DIRECTORY = Path(__file__).resolve().parents[2]
+DEFAULT_AVATAR_MONITOR = "2"
+# Ends a phrase 300 ms sooner than the old 700. A pause after "Jarvis," that ends the clip
+# still works: the wake word alone keeps Jarvis listening for the next clip.
+DEFAULT_SILENCE_MS = "400"
 
 REQUIRED_VARIABLES = ("APPS_FILE", "ROUTINES_FILE", "LOG_DIRECTORY", "WHISPER_MODEL_DIRECTORY")
 
@@ -58,6 +64,8 @@ class VoiceConfig:
     projects_root: Path
     ai: AiSettings
     wake_word: str
+    silence_ms: int
+    """Quiet that ends a phrase; less is faster, too little cuts a pause mid-command."""
     whisper_model: str
     whisper_model_directory: Path
     phone_host: str
@@ -67,6 +75,11 @@ class VoiceConfig:
     """PC microphones by sounddevice name or index; "default" is the Windows default."""
     avatar_directory: Path
     avatar_port: int
+    avatar_monitor: int
+    """Monitor number for the avatar (Windows' Settings > Display); the primary if absent."""
+    avatar_presets_file: Path
+    avatar_browser_profile: Path
+    avatar_exports_directory: Path
     hotkey: str | None
     code_projects_root: Path | None
     """Folder whose subfolders are the projects Jarvis follows up; None turns it off."""
@@ -107,6 +120,12 @@ def load_voice_config(environment: Mapping[str, str]) -> VoiceConfig:
     if not timeout_min.isdigit() or int(timeout_min) == 0:
         raise ConfigError("PROJECT_TASK_TIMEOUT_MIN must be a whole number of minutes")
     code_projects_root = environment.get("CODE_PROJECTS_ROOT")
+    avatar_monitor = environment.get("AVATAR_MONITOR") or DEFAULT_AVATAR_MONITOR
+    if not avatar_monitor.isdigit() or not 1 <= int(avatar_monitor) <= 9:
+        raise ConfigError("AVATAR_MONITOR must be a monitor number from 1 to 9")
+    silence_ms = environment.get("VOICE_SILENCE_MS") or DEFAULT_SILENCE_MS
+    if not silence_ms.isdigit() or not 200 <= int(silence_ms) <= 2000:
+        raise ConfigError("VOICE_SILENCE_MS must be from 200 to 2000 milliseconds")
 
     return VoiceConfig(
         apps_file=Path(environment["APPS_FILE"]),
@@ -115,6 +134,7 @@ def load_voice_config(environment: Mapping[str, str]) -> VoiceConfig:
         projects_root=Path(environment.get("PROJECTS_ROOT", DEFAULT_PROJECTS_ROOT)),
         ai=load_ai_settings(environment),
         wake_word=environment.get("VOICE_WAKE_WORD", "jarvis"),
+        silence_ms=int(silence_ms),
         whisper_model=environment.get("WHISPER_MODEL", "large-v3-turbo"),
         whisper_model_directory=Path(environment["WHISPER_MODEL_DIRECTORY"]),
         # All interfaces: the phone reaches the PC over the home Wi-Fi. The token guards it.
@@ -124,6 +144,16 @@ def load_voice_config(environment: Mapping[str, str]) -> VoiceConfig:
         microphones=microphones,
         avatar_directory=Path(environment.get("AVATAR_DIRECTORY") or DEFAULT_AVATAR_DIRECTORY),
         avatar_port=int(environment.get("AVATAR_PORT", "8776")),
+        avatar_monitor=int(avatar_monitor),
+        avatar_presets_file=Path(
+            environment.get("AVATAR_PRESETS_FILE") or AGENT_DIRECTORY / "avatar-presets.json"
+        ),
+        avatar_browser_profile=Path(
+            environment.get("AVATAR_BROWSER_PROFILE") or AGENT_DIRECTORY / ".avatar-browser"
+        ),
+        avatar_exports_directory=Path(
+            environment.get("AVATAR_EXPORTS_DIRECTORY") or AGENT_DIRECTORY / "avatar-exports"
+        ),
         hotkey=hotkey,
         code_projects_root=Path(code_projects_root) if code_projects_root else None,
         projects_excluded=tuple(

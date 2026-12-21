@@ -124,9 +124,18 @@ class FailingScreenLocker:
 class RecordingAvatar:
     def __init__(self) -> None:
         self.states: list[AvatarState] = []
+        self.heard_texts: list[str] = []
+        self.actions: list[str] = []
 
     def show(self, state: AvatarState) -> None:
         self.states.append(state)
+
+    def heard(self, text: str) -> None:
+        self.heard_texts.append(text)
+
+    def doing(self, action: str) -> None:
+        self.states.append(AvatarState.EXECUTING)
+        self.actions.append(action)
 
 
 class ScriptedModel:

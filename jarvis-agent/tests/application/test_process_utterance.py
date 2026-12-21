@@ -62,8 +62,15 @@ class ProcessUtteranceUseCaseTest(unittest.TestCase):
         self.assertEqual([], self.free_text.received_commands)
         self.assertEqual([], self.listener.outcomes)
 
-    def test_avatar_thinks_then_speaks_when_addressed(self) -> None:
+    def test_avatar_shows_the_phrase_and_the_known_action_running(self) -> None:
         self.use_case.execute("Jarvis, abre o Chrome.", "phone")
+
+        self.assertEqual(["Jarvis, abre o Chrome."], self.avatar.heard_texts)
+        self.assertEqual(["open_app"], self.avatar.actions)
+        self.assertEqual([AvatarState.EXECUTING, AvatarState.SPEAKING], self.avatar.states)
+
+    def test_avatar_thinks_when_the_ai_must_decide(self) -> None:
+        self.use_case.execute("Jarvis, que tal um filme hoje", "phone")
 
         self.assertEqual([AvatarState.THINKING, AvatarState.SPEAKING], self.avatar.states)
 
@@ -71,6 +78,13 @@ class ProcessUtteranceUseCaseTest(unittest.TestCase):
         self.use_case.execute("abre o chrome", "phone")
 
         self.assertEqual([], self.avatar.states)
+
+    def test_known_command_without_wake_word_tells_the_owner_how_to_ask(self) -> None:
+        self.use_case.execute("Abre o Chrome.", "pc-mic-1")
+        self.use_case.execute("hoje vai chover", "pc-mic-1")
+
+        self.assertEqual([], self.open_app.received_commands)
+        self.assertEqual(['Diga "Jarvis" antes do comando: Abre o Chrome.'], self.avatar.heard_texts)
 
     def test_hotkey_makes_the_wake_word_optional_for_one_phrase(self) -> None:
         self.activation.arm()

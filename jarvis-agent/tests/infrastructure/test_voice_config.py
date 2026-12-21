@@ -56,6 +56,15 @@ class LoadVoiceConfigTest(unittest.TestCase):
         with self.assertRaises(ConfigError):
             load_voice_config(self.environment)
 
+    def test_end_of_phrase_silence_defaults_to_400_ms_and_is_bounded(self) -> None:
+        self.assertEqual(400, load_voice_config(self.environment).silence_ms)
+        self.environment["VOICE_SILENCE_MS"] = "600"
+        self.assertEqual(600, load_voice_config(self.environment).silence_ms)
+        for bad in ("100", "abc", "5000"):
+            self.environment["VOICE_SILENCE_MS"] = bad
+            with self.subTest(bad=bad), self.assertRaises(ConfigError):
+                load_voice_config(self.environment)
+
 
 class ProjectFollowUpConfigTest(unittest.TestCase):
     def setUp(self) -> None:

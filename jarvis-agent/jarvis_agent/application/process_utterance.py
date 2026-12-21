@@ -50,6 +50,10 @@ class ProcessUtteranceUseCase:
         """`is_owner` checks the speaker's voice; it runs only for addressed phrases."""
         phrase = self._addressed_phrase(text)
         if phrase is None:
+            # A known command without "Jarvis" first is still ignored, but never silently.
+            if self._matcher.match(normalize_phrase(text)):
+                logger.info("ignored on %s: a command without the wake word", source)
+                self._avatar.heard(f'Diga "Jarvis" antes do comando: {text.strip()}')
             return None
         if is_owner is not None and not is_owner():
             logger.info("ignored on %s: not the owner's voice", source)
@@ -61,9 +65,13 @@ class ProcessUtteranceUseCase:
             logger.info("wake word alone on %s: listening for the command", source)
             return None
 
-        self._avatar.show(AvatarState.THINKING)
+        self._avatar.heard(text)
         request_id = f"voice:{source}"
         known_command = self._matcher.match(phrase)
+        if known_command:
+            self._avatar.doing(known_command.action)
+        else:
+            self._avatar.show(AvatarState.THINKING)
         command = (
             replace(known_command, request_id=request_id)
             if known_command

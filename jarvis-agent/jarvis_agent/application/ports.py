@@ -142,6 +142,14 @@ class AvatarDisplay(Protocol):
 
     def show(self, state: AvatarState) -> None: ...
 
+    def heard(self, text: str) -> None:
+        """A phrase addressed to Jarvis, shown as the live transcript."""
+        ...
+
+    def doing(self, action: str) -> None:
+        """An action started running (state EXECUTING)."""
+        ...
+
 
 class ScreenReader(Protocol):
     def read(self) -> Screen:
