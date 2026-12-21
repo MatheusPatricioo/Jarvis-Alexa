@@ -260,6 +260,19 @@ Checked means the code is in this repository with unit tests.
 - [ ] **Stage 8, cinematic command center**: a full-screen Jarvis interface for the monitors, with a locked/standby state, a zoom-in activation animation, live transcription of the conversation, the action being executed and a clear result state. Voice or gesture can wake the interface and open dashboards, but never replaces Windows PIN, password or biometrics.
 - [ ] **Call Jarvis**: an authenticated phone-call channel, so Jarvis appears as a contact and can be called from outside the room. The call reaches the same brain and allowlist as Alexa and the PC microphone; caller identity is verified by the channel, voice alone is not authentication, and sensitive actions still require confirmation.
 - [ ] **Multi-device scenes**: one command can wake the PC monitors, brighten the room lights and ask paired phones or tablets to open an approved app or play the same favorite song. Each device runs only its own allowlisted actions, reports success or failure separately, and locked phones are never bypassed: they wake and continue only after the owner unlocks them or through an operating-system feature that already authorizes the action.
+- [ ] **Stage 9 — Avatar Studio**: a customization screen with a live preview for choosing and mixing how Jarvis looks, without changing the brain, voice, memory or allowlist. The avatar is a skin over the same assistant, so swapping it never grants new actions.
+  - **Visual families** (swappable): holographic orb, liquid glass, particle sphere, Circuit, Membrane, Shards, Iris and minimal marble. A future Capivara Mode may join as an optional themed variation.
+  - **Customization menu**: colors, brightness/bloom, transparency, core size, particles, wireframe, rings/shells, rotation, deformation, background, voice reaction, per-state behavior, visible transcript/action, position/monitor, cinema/discreet/always-visible modes and performance/FPS/quality.
+  - **Starter presets**: Jarvis Classic, Ultron, Samantha, Circuit, Membrane, Shards, Focus Mode and Cinema Mode. Presets can be duplicated, renamed, edited, exported and imported as validated JSON. A preset is data, not executable code: importing one must never run arbitrary script or grant any new permission.
+  - **Visual contract**: the Python backend sends state, voice amplitude, transcript, current action and action status over WebSocket. Minimum states: `idle`, `listening`, `thinking`, `speaking`, `executing`, `error` and `locked`.
+  - **Camera and gestures** are optional and off by default. A gesture may rotate, zoom, switch presets and wake the interface, but it never replaces the Windows PIN, password or biometrics.
+  - If the renderer freezes or crashes, Jarvis keeps working by voice and text.
+  - **MIT references** to study and adapt, with credit and the MIT license preserved:
+    - Ultron Orb — holographic visual and gestures: https://github.com/SAGAR-TAMANG/ultron-by-sagar-builds
+    - Samantha UI — state/voice-amplitude integration over WebSocket: https://github.com/desertcache/samantha-ui
+    - Ship Notes — orb variations: https://github.com/aqualang89/shipnotes-components
+    - Talking Marble — lightweight component: https://github.com/imjustinliao/Talking-Marble
+  - **Suggested build order**: MVP with one family, the main controls, four presets and local saving; then real states over WebSocket; then new families; optional gestures; monitors and cinema mode; export/import and a local gallery.
 
 ## Stack
 
