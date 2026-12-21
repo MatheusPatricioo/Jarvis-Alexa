@@ -1,21 +1,31 @@
 import os
+import sys
+from typing import cast
 
+from anthropic import Anthropic
 from dotenv import load_dotenv
 
+from jarvis_agent.application.actions.pilot import PilotAction
 from jarvis_agent.application.ports import AvatarDisplay
 from jarvis_agent.application.process_utterance import ProcessUtteranceUseCase
 from jarvis_agent.application.voice_loop import VoiceLoop
 from jarvis_agent.composition import build_action_registry, configure_logging
+from jarvis_agent.domain.action import Action
 from jarvis_agent.domain.avatar_state import AvatarState
 from jarvis_agent.infrastructure.avatar_server import AvatarServer
+from jarvis_agent.infrastructure.claude_action_planner import ClaudeMessages
+from jarvis_agent.infrastructure.claude_pilot_planner import ClaudePilotPlanner
 from jarvis_agent.infrastructure.faster_whisper_transcriber import FasterWhisperTranscriber
 from jarvis_agent.infrastructure.held_avatar_state import HeldAvatarState
 from jarvis_agent.infrastructure.logging_outcome_listener import LoggingOutcomeListener
 from jarvis_agent.infrastructure.merged_audio_sources import ClipStream, merge_audio_sources
+from jarvis_agent.infrastructure.message_box_confirmer import MessageBoxConfirmer
 from jarvis_agent.infrastructure.microphone_audio_source import MicrophoneAudioSource
 from jarvis_agent.infrastructure.phone_audio_source import PhoneAudioSource
 from jarvis_agent.infrastructure.portuguese_command_matcher import PortugueseCommandMatcher
 from jarvis_agent.infrastructure.speech_segmenter import SpeechSegmenter
+from jarvis_agent.infrastructure.uia_desktop import UiaDesktop
+from jarvis_agent.infrastructure.user_stop_switch import UserStopSwitch
 from jarvis_agent.infrastructure.voice_config import VoiceConfig, load_voice_config
 
 
@@ -43,6 +53,17 @@ def build_audio_streams(config: VoiceConfig, avatar: AvatarDisplay) -> list[Clip
     return streams
 
 
+def build_pilot_actions(config: VoiceConfig) -> list[Action]:
+    """Pilot drives the mouse, so it is voice only (the owner is at the PC to stop it),
+    Windows only, and needs Claude to read the screen."""
+    if sys.platform != "win32" or not config.anthropic_api_key:
+        return []
+    client = Anthropic(api_key=config.anthropic_api_key)
+    desktop = UiaDesktop()
+    planner = ClaudePilotPlanner(cast(ClaudeMessages, client.messages), config.claude_strong_model)
+    return [PilotAction(desktop, desktop, planner, UserStopSwitch(), MessageBoxConfirmer())]
+
+
 def build_voice_channel(config: VoiceConfig) -> tuple[VoiceLoop, AvatarServer]:
     """Phone and PC mics -> Whisper -> actions, with the avatar page showing each step.
 
@@ -51,7 +72,9 @@ def build_voice_channel(config: VoiceConfig) -> tuple[VoiceLoop, AvatarServer]:
     avatar = HeldAvatarState()
     server = AvatarServer(avatar.current, config.avatar_directory, port=config.avatar_port)
 
-    action_registry, app_catalog, routine_names = build_action_registry(config)
+    action_registry, app_catalog, routine_names = build_action_registry(
+        config, build_pilot_actions(config)
+    )
     process_utterance = ProcessUtteranceUseCase(
         wake_word=config.wake_word,
         matcher=PortugueseCommandMatcher(app_catalog.app_names(), routine_names),

@@ -40,3 +40,12 @@ class PortugueseCommandMatcherTest(unittest.TestCase):
         ):
             with self.subTest(spoken=spoken):
                 self.assertIsNone(self.match(spoken))
+
+    def test_hands_piloto_requests_to_pilot_mode(self) -> None:
+        self.assertEqual(
+            Command("pilot", text="abre o bloco de notas e escreve oi"),
+            self.match("Piloto, abre o bloco de notas e escreve oi"),
+        )
+        self.assertEqual(
+            Command("pilot", text="fecha a aba"), self.match("modo piloto fecha a aba")
+        )

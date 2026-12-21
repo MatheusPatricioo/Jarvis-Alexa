@@ -13,6 +13,7 @@ LOCK_PATTERN = re.compile(
     r"^(?:bloqueia|bloquear|bloqueie|trava|travar|trave) "
     rf"{ARTICLE}(?:pc|computador|tela|maquina)$"
 )
+PILOT_PATTERN = re.compile(r"^(?:modo piloto|piloto|pilota|pilote) (?P<task>.+)$")
 ROUTINE_PATTERN = re.compile(rf"^(?:{OPEN_VERBS} |roda |rodar )?(?:a )?rotina (?P<name>.+)$")
 
 
@@ -25,7 +26,7 @@ class PortugueseCommandMatcher:
     """Recognises the simple, everyday phrases in Brazilian Portuguese without any model.
 
     "abre o chrome", "abre o site youtube.com", "bloqueia o pc" and "rotina arrived home"
-    run at once. Only an exact app, domain or routine name counts: a guess goes to Claude.
+    run at once; "piloto <pedido>" hands the request to Pilot mode. Only an exact app, domain or routine name counts: a guess goes to Claude.
     Phrases come in already normalized (normalize_phrase) and without the wake word.
     """
 
@@ -34,6 +35,8 @@ class PortugueseCommandMatcher:
         self._routines = {_key(name): name for name in routine_names}
 
     def match(self, phrase: str) -> Command | None:
+        if pilot := PILOT_PATTERN.match(normalize_phrase(phrase)):
+            return Command("pilot", text=pilot["task"])
         phrase = normalize_phrase(phrase.replace(" ponto ", "."))
         if LOCK_PATTERN.match(phrase):
             return Command("lock_computer")

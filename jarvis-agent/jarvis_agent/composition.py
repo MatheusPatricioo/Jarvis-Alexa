@@ -1,6 +1,7 @@
 """Builds the allowlist of actions, shared by every input channel (MQTT and voice)."""
 
 import logging
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Protocol, cast
 
@@ -89,9 +90,12 @@ def build_routine_actions(
 
 
 def build_action_registry(
-    settings: ActionSettings,
+    settings: ActionSettings, channel_actions: Sequence[Action] = ()
 ) -> tuple[ActionRegistry, JsonAppCatalog, list[str]]:
-    """The allowlist, the app catalog and the routine names (the voice matcher needs them)."""
+    """The allowlist, the app catalog and the routine names (the voice matcher needs them).
+
+    `channel_actions` are allowed on one channel only, like Pilot on the voice channel.
+    """
     app_catalog = JsonAppCatalog.from_file(settings.apps_file)
     allowed_actions: list[Action] = [
         OpenAppAction(app_catalog, SubprocessAppLauncher()),
@@ -104,5 +108,7 @@ def build_action_registry(
     free_text_actions: list[Action] = []
     if settings.anthropic_api_key:
         free_text_actions.append(build_free_text_action(settings, app_catalog, allowed_actions))
-    registry = ActionRegistry([*allowed_actions, *routine_actions, *free_text_actions])
+    registry = ActionRegistry(
+        [*allowed_actions, *routine_actions, *free_text_actions, *channel_actions]
+    )
     return registry, app_catalog, [routine.name for routine in routine_actions]

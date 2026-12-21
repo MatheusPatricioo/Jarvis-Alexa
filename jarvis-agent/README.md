@@ -150,6 +150,37 @@ O ícone da bandeja é `avatar/icon.png`; para trocar, substitua o arquivo.
 O modelo vem do app de desktop do Open Ultron (ícone na bandeja + janela no modo app do
 navegador, Apache-2.0). Nenhum arquivo dele foi copiado.
 
+## Modo piloto: o Jarvis mexe no mouse
+
+Diga **"Jarvis, piloto, <pedido>"**, por exemplo "Jarvis, piloto, pesquisa previsão do
+tempo no Chrome". O Jarvis lê os botões e campos da janela que está na frente (pela
+acessibilidade do Windows), pergunta ao Claude o próximo passo, clica e digita, uma tela por
+vez, até terminar ou chegar a 8 telas.
+
+**Para parar na hora:** aperte **Esc** ou mexa o mouse. Ele para antes do próximo passo.
+
+**Ele pergunta antes** (caixa Sim/Não, com "Não" já selecionado) de:
+
+- clicar em algo de pagamento (pagar, comprar, finalizar pedido, cartão, pix, boleto…);
+- digitar em campo de senha, de cartão ou de código, ou digitar um número de cartão;
+- clicar em algo que apaga (excluir, apagar, remover, lixeira, desinstalar, formatar…) ou
+  apertar Delete;
+- clicar num controle que não estava na tela.
+
+Se você disser não, ele não faz nada e encerra o pedido.
+
+Limites:
+
+- só funciona no canal de voz (você está no PC para parar), no Windows e com
+  `ANTHROPIC_API_KEY` no `.env`;
+- enquanto pilota, o Jarvis não escuta outros comandos;
+- só enxerga o que tem nome na acessibilidade do Windows: em jogos e telas desenhadas
+  (canvas), ele não vê os botões.
+
+A ideia vem do Pilot do Open Ultron (Apache-2.0): ler a janela pela UI Automation e parar
+com Esc ou com o mouse. O código e o prompt aqui são próprios; nenhum arquivo dele foi
+copiado.
+
 ## Rodando no Windows, passo a passo
 
 ### 1. Clonar no D:

@@ -8,3 +8,5 @@ sounddevice>=0.5,<1
 # Desktop app: tray icon near the clock.
 pystray>=0.19,<1
 pillow>=13,<14
+# Pilot mode: reads the active window's controls (Windows UI Automation).
+uiautomation>=2.0.20,<3; sys_platform == "win32"

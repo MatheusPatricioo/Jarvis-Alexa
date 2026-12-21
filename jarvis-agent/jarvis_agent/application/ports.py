@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+from contextlib import AbstractContextManager
 from typing import Protocol
 
 from jarvis_agent.domain.action_plan import ActionPlan
@@ -5,6 +7,7 @@ from jarvis_agent.domain.audio_clip import AudioClip
 from jarvis_agent.domain.avatar_state import AvatarState
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.command_outcome import CommandOutcome
+from jarvis_agent.domain.pilot import PilotStep, Screen, ScreenControl
 
 
 class CommandParser(Protocol):
@@ -64,3 +67,44 @@ class AvatarDisplay(Protocol):
     """Shows Jarvis's state on screen; the look itself lives behind the adapter."""
 
     def show(self, state: AvatarState) -> None: ...
+
+
+class ScreenReader(Protocol):
+    def read(self) -> Screen:
+        """The active window and the controls on it, numbered."""
+
+
+class DesktopController(Protocol):
+    """The real mouse and keyboard. Controls come from the latest ScreenReader.read()."""
+
+    def click(self, control: ScreenControl) -> None: ...
+
+    def type_text(self, control: ScreenControl, text: str) -> None: ...
+
+    def press(self, keys: str) -> None:
+        """Raises ValueError for a key it does not know, e.g. "ctrl+t"."""
+
+    def scroll(self, down: bool) -> None: ...
+
+
+class PilotPlanner(Protocol):
+    def next_steps(self, request: str, screen: Screen, done: Sequence[str]) -> list[PilotStep]:
+        """Raises PlannerUnavailableError when the model cannot be reached."""
+
+
+class StopSwitch(Protocol):
+    """Lets the user stop Pilot at once (a key, or taking the mouse back)."""
+
+    def start(self) -> None: ...
+
+    def stop_requested(self) -> bool: ...
+
+    def paused(self) -> AbstractContextManager[None]:
+        """While inside, the mouse and keys are Pilot's own (or a dialog's), not a stop."""
+
+    def end(self) -> None: ...
+
+
+class Confirmer(Protocol):
+    def confirm(self, question: str) -> bool:
+        """Asks the user; anything but a clear yes is no."""
