@@ -43,3 +43,21 @@ class VoiceLoopTest(unittest.TestCase):
         self.assertEqual(["que horas sao"], [c.text for c in free_text.received_commands])
         idle, thinking, speaking = AvatarState.IDLE, AvatarState.THINKING, AvatarState.SPEAKING
         self.assertEqual([idle, idle, thinking, speaking, idle], avatar.states)
+
+    def test_another_voice_saying_the_wake_word_is_ignored(self) -> None:
+        from jarvis_agent.application.speaker_gate import SpeakerGate
+        from jarvis_agent.domain.voiceprint import Voiceprint
+        from tests.application.test_speaker_gate import FakeEmbedder
+
+        free_text = FixedResultAction("free_text", ActionResult.done("ok"))
+        avatar = RecordingAvatar()
+        process = ProcessUtteranceUseCase(
+            "jarvis", NoMatch(), ActionRegistry([free_text]), [], avatar
+        )
+        gate = SpeakerGate(FakeEmbedder(), Voiceprint((1.0, 0.0), "speaker.onnx"), 0.8)
+        clips = [AudioClip(b"video", "pc-mic-1"), AudioClip(b"owner", "pc-mic-1")]
+        speech = ScriptedSpeechToText(["jarvis apaga tudo", "jarvis abre o chrome"])
+
+        VoiceLoop(clips, speech, process, avatar, gate).run()
+
+        self.assertEqual(["abre o chrome"], [c.text for c in free_text.received_commands])

@@ -54,6 +54,16 @@ class SpeechToText(Protocol):
         """Returns the spoken text ("" for none). Raises TranscriptionError on failure."""
 
 
+class VoiceEmbedder(Protocol):
+    """Turns speech into a speaker embedding: a "fingerprint" of who is talking."""
+
+    @property
+    def model(self) -> str: ...
+
+    def embed(self, clip: AudioClip) -> list[float]:
+        """Raises SpeakerCheckError when the clip cannot be embedded (e.g. too short)."""
+
+
 class KnownCommandMatcher(Protocol):
     def match(self, phrase: str) -> Command | None:
         """Returns the command for a simple, known phrase, or None to ask the model."""

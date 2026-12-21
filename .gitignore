@@ -5,3 +5,5 @@ jarvis-agent/logs/
 __pycache__/
 .pytest_cache/
 jarvis-agent/routines.json
+# Biometric: the owner's voiceprint stays on this PC
+jarvis-agent/voiceprint.json

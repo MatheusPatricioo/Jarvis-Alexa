@@ -1,3 +1,5 @@
+import logging
+from collections.abc import Callable
 from dataclasses import replace
 
 from jarvis_agent.application.action_registry import ActionRegistry
@@ -14,13 +16,16 @@ from jarvis_agent.domain.phrase import normalize_phrase
 
 FREE_TEXT_ACTION = "free_text"
 
+logger = logging.getLogger(__name__)
+
 
 class ProcessUtteranceUseCase:
     """Turns one transcribed phrase into one action.
 
     Only phrases that start with the wake word, or come right after the activation hotkey,
-    are for Jarvis; the rest of the room is ignored. A simple, known phrase runs at once without any model. Anything else goes to
-    free_text, the only path that reaches Claude (and only when a key is configured).
+    are for Jarvis, and with a voiceprint only in the owner's voice; the rest of the room is
+    ignored. A simple, known phrase runs at once without any model. Anything else goes to
+    free_text, the only path that reaches an AI model.
     """
 
     def __init__(
@@ -39,9 +44,15 @@ class ProcessUtteranceUseCase:
         self._avatar = avatar
         self._manual_activation = manual_activation or ManualActivation()
 
-    def execute(self, text: str, source: str) -> CommandOutcome | None:
+    def execute(
+        self, text: str, source: str, is_owner: Callable[[], bool] | None = None
+    ) -> CommandOutcome | None:
+        """`is_owner` checks the speaker's voice; it runs only for addressed phrases."""
         phrase = self._addressed_phrase(text)
         if not phrase:
+            return None
+        if is_owner is not None and not is_owner():
+            logger.info("ignored on %s: not the owner's voice", source)
             return None
 
         self._avatar.show(AvatarState.THINKING)

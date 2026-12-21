@@ -116,6 +116,31 @@ Aperte **Ctrl+Alt+J** em qualquer app: o avatar fica em "ouvindo" e a próxima f
 `VOICE_HOTKEY=ctrl+shift+space` no `.env`; `VOICE_HOTKEY=` vazio desliga. Se outro app já
 usa a combinação, o log avisa e o atalho fica desligado.
 
+### Só a voz do dono dá comando
+
+Duas camadas contra áudio de fundo (um vídeo tocando "Jarvis, ..." perto do microfone),
+as duas locais:
+
+1. **Palavra de ativação:** só frase que começa com `VOICE_WAKE_WORD` (padrão `jarvis`), ou
+   que vem logo depois do Ctrl+Alt+J, vira comando.
+2. **Impressão digital da voz:** com `SPEAKER_MODEL` no `.env`, o Jarvis compara a voz de
+   cada comando com a voz cadastrada (modelo WeSpeaker ResNet34 via sherpa-onnx, na CPU,
+   cerca de 60 ms por frase). Abaixo de `SPEAKER_THRESHOLD` (padrão 0,5), o comando é
+   ignorado e o log diz a semelhança. Só frases que começaram com "Jarvis" passam por essa
+   conferência; a conversa da sala não gasta nada.
+
+Cadastro (uma vez, ou de novo se trocar de microfone):
+
+```powershell
+Cadastrar-voz.cmd          # lê 6 frases, 5 s cada, no microfone de VOICE_MICROPHONES
+Cadastrar-voz.cmd --test   # Enter grava 3 s e mostra a semelhança e se aceita ou recusa
+```
+
+A voz fica em `voiceprint.json` (ou `VOICEPRINT_FILE`), fora do git: é dado biométrico e
+só existe neste PC. Para calibrar, rode o `--test` falando você e depois com um vídeo
+tocando: ponha o `SPEAKER_THRESHOLD` entre as duas faixas de números. Com vozes sintéticas
+do Windows, a mesma voz deu 0,91 a 0,93 e outra voz 0,24 a 0,28; voz real no microfone dá
+números menores, por isso o teste.
 ## Avatar na tela
 
 Enquanto o canal de voz roda, o avatar mostra o que o Jarvis está fazendo:

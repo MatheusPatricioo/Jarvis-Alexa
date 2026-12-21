@@ -22,5 +22,9 @@ class TranscriptionError(RuntimeError):
     """The speech-to-text model could not transcribe a clip."""
 
 
+class SpeakerCheckError(RuntimeError):
+    """The voice in a clip could not be checked (too short, silent, model error)."""
+
+
 class PlannerUnavailableError(RuntimeError):
     """No AI model could answer (not running, timeout, network, quota)."""

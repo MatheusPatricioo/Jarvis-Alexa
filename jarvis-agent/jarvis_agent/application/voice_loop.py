@@ -3,6 +3,7 @@ from collections.abc import Iterable
 
 from jarvis_agent.application.ports import AvatarDisplay, SpeechToText
 from jarvis_agent.application.process_utterance import ProcessUtteranceUseCase
+from jarvis_agent.application.speaker_gate import SpeakerGate
 from jarvis_agent.domain.audio_clip import AudioClip
 from jarvis_agent.domain.avatar_state import AvatarState
 from jarvis_agent.domain.errors import TranscriptionError
@@ -24,8 +25,10 @@ class VoiceLoop:
         speech_to_text: SpeechToText,
         process_utterance: ProcessUtteranceUseCase,
         avatar: AvatarDisplay,
+        speaker_gate: SpeakerGate | None = None,
     ) -> None:
         self._clips = clips
+        self._speaker_gate = speaker_gate
         self._speech_to_text = speech_to_text
         self._process_utterance = process_utterance
         self._avatar = avatar
@@ -44,5 +47,9 @@ class VoiceLoop:
             logger.warning("could not transcribe a clip from %s", clip.source, exc_info=True)
             return
         logger.info("heard on %s: %r", clip.source, text)
-        if text.strip():
-            self._process_utterance.execute(text, clip.source)
+        if not text.strip():
+            return
+        gate = self._speaker_gate
+        self._process_utterance.execute(
+            text, clip.source, (lambda: gate.is_owner(clip)) if gate else None
+        )

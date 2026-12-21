@@ -46,7 +46,11 @@ def main() -> None:
         lambda: window.open(),
         lambda: channel.avatar_server.close(),
     )
-    channel = build_voice_channel(config, notifier=tray)
+    try:
+        channel = build_voice_channel(config, notifier=tray)
+    except ConfigError as error:
+        show_error(f"Jarvis não abriu: {error}.")
+        raise SystemExit(1) from error
     channel.start_background()
 
     def listen() -> None:

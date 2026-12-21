@@ -1,4 +1,5 @@
 import unittest
+from collections.abc import Callable
 
 from jarvis_agent.application.action_registry import ActionRegistry
 from jarvis_agent.application.manual_activation import ManualActivation
@@ -83,3 +84,35 @@ class ProcessUtteranceUseCaseTest(unittest.TestCase):
         self.use_case.execute("Jarvis, abre o Chrome", "pc-mic-1")
 
         self.assertEqual("open_app", self.open_app.received_commands[0].action)
+
+
+class SpeakerCheckTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.free_text = FixedResultAction("free_text", ActionResult.done("ok"))
+        self.avatar = RecordingAvatar()
+        self.use_case = ProcessUtteranceUseCase(
+            "jarvis", FixedMatcher({}), ActionRegistry([self.free_text]), [], self.avatar
+        )
+        self.checks = 0
+
+    def owner(self, answer: bool) -> Callable[[], bool]:
+        def check() -> bool:
+            self.checks += 1
+            return answer
+
+        return check
+
+    def test_not_the_owner_runs_nothing_and_leaves_the_avatar_alone(self) -> None:
+        self.assertIsNone(
+            self.use_case.execute("Jarvis, apaga tudo", "pc-mic-1", self.owner(False))
+        )
+        self.assertEqual([], self.free_text.received_commands)
+        self.assertEqual([], self.avatar.states)
+
+    def test_voice_is_only_checked_for_phrases_addressed_to_jarvis(self) -> None:
+        self.use_case.execute("conversa qualquer na sala", "pc-mic-1", self.owner(True))
+        self.assertEqual(0, self.checks)
+
+        self.use_case.execute("Jarvis, abre o site g1.com", "pc-mic-1", self.owner(True))
+        self.assertEqual(1, self.checks)
+        self.assertEqual(1, len(self.free_text.received_commands))

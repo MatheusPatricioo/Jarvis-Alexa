@@ -11,6 +11,7 @@ from jarvis_agent.application.actions.project_task import ProjectTaskAction
 from jarvis_agent.application.manual_activation import ManualActivation
 from jarvis_agent.application.ports import AvatarDisplay, Notifier
 from jarvis_agent.application.process_utterance import ProcessUtteranceUseCase
+from jarvis_agent.application.speaker_gate import SpeakerGate
 from jarvis_agent.application.voice_loop import VoiceLoop
 from jarvis_agent.composition import (
     build_action_registry,
@@ -23,8 +24,10 @@ from jarvis_agent.domain.avatar_state import AvatarState
 from jarvis_agent.infrastructure.avatar_server import AvatarServer
 from jarvis_agent.infrastructure.claude_code_model import ClaudeCodeModel
 from jarvis_agent.infrastructure.claude_code_project_agent import ClaudeCodeProjectAgent
+from jarvis_agent.infrastructure.config import ConfigError
 from jarvis_agent.infrastructure.faster_whisper_transcriber import FasterWhisperTranscriber
 from jarvis_agent.infrastructure.held_avatar_state import HeldAvatarState
+from jarvis_agent.infrastructure.json_voiceprint_store import JsonVoiceprintStore
 from jarvis_agent.infrastructure.logging_notifier import LoggingNotifier
 from jarvis_agent.infrastructure.logging_outcome_listener import LoggingOutcomeListener
 from jarvis_agent.infrastructure.merged_audio_sources import ClipStream, merge_audio_sources
@@ -35,11 +38,16 @@ from jarvis_agent.infrastructure.ollama_model import OllamaModel
 from jarvis_agent.infrastructure.phone_audio_source import PhoneAudioSource
 from jarvis_agent.infrastructure.portuguese_command_matcher import PortugueseCommandMatcher
 from jarvis_agent.infrastructure.project_documents import ProjectDocuments, list_projects
+from jarvis_agent.infrastructure.sherpa_voice_embedder import SherpaVoiceEmbedder
 from jarvis_agent.infrastructure.speech_segmenter import SpeechSegmenter
 from jarvis_agent.infrastructure.status_file import StatusFile
 from jarvis_agent.infrastructure.uia_desktop import UiaDesktop
 from jarvis_agent.infrastructure.user_stop_switch import UserStopSwitch
-from jarvis_agent.infrastructure.voice_config import VoiceConfig, load_voice_config
+from jarvis_agent.infrastructure.voice_config import (
+    SpeakerSettings,
+    VoiceConfig,
+    load_voice_config,
+)
 from jarvis_agent.infrastructure.windows_hotkey import GlobalHotkey
 
 
@@ -105,6 +113,27 @@ def build_project_actions(
     return actions, projects
 
 
+ENROLL_HINT = "cadastre a sua voz: Cadastrar-voz.cmd (ou python -m jarvis_agent.voice_enroll)"
+
+
+def build_speaker_gate(settings: SpeakerSettings) -> SpeakerGate | None:
+    """Only the owner's voice gives commands, when SPEAKER_MODEL is set."""
+    if settings.model_path is None:
+        return None
+    try:
+        voiceprint = JsonVoiceprintStore(settings.voiceprint_file).load()
+    except ValueError as error:
+        raise ConfigError(f"{error}; {ENROLL_HINT}") from error
+    if voiceprint is None:
+        raise ConfigError(
+            f"SPEAKER_MODEL está ligado mas nenhuma voz foi cadastrada; {ENROLL_HINT}"
+        )
+    try:
+        return SpeakerGate(SherpaVoiceEmbedder(settings.model_path), voiceprint, settings.threshold)
+    except ValueError as error:
+        raise ConfigError(f"{error}; {ENROLL_HINT}") from error
+
+
 @dataclass(frozen=True)
 class VoiceChannel:
     voice_loop: VoiceLoop
@@ -158,7 +187,10 @@ def build_voice_channel(config: VoiceConfig, notifier: Notifier | None = None) -
             avatar.show(AvatarState.IDLE)
 
     hotkey = GlobalHotkey(config.hotkey, on_hotkey) if config.hotkey else None
-    return VoiceChannel(VoiceLoop(clips, transcriber, process_utterance, avatar), server, hotkey)
+    voice_loop = VoiceLoop(
+        clips, transcriber, process_utterance, avatar, build_speaker_gate(config.speaker)
+    )
+    return VoiceChannel(voice_loop, server, hotkey)
 
 
 def main() -> None:

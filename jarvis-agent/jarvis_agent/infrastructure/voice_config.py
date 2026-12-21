@@ -19,6 +19,36 @@ DEFAULT_AVATAR_DIRECTORY = Path(__file__).resolve().parents[2] / "avatar"
 
 REQUIRED_VARIABLES = ("APPS_FILE", "ROUTINES_FILE", "LOG_DIRECTORY", "WHISPER_MODEL_DIRECTORY")
 
+# Git-ignored: the voiceprint is biometric data and stays on this PC.
+DEFAULT_VOICEPRINT_FILE = Path(__file__).resolve().parents[2] / "voiceprint.json"
+# Starting point, not a measured value: tune it with `voice_enroll --test` (see README).
+DEFAULT_SPEAKER_THRESHOLD = "0.5"
+
+
+@dataclass(frozen=True)
+class SpeakerSettings:
+    model_path: Path | None
+    """The speaker embedding model (.onnx); None turns voice checking off."""
+    voiceprint_file: Path
+    threshold: float
+    """Minimum cosine similarity to the owner's voiceprint, between 0 and 1."""
+
+
+def load_speaker_settings(environment: Mapping[str, str]) -> SpeakerSettings:
+    raw_threshold = environment.get("SPEAKER_THRESHOLD") or DEFAULT_SPEAKER_THRESHOLD
+    try:
+        threshold = float(raw_threshold)
+    except ValueError:
+        threshold = -1.0
+    if not 0 < threshold < 1:
+        raise ConfigError("SPEAKER_THRESHOLD must be a number between 0 and 1, e.g. 0.5")
+    model = environment.get("SPEAKER_MODEL")
+    return SpeakerSettings(
+        model_path=Path(model) if model else None,
+        voiceprint_file=Path(environment.get("VOICEPRINT_FILE") or DEFAULT_VOICEPRINT_FILE),
+        threshold=threshold,
+    )
+
 
 @dataclass(frozen=True)
 class VoiceConfig:
@@ -43,6 +73,7 @@ class VoiceConfig:
     projects_excluded: tuple[str, ...]
     project_permission_mode: str
     project_task_timeout_s: float
+    speaker: SpeakerSettings
 
 
 def load_voice_config(environment: Mapping[str, str]) -> VoiceConfig:
@@ -102,4 +133,5 @@ def load_voice_config(environment: Mapping[str, str]) -> VoiceConfig:
         ),
         project_permission_mode=permission_mode,
         project_task_timeout_s=int(timeout_min) * 60.0,
+        speaker=load_speaker_settings(environment),
     )
