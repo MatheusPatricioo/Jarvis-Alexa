@@ -1,6 +1,6 @@
 """Folders and apps: "abre a pasta downloads", "fecha o spotify", "mata o chrome".
 
-Reads APPS_FILE (the same apps.json as open_app) for the programs it may close.
+Closes the same apps open_app opens: apps.json plus the Start menu.
 """
 
 import re
@@ -12,9 +12,10 @@ from jarvis_agent.application.actions.open_folder import OpenFolderAction
 from jarvis_agent.application.confirmation_gate import ConfirmationGate
 from jarvis_agent.application.ports import AppCatalog, AppCloser, FolderOpener
 from jarvis_agent.areas import ActionArea
+from jarvis_agent.domain.app_names import spoken_index, spoken_key
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.known_folders import KNOWN_FOLDERS, known_folder
-from jarvis_agent.infrastructure.json_app_catalog import JsonAppCatalog
+from jarvis_agent.infrastructure.installed_apps import build_app_catalog
 from jarvis_agent.infrastructure.model_action_planner import PlannerAction
 from jarvis_agent.infrastructure.portuguese_command_matcher import (
     ARTICLE,
@@ -52,11 +53,11 @@ def folder_rule(app_names: Sequence[str]) -> PhraseRule:
 
 
 def close_rule(app_names: Sequence[str]) -> PhraseRule:
-    apps = {app_key(name): name for name in app_names}
+    apps = spoken_index(app_names)
 
     def match(phrase: str) -> Command | None:
         found = CLOSE_PATTERN.match(phrase)
-        if not found or not (app := apps.get(app_key(found["name"]))):
+        if not found or not (app := apps.get(spoken_key(found["name"]))):
             return None
         force = bool(found["force"]) or found["verb"].startswith(("mat", "forca"))
         return Command("force_close_app" if force else "close_app", target=app)
@@ -97,7 +98,7 @@ def folders_apps_area(
 
 
 def build_folders_apps_area(environment: Mapping[str, str], gate: ConfirmationGate) -> ActionArea:
-    catalog = JsonAppCatalog.from_file(Path(environment["APPS_FILE"]))
+    catalog = build_app_catalog(Path(environment["APPS_FILE"]))
     return folders_apps_area(
         catalog, catalog.app_names(), gate, WindowsFolderOpener(), TaskkillAppCloser()
     )

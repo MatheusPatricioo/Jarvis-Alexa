@@ -1,8 +1,10 @@
 import re
 from collections.abc import Callable, Iterable, Sequence
 
+from jarvis_agent.domain.app_names import spoken_index, spoken_key
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.phrase import normalize_phrase
+from jarvis_agent.domain.project_names import matching_projects
 
 OPEN_VERBS = r"(?:abre|abra|abrir|abri|inicia|inicie|iniciar|executa|execute|executar|liga|ligar)"
 POLITENESS = re.compile(
@@ -20,11 +22,12 @@ LOCK_PATTERN = re.compile(
 PILOT_PATTERN = re.compile(r"^(?:modo piloto|piloto|pilota|pilote) (?P<task>.+)$")
 ROUTINE_PATTERN = re.compile(rf"^(?:{OPEN_VERBS} |roda |rodar )?(?:a )?rotina (?P<name>.+)$")
 PROJECT_WORD = re.compile(r"\bprojetos?\b")
+# "abre o godot NA capivara": where the app opens; "pesquisa capivara" is not a place.
+ON_PROJECT = re.compile(r"\b(?:no|na|em|pro|pra|projeto|pasta) (?P<place>.+)$")
 QUESTION_START = re.compile(
     r"^(?:como|qual|quais|o que|oque|onde|em que|quanto|quando|quem|por que|porque|"
     r"tem|falta|me diz|me fala|me conta)\b"
 )
-MIN_PROJECT_WORD_LENGTH = 4
 
 PhraseRule = Callable[[str], Command | None]
 """Recognises one kind of phrase (already normalized) or returns None."""
@@ -55,7 +58,8 @@ class PortugueseCommandMatcher:
         """`rules` come from each area (folders, weather, system...) and are tried first,
         in order, before the built-in open/lock/routine phrases."""
         self._rules = list(rules)
-        self._apps = {app_key(name): name for name in app_names}
+        # "cs" for Counter-Strike 2, "faceit" for FACEIT: every way to say an app.
+        self._apps = spoken_index(app_names)
         self._routines = {app_key(name): name for name in routine_names}
         # shortcut: project folders are read at start; a new one needs a Jarvis restart.
         self._projects = list(project_names)
@@ -63,6 +67,8 @@ class PortugueseCommandMatcher:
     def match(self, phrase: str) -> Command | None:
         if pilot := PILOT_PATTERN.match(normalize_phrase(phrase)):
             return Command("pilot", text=pilot["task"])
+        if app_in_project := self._open_in_project(phrase):
+            return app_in_project
         if project_command := self._project(normalize_phrase(phrase)):
             return project_command
         phrase = normalize_phrase(phrase.replace(" ponto ", "."))
@@ -93,25 +99,30 @@ class PortugueseCommandMatcher:
         return Command("project_task", target=project, text=phrase) if project else None
 
     def _named_project(self, phrase: str) -> str | None:
-        padded = f" {phrase} "
-        spoken = {
-            name: normalize_phrase(name.replace("-", " ").replace("_", " "))
-            for name in self._projects
-        }
-        full = [name for name, words in spoken.items() if f" {words} " in padded]
-        if len(full) == 1:
-            return full[0]
-        # "capivara" for capivara-lora-training-pipeline: a word only one project has.
-        owners: dict[str, set[str]] = {}
-        for name, words in spoken.items():
-            for word in words.split():
-                owners.setdefault(word, set()).add(name)
-        partial = {
-            next(iter(names))
-            for word, names in owners.items()
-            if len(names) == 1 and len(word) >= MIN_PROJECT_WORD_LENGTH and f" {word} " in padded
-        }
-        return partial.pop() if len(partial) == 1 else None
+        projects = matching_projects(phrase, self._projects)
+        return projects[0] if len(projects) == 1 else None
+
+    def _open_in_project(self, phrase: str) -> Command | None:
+        """ "abre o godot na capivara ...": an app opened on a project wins over the project
+        and area phrases."""
+        phrase = " ".join(POLITENESS.sub(" ", normalize_phrase(phrase)).split())
+        opened = OPEN_PATTERN.match(phrase)
+        command = self._app_with_rest(opened["name"]) if opened else None
+        place = ON_PROJECT.search(command.text or "") if command else None
+        if command and place and matching_projects(place["place"], self._projects):
+            return command
+        return None
+
+    def _app_with_rest(self, spoken: str) -> Command | None:
+        """The longest app name the phrase starts with; the rest is what to do with it."""
+        words = spoken.split()
+        for size in range(len(words), 0, -1):
+            if app := self._apps.get(spoken_key(" ".join(words[:size]))):
+                rest = " ".join(words[size:])
+                if rest:
+                    return Command("open_app_context", target=app, text=rest)
+                return Command("open_app", target=app)
+        return None
 
     def _routine(self, spoken_name: str) -> Command | None:
         name = self._routines.get(app_key(spoken_name))
@@ -120,8 +131,9 @@ class PortugueseCommandMatcher:
     def _open(self, spoken_name: str) -> Command | None:
         if site := SITE_PATTERN.match(spoken_name):
             spoken_name = site["site"]
-        elif app := self._apps.get(app_key(spoken_name)):
-            return Command("open_app", target=app)
+        elif (app_command := self._app_with_rest(spoken_name)) and not app_command.text:
+            # "abre o chrome e depois ..." goes to the AI whole, which plans every step.
+            return app_command
 
         domain = spoken_name.replace(" ", "")
         if DOMAIN_PATTERN.match(domain):

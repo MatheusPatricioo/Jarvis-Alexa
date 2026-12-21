@@ -1,0 +1,50 @@
+"""How the owner says an installed app's name: "cs" for Counter-Strike 2, "phpstorm" for
+PhpStorm 2026.2.3, "faceit" for FACEIT. Spoken keys are normalized and without spaces."""
+
+import re
+from collections.abc import Iterable
+
+from jarvis_agent.domain.phrase import normalize_phrase
+
+_VERSION = re.compile(r"^v?\d+(?:[.\d]*)$")
+MIN_FIRST_WORD = 4
+
+
+def spoken_key(name: str) -> str:
+    return normalize_phrase(name.replace("_", " ").replace("-", " ")).replace(" ", "")
+
+
+def _aliases(name: str) -> set[str]:
+    words = normalize_phrase(name.replace("_", " ").replace("-", " ")).split()
+    if not words:
+        return set()
+    plain = list(words)
+    while len(plain) > 1 and _VERSION.match(plain[-1]):
+        plain.pop()  # "phpstorm 2026.2.3" -> "phpstorm", "counter strike 2" -> "counter strike"
+    aliases = {"".join(plain)}
+    if len(words) > 1:
+        aliases.add(
+            "".join(w[0] for w in words if not _VERSION.match(w))
+            + "".join(w for w in words if _VERSION.match(w))
+        )  # "counter strike 2" -> "cs2"
+        if len(plain) > 1:
+            aliases.add("".join(w[0] for w in plain))  # -> "cs"
+    if len(plain[0]) >= MIN_FIRST_WORD:
+        # "gamers club anti cheat" -> "gamers", "gamersclub", "gamersclubanti"
+        aliases.update("".join(plain[:size]) for size in range(1, len(plain)))
+    return aliases
+
+
+def spoken_index(names: Iterable[str]) -> dict[str, str]:
+    """Spoken key -> app name. Full names always count; a shorter alias only when a single
+    app has it, so "steam" never stands for both Steam and Steam VR."""
+    names = list(names)
+    index = {spoken_key(name): name for name in names}
+    owners: dict[str, set[str]] = {}
+    for name in names:
+        for alias in _aliases(name):
+            owners.setdefault(alias, set()).add(name)
+    for alias, apps in owners.items():
+        if len(apps) == 1 and alias not in index:
+            index[alias] = next(iter(apps))
+    return index

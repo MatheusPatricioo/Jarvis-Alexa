@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 from jarvis_agent.domain.action_plan import ActionPlan
 from jarvis_agent.domain.action_result import ActionResult
 from jarvis_agent.domain.avatar_state import AvatarState
@@ -48,13 +50,15 @@ class RecordingOutcomeListener:
 class RecordingAppLauncher:
     def __init__(self) -> None:
         self.launched_paths: list[str] = []
+        self.launched_arguments: list[list[str]] = []
 
-    def launch(self, executable_path: str) -> None:
+    def launch(self, executable_path: str, arguments: Sequence[str] = ()) -> None:
         self.launched_paths.append(executable_path)
+        self.launched_arguments.append(list(arguments))
 
 
 class FailingAppLauncher:
-    def launch(self, executable_path: str) -> None:
+    def launch(self, executable_path: str, arguments: Sequence[str] = ()) -> None:
         raise AppLaunchError("executable was not found")
 
 
@@ -64,6 +68,10 @@ class DictionaryAppCatalog:
 
     def find_executable(self, app_name: str) -> str | None:
         return self._app_paths.get(app_name)
+
+    def find_program(self, app_name: str) -> str | None:
+        path = self._app_paths.get(app_name)
+        return path if path and path.endswith(".exe") else None
 
 
 class RecordingUrlOpener:

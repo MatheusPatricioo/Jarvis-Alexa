@@ -90,3 +90,34 @@ class ProjectPhrasesTest(unittest.TestCase):
 
     def test_creating_a_new_project_still_goes_to_the_model(self) -> None:
         self.assertIsNone(self.match("cria um projeto chamado api-loja"))
+
+
+class InstalledAppsMatcherTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.matcher = PortugueseCommandMatcher(
+            app_names=["Counter-Strike 2", "FACEIT", "Godot_v4.7", "chrome"],
+            routine_names=[],
+            project_names=["jarvis-alexa", "capivara-lora-training-pipeline"],
+        )
+
+    def match(self, spoken: str) -> Command | None:
+        return self.matcher.match(normalize_phrase(spoken))
+
+    def test_an_app_by_the_name_the_owner_says(self) -> None:
+        self.assertEqual(Command("open_app", target="Counter-Strike 2"), self.match("abre o CS"))
+        self.assertEqual(Command("open_app", target="FACEIT"), self.match("abre o FACEIT"))
+        self.assertEqual(Command("open_app", target="Godot_v4.7"), self.match("abre o Godot"))
+
+    def test_an_app_on_a_project_with_the_rest_of_the_phrase(self) -> None:
+        rest = "porque eu quero testar uma coisa na capivara"
+        self.assertEqual(
+            Command("open_app_context", target="Godot_v4.7", text=rest),
+            self.match(f"abra o Godot {rest}"),
+        )
+        self.assertEqual(
+            Command("open_app_context", target="chrome", text="no projeto jarvis"),
+            self.match("abre o chrome no projeto jarvis"),
+        )
+
+    def test_open_and_do_something_else_goes_to_the_ai_whole(self) -> None:
+        self.assertIsNone(self.match("abre o chrome e depois pesquisa capivara"))

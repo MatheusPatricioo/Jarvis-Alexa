@@ -6,6 +6,8 @@ from dataclasses import dataclass
 
 from dotenv import load_dotenv
 
+from jarvis_agent.application.action_registry import ActionRegistry
+from jarvis_agent.application.actions.open_app_context import OpenAppContextAction
 from jarvis_agent.application.actions.pilot import PilotAction
 from jarvis_agent.application.actions.project_question import ProjectQuestionAction
 from jarvis_agent.application.actions.project_task import ProjectTaskAction
@@ -39,6 +41,8 @@ from jarvis_agent.infrastructure.claude_code_model import ClaudeCodeModel
 from jarvis_agent.infrastructure.claude_code_project_agent import ClaudeCodeProjectAgent
 from jarvis_agent.infrastructure.config import ConfigError
 from jarvis_agent.infrastructure.faster_whisper_transcriber import FasterWhisperTranscriber
+from jarvis_agent.infrastructure.folder_arguments import folder_arguments
+from jarvis_agent.infrastructure.installed_apps import build_app_catalog
 from jarvis_agent.infrastructure.json_preset_store import JsonPresetStore
 from jarvis_agent.infrastructure.json_voiceprint_store import JsonVoiceprintStore
 from jarvis_agent.infrastructure.logging_notifier import LoggingNotifier
@@ -54,6 +58,7 @@ from jarvis_agent.infrastructure.project_documents import ProjectDocuments, list
 from jarvis_agent.infrastructure.sherpa_voice_embedder import SherpaVoiceEmbedder
 from jarvis_agent.infrastructure.speech_segmenter import SpeechSegmenter
 from jarvis_agent.infrastructure.status_file import StatusFile
+from jarvis_agent.infrastructure.subprocess_app_launcher import SubprocessAppLauncher
 from jarvis_agent.infrastructure.uia_desktop import UiaDesktop
 from jarvis_agent.infrastructure.user_stop_switch import UserStopSwitch
 from jarvis_agent.infrastructure.voice_config import (
@@ -220,9 +225,21 @@ def build_voice_channel(config: VoiceConfig, notifier: Notifier | None = None) -
         *build_areas(os.environ, ConfirmationGate(confirmer, confirm_policies(os.environ))),
         avatar_area(AvatarRemote(server)),
     ]
-    action_registry, app_catalog, routine_names = build_action_registry(
-        config, [*build_pilot_actions(config), *project_actions], areas
+    # The registry is built with this action in it, so the action reaches it later.
+    registry: list[ActionRegistry] = []
+    open_in_context = OpenAppContextAction(
+        build_app_catalog(config.apps_file),
+        SubprocessAppLauncher(),
+        config.projects_root,
+        project_names,
+        confirmer,
+        folder_arguments,
+        lambda command: registry[0].execute(command),
     )
+    action_registry, app_catalog, routine_names = build_action_registry(
+        config, [*build_pilot_actions(config), *project_actions, open_in_context], areas
+    )
+    registry.append(action_registry)
     rules = [rule for area in areas for rule in area.phrase_rules]
     process_utterance = ProcessUtteranceUseCase(
         wake_word=config.wake_word,

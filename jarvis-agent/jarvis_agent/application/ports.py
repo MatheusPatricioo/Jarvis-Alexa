@@ -21,8 +21,13 @@ class AppCatalog(Protocol):
     def find_executable(self, app_name: str) -> str | None: ...
 
 
+class ProgramCatalog(AppCatalog, Protocol):
+    def find_program(self, app_name: str) -> str | None:
+        """The app's .exe, to open it on a folder; None when it has none (Store apps)."""
+
+
 class AppLauncher(Protocol):
-    def launch(self, executable_path: str) -> None:
+    def launch(self, executable_path: str, arguments: Sequence[str] = ()) -> None:
         """Raises AppLaunchError when the app cannot be started."""
 
 

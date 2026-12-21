@@ -19,7 +19,7 @@ from jarvis_agent.domain.action import Action
 from jarvis_agent.infrastructure.claude_code_model import ClaudeCodeModel
 from jarvis_agent.infrastructure.config import AiSettings
 from jarvis_agent.infrastructure.directory_project_workspace import DirectoryProjectWorkspace
-from jarvis_agent.infrastructure.json_app_catalog import JsonAppCatalog
+from jarvis_agent.infrastructure.installed_apps import InstalledAppCatalog, build_app_catalog
 from jarvis_agent.infrastructure.json_routine_catalog import JsonRoutineCatalog
 from jarvis_agent.infrastructure.model_action_planner import (
     ModelActionPlanner,
@@ -85,13 +85,13 @@ def build_action_registry(
     settings: ActionSettings,
     channel_actions: Sequence[Action] = (),
     areas: Sequence[ActionArea] = (),
-) -> tuple[ActionRegistry, JsonAppCatalog, list[str]]:
+) -> tuple[ActionRegistry, InstalledAppCatalog, list[str]]:
     """The allowlist, the app catalog and the routine names (the voice matcher needs them).
 
     `channel_actions` are allowed on one channel only, like Pilot on the voice channel.
     `areas` add their actions to the allowlist and to what the AI planner may choose.
     """
-    app_catalog = JsonAppCatalog.from_file(settings.apps_file)
+    app_catalog = build_app_catalog(settings.apps_file)
     allowed_actions: list[Action] = [
         OpenAppAction(app_catalog, SubprocessAppLauncher()),
         OpenUrlAction(WebbrowserUrlOpener()),
