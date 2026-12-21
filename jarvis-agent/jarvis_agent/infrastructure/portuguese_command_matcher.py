@@ -4,7 +4,11 @@ from collections.abc import Callable, Iterable, Sequence
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.phrase import normalize_phrase
 
-OPEN_VERBS = r"(?:abre|abra|abrir|abri|inicia|iniciar|executa|executar|liga|ligar)"
+OPEN_VERBS = r"(?:abre|abra|abrir|abri|inicia|inicie|iniciar|executa|execute|executar|liga|ligar)"
+POLITENESS = re.compile(
+    r"^(?:(?:voce |tu )?(?:pode|poderia|podia|consegue|conseguiria) |por favor )+"
+    r"|\b(?:pra mim|para mim|por favor)\b"
+)
 ARTICLE = r"(?:o |a |os |as |um |uma )?"
 OPEN_PATTERN = re.compile(rf"^{OPEN_VERBS} {ARTICLE}(?P<name>.+)$")
 SITE_PATTERN = re.compile(r"^(?:site |pagina )(?:do |da |de )?(?P<site>.+)$")
@@ -26,7 +30,7 @@ PhraseRule = Callable[[str], Command | None]
 """Recognises one kind of phrase (already normalized) or returns None."""
 
 
-def _key(name: str) -> str:
+def app_key(name: str) -> str:
     """How a spoken name is compared with a configured one: "VS Code" and "vscode" match."""
     return normalize_phrase(name.replace("_", " ")).replace(" ", "")
 
@@ -51,8 +55,8 @@ class PortugueseCommandMatcher:
         """`rules` come from each area (folders, weather, system...) and are tried first,
         in order, before the built-in open/lock/routine phrases."""
         self._rules = list(rules)
-        self._apps = {_key(name): name for name in app_names}
-        self._routines = {_key(name): name for name in routine_names}
+        self._apps = {app_key(name): name for name in app_names}
+        self._routines = {app_key(name): name for name in routine_names}
         # shortcut: project folders are read at start; a new one needs a Jarvis restart.
         self._projects = list(project_names)
 
@@ -62,6 +66,8 @@ class PortugueseCommandMatcher:
         if project_command := self._project(normalize_phrase(phrase)):
             return project_command
         phrase = normalize_phrase(phrase.replace(" ponto ", "."))
+        # "pode abrir o chrome pra mim" is the same order as "abre o chrome".
+        phrase = " ".join(POLITENESS.sub(" ", phrase).split())
         for rule in self._rules:
             if command := rule(phrase):
                 return command
@@ -108,13 +114,13 @@ class PortugueseCommandMatcher:
         return partial.pop() if len(partial) == 1 else None
 
     def _routine(self, spoken_name: str) -> Command | None:
-        name = self._routines.get(_key(spoken_name))
+        name = self._routines.get(app_key(spoken_name))
         return Command(name) if name else None
 
     def _open(self, spoken_name: str) -> Command | None:
         if site := SITE_PATTERN.match(spoken_name):
             spoken_name = site["site"]
-        elif app := self._apps.get(_key(spoken_name)):
+        elif app := self._apps.get(app_key(spoken_name)):
             return Command("open_app", target=app)
 
         domain = spoken_name.replace(" ", "")

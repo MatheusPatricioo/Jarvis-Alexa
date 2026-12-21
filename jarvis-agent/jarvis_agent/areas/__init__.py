@@ -40,5 +40,13 @@ def build_areas(
     """
     # Imported here: each area module imports ActionArea from this package.
     from jarvis_agent.areas.complex import build_complex_area
+    from jarvis_agent.areas.folders_apps import build_folders_apps_area
+    from jarvis_agent.areas.system import build_system_area
+    from jarvis_agent.areas.web_weather import web_weather_area
 
-    return [build_complex_area()]
+    return [
+        build_folders_apps_area(environment, gate),
+        build_system_area(environment, gate),
+        web_weather_area(environment),
+        build_complex_area(),
+    ]

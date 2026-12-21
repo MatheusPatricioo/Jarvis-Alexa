@@ -26,6 +26,14 @@ class AppLauncher(Protocol):
         """Raises AppLaunchError when the app cannot be started."""
 
 
+class AppCloser(Protocol):
+    def close(self, executable_path: str, force: bool) -> None:
+        """Closes every window of that program (`force`: kills it, unsaved work is lost).
+
+        Raises AppCloseError when it is not running or does not close.
+        """
+
+
 class CommandOutcomeListener(Protocol):
     """Observer: told about every outcome, whatever it was."""
 
