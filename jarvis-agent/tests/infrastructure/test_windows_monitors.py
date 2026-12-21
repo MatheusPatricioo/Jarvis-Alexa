@@ -21,3 +21,15 @@ class MonitorsTest(unittest.TestCase):
         self.assertEqual((380, 440), (rect.width, rect.height))
         self.assertEqual(SIDE.work_area.right - 24, rect.right)
         self.assertEqual(SIDE.work_area.bottom - 24, rect.bottom)
+
+    def test_the_focus_card_goes_to_the_chosen_corner(self) -> None:
+        work = SIDE.work_area
+        cases = {
+            "top-left": (work.left + 24, work.top + 24),
+            "top-right": (work.right - 24 - 380, work.top + 24),
+            "bottom-left": (work.left + 24, work.bottom - 24 - 440),
+        }
+        for corner, (left, top) in cases.items():
+            with self.subTest(corner):
+                rect = window_rect(SIDE, "focus", corner)
+                self.assertEqual((left, top, 380, 440), (rect.left, rect.top, rect.width, rect.height))

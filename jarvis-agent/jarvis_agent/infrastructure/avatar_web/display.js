@@ -17,6 +17,7 @@ const renderer = new OrbRenderer(canvas, {
     $("fallback").hidden = false;
   },
 });
+renderer.enablePointer();
 if (!renderer.ok) {
   canvas.hidden = true;
   $("fallback").hidden = false;

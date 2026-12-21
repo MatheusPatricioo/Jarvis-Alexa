@@ -197,7 +197,9 @@ class WindowsAvatarWindow:
         monitor = pick_monitor(self._monitors(), number)
         if monitor is None:
             return
-        rect = window_rect(monitor, str(screen.get("mode", "cinema")))
+        rect = window_rect(
+            monitor, str(screen.get("mode", "cinema")), str(screen.get("corner", "bottom-right"))
+        )
         user32 = _user32()
         style = user32.GetWindowLongPtrW(handle, GWL_STYLE) & 0xFFFFFFFF
         frame = WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX

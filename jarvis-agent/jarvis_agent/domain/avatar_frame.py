@@ -20,6 +20,9 @@ class AvatarFrame:
     """"" (none yet), running, done or failed."""
     detail: str = ""
     """A reply for the owner, or why the action failed; empty for silent successes."""
+    form_level: int = 0
+    """The form asked for by voice (1 compact orb .. 4 full presence); 0 lets the preset
+    decide. Presentation only: no form grants any action."""
 
     def to_json(self) -> dict[str, object]:
         return {"type": "frame", **asdict(self), "state": self.state.value}

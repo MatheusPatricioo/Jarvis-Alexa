@@ -171,6 +171,42 @@ No código, o avatar é a porta `AvatarDisplay`. O pipeline de voz só diz o est
 desenha é o adaptador (`HeldAvatarState` + `AvatarServer`). A ideia do avatar com estados
 vem do Open Ultron (Apache-2.0); nenhum arquivo dele foi copiado.
 
+### Avatar Studio: opções do orbe
+
+O Studio (`http://127.0.0.1:8776/studio`, ou "Jarvis, abre o estúdio do avatar") edita o
+preset com prévia ao vivo. Um preset é só dado (JSON validado em
+`domain/avatar_preset.py`): número fora da faixa é cortado, chave desconhecida é jogada
+fora, e nenhum preset roda código nem dá permissão nova.
+
+| Opção | Onde | O que faz |
+|---|---|---|
+| Cascas de vidro (0 a 3) | Aparência | esferas translúcidas em volta do núcleo (os "shells" do Stage 9) |
+| Forma | Forma | 1 orbe, 2 orbe expandido (cascas, anéis abertos, nós em órbita), 3 ascendido (figura de luz com o orbe no peito), 4 presença total (halo, asas, raios) |
+| Ascender sozinho | Forma | sobe um nível ao pensar, executar ou dar erro; desligado por padrão |
+| Transição | Forma | instantânea (dia a dia) ou cinematográfica (núcleo acende, anéis abrem, figura sobe de baixo para cima; volta ao contrário) |
+| Canto do cartão | Tela | canto do monitor onde fica o cartão do modo foco |
+| Qualidade | Desempenho | Foco (baixa), Equilibrada (média) e Cinematográfica (alta) |
+| Reduzir se o FPS cair | Desempenho | abaixo de 75% do FPS pedido por duas janelas de 2 s, corta partículas pela metade e o bloom; até dois passos. Ligado por padrão |
+
+Bloqueado, o avatar sempre volta ao orbe compacto e apagado. Na prévia do Studio e na
+janela do avatar, arrastar gira o orbe, a roda do mouse aproxima e o duplo clique volta ao
+normal. O Studio mostra o FPS medido embaixo da prévia.
+
+Presets prontos da forma ascendida: Jarvis Ascended, Ultron Deity, Samantha Light, Circuit
+Godform, Membrane Spirit, Shards Seraph e Minimal Halo.
+
+Por voz:
+
+| Frase | Faz |
+|---|---|
+| "ascende", "forma divina", "modo ascensão" | forma 3 |
+| "ascensão completa", "forma completa" | forma 4 |
+| "volta pro orbe", "forma compacta" | forma 1 |
+| "forma automática" | devolve a forma ao preset |
+
+A forma pedida por voz vale até outra frase dessas ou até trocar de preset. Ela vai na
+mensagem do WebSocket como `form_level` (0 = o preset decide).
+
 ## App de desktop
 
 O `Jarvis.cmd` (dentro de `jarvis-agent`) abre o Jarvis como app, sem janela de console:

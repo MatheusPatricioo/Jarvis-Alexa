@@ -118,6 +118,13 @@ class AvatarServerTest(unittest.TestCase):
         self.assertEqual(preset_id, listing["active"])
         self.assertEqual("focus", self.window.screens[-1]["mode"])
 
+    def test_choosing_a_preset_hands_the_form_back_to_it(self) -> None:
+        self.hub.set_form(1)
+
+        self.server.activate("builtin:jarvis-ascended")
+
+        self.assertEqual(0, self.hub.current().form_level)
+
     def test_the_studio_saves_with_the_id_url_encoded(self) -> None:
         _, created = self.change("/api/presets", body={"preset": {"name": "Meu"}})
         preset = created["preset"]

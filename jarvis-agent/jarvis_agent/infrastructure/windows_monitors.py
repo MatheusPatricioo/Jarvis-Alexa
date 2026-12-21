@@ -51,15 +51,20 @@ def pick_monitor(monitors: list[Monitor], wanted: int) -> Monitor | None:
     return exact or primary or (monitors[0] if monitors else None)
 
 
-def window_rect(monitor: Monitor, mode: str) -> Rect:
-    """Cinema: the whole monitor, over the taskbar. Focus: a small card in the bottom
-    right corner, above the taskbar."""
+def window_rect(monitor: Monitor, mode: str, corner: str = "bottom-right") -> Rect:
+    """Cinema: the whole monitor, over the taskbar. Focus: a small card in one corner
+    (bottom-right, bottom-left, top-right or top-left), clear of the taskbar."""
     if mode != "focus":
         return monitor.area
     width, height = FOCUS_SIZE
     work = monitor.work_area
-    right, bottom = work.right - FOCUS_MARGIN, work.bottom - FOCUS_MARGIN
-    return Rect(right - width, bottom - height, right, bottom)
+    left = (
+        work.left + FOCUS_MARGIN if corner.endswith("left") else work.right - FOCUS_MARGIN - width
+    )
+    top = (
+        work.top + FOCUS_MARGIN if corner.startswith("top") else work.bottom - FOCUS_MARGIN - height
+    )
+    return Rect(left, top, left + width, top + height)
 
 
 class _MonitorInfo(ctypes.Structure):

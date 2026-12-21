@@ -80,3 +80,13 @@ class AvatarHubTest(unittest.TestCase):
 
         self.assertGreater(version, seen)
         self.assertEqual(AvatarState.THINKING, frame.state)
+
+    def test_a_form_asked_by_voice_is_kept_in_range(self) -> None:
+        self.hub.set_form(3)
+        self.assertEqual(3, self.hub.current().form_level)
+        self.assertEqual(3, self.hub.current().to_json()["form_level"])
+
+        self.hub.set_form(9)
+        self.assertEqual(4, self.hub.current().form_level)
+        self.hub.set_form(-1)
+        self.assertEqual(0, self.hub.current().form_level)

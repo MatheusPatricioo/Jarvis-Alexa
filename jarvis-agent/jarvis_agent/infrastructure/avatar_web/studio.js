@@ -20,6 +20,7 @@ const GROUPS = [
     ["look", "particles", "Partículas", 0, 6000, 100],
     ["look", "wireframe", "Wireframe", 0, 1, 0.05],
     ["look", "rings", "Anéis", 0, 4, 1],
+    ["look", "shells", "Cascas de vidro", 0, 3, 1],
   ] },
   { title: "Movimento", fields: [
     ["motion", "rotation", "Rotação", 0, 3, 0.05],
@@ -27,6 +28,8 @@ const GROUPS = [
     ["motion", "voiceReaction", "Reação à voz", 0, 2, 0.05],
   ] },
 ];
+// Stage 10 form ladder: the same Jarvis, drawn bigger; never a new permission.
+const FORM_LABELS = [[1, "Orbe"], [2, "Expandido"], [3, "Ascendido"], [4, "Presença total"]];
 const COLOR_LABELS = { primary: "Principal", secondary: "Secundária", accent: "Destaque", background: "Fundo" };
 
 let presets = [];
@@ -108,9 +111,12 @@ function select(id) {
 }
 
 // --- controls --------------------------------------------------------------------
+// Sections keep the open/closed state the owner left them in when the controls redraw.
+const openSections = new Map();
 function section(title, open, ...children) {
   const details = document.createElement("details");
-  details.open = open;
+  details.open = openSections.get(title) ?? open;
+  details.addEventListener("toggle", () => openSections.set(title, details.open));
   const summary = Object.assign(document.createElement("summary"), { textContent: title });
   const group = Object.assign(document.createElement("div"), { className: "group" });
   group.append(...children);
@@ -154,8 +160,17 @@ function check(label, value, onChange) {
   return field;
 }
 
+function disabledUnless(enabled, field) {
+  field.querySelector("select").disabled = !enabled;
+  field.classList.toggle("off", !enabled);
+  return field;
+}
+
 function renderControls() {
   const root = $("controls");
+  const scroller = root.parentElement;
+  const scrolled = scroller.scrollTop;
+  requestAnimationFrame(() => { scroller.scrollTop = scrolled; });
   root.replaceChildren();
   if (!selected) return;
   const p = selected;
@@ -168,6 +183,22 @@ function renderControls() {
     families.append(button);
   }
   root.append(section("Família", true, families));
+
+  const forms = Object.assign(document.createElement("div"), { className: "families forms" });
+  for (const [level, label] of FORM_LABELS) {
+    const button = Object.assign(document.createElement("button"), { type: "button", className: "family", textContent: label });
+    button.setAttribute("aria-pressed", String(p.form.level === level));
+    button.addEventListener("click", () => change((preset) => { preset.form.level = level; }, true));
+    forms.append(button);
+  }
+  root.append(section("Forma", true,
+    forms,
+    check("Ascender sozinho ao pensar, executar ou alertar", p.form.autoAscend,
+      (v) => change((preset) => { preset.form.autoAscend = v; })),
+    choice("Transição", p.form.transition, [["instant", "Instantânea (dia a dia)"], ["cinematic", "Cinematográfica (em fases)"]],
+      (v) => change((preset) => { preset.form.transition = v; })),
+    Object.assign(document.createElement("p"), { className: "note", textContent: "Só muda a aparência: nenhuma forma dá permissão nova ao Jarvis." }),
+  ));
 
   const colors = Object.assign(document.createElement("div"), { className: "colors" });
   for (const [key, label] of Object.entries(COLOR_LABELS)) {
@@ -210,18 +241,23 @@ function renderControls() {
     ...monitors.map((m) => [m.number, `Monitor ${m.number} · ${m.width}×${m.height}${m.primary ? " · principal" : ""}`])];
   root.append(section("Tela", false,
     choice("Modo", p.screen.mode, [["cinema", "Cinema (tela cheia)"], ["focus", "Foco (cartão no canto)"]],
-      (v) => change((preset) => { preset.screen.mode = v; })),
+      (v) => change((preset) => { preset.screen.mode = v; }, true)),
     choice("Monitor", p.screen.monitor, monitorOptions, (v) => change((preset) => { preset.screen.monitor = Number(v); })),
+    disabledUnless(p.screen.mode === "focus", choice("Canto do cartão (modo foco)", p.screen.corner,
+      [["bottom-right", "Embaixo à direita"], ["bottom-left", "Embaixo à esquerda"], ["top-right", "Em cima à direita"], ["top-left", "Em cima à esquerda"]],
+      (v) => change((preset) => { preset.screen.corner = v; }))),
     check("Sempre visível (por cima das janelas)", p.screen.alwaysOnTop, (v) => change((preset) => { preset.screen.alwaysOnTop = v; })),
     check("Mostrar o que ouviu", p.screen.showTranscript, (v) => change((preset) => { preset.screen.showTranscript = v; })),
     check("Mostrar a ação em andamento", p.screen.showAction, (v) => change((preset) => { preset.screen.showAction = v; })),
   ));
 
   root.append(section("Desempenho", false,
-    choice("Qualidade", p.performance.quality, [["high", "Alta"], ["medium", "Média"], ["low", "Baixa (menos GPU)"]],
+    choice("Qualidade", p.performance.quality, [["high", "Cinematográfica (alta)"], ["medium", "Equilibrada (média)"], ["low", "Foco (baixa, menos GPU)"]],
       (v) => change((preset) => { preset.performance.quality = v; })),
     choice("Limite de FPS", p.performance.fps, [[60, "60 FPS"], [30, "30 FPS (menos GPU)"], [0, "Sem limite"]],
       (v) => change((preset) => { preset.performance.fps = Number(v); })),
+    check("Reduzir partículas e bloom se o FPS cair", p.performance.autoReduce,
+      (v) => change((preset) => { preset.performance.autoReduce = v; })),
   ));
 }
 
@@ -364,6 +400,10 @@ for (const state of STATES) {
   $("state-chips").append(chip);
 }
 setPreviewState("idle");
+renderer.enablePointer();
+setInterval(() => {
+  $("fps").textContent = renderer.fps ? `${renderer.fps} FPS${renderer.reduce ? " · efeitos reduzidos" : ""}` : "";
+}, 1000);
 let voiceClock = 0;
 setInterval(() => {
   voiceClock += 0.05;

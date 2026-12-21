@@ -22,6 +22,16 @@ const QUALITY = {
   medium: { scale: 0.75, steps: 40, octaves: 4 },
   high: { scale: 1.0, steps: 64, octaves: 5 },
 };
+// Form ladder (Stage 10): how fast the form follows its target, in levels per second's
+// easing rate. Instant is for daily use; cinematic plays the transformation in phases.
+const FORM_RATE = { instant: 9, cinematic: 0.9 };
+// States that lift an auto-ascending form one level; ordinary chat never does.
+const ASCEND_STATES = new Set(["thinking", "executing", "error"]);
+// Auto-reduce: below this share of the wanted frame rate for REDUCE_WINDOWS windows of
+// REDUCE_WINDOW_S seconds, particles and bloom are cut one more step (up to 2 steps).
+const REDUCE_SHARE = 0.75;
+const REDUCE_WINDOW_S = 2;
+const REDUCE_WINDOWS = 2;
 // What each state does on top of the preset's own per-state speed/glow/scale.
 const TRAITS = {
   idle: { hue: 0.0, red: 0, desat: 0, dim: 0, pupil: 0.34, rings: 0.0, shake: 0 },
@@ -47,6 +57,8 @@ uniform int uFamily, uBgMode, uSteps, uOctaves, uRings;
 uniform vec3 uC1, uC2, uC3, uBg;
 uniform float uBright, uBloom, uOpacity, uSize, uWire, uDeform, uAmp, uGlow;
 uniform float uDesat, uDim, uPupil, uRingSpin, uRingBoost;
+uniform float uForm;  // 0 compact orb .. 3 full presence, eased (form level - 1)
+uniform int uShells;
 uniform mat3 uRot;
 out vec4 outColor;
 
@@ -93,6 +105,73 @@ vec3 normalAt(vec3 p) {
                    k.yxy * map(p + k.yxy * e) + k.xxx * map(p + k.xxx * e));
 }
 float gridLine(float x, float width) { return 1.0 - smoothstep(0.0, width, 0.5 - abs(fract(x) - 0.5)); }
+float sdSegment(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a, ba = b - a;
+  return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0));
+}
+float sdTrapezoid(vec2 p, float r1, float r2, float he) {  // r1 bottom, r2 top half widths
+  vec2 k1 = vec2(r2, he), k2 = vec2(r2 - r1, 2.0 * he);
+  p.x = abs(p.x);
+  vec2 ca = vec2(p.x - min(p.x, (p.y < 0.0) ? r1 : r2), abs(p.y) - he);
+  vec2 cb = p - k1 + k2 * clamp(dot(k1 - p, k2) / dot(k2, k2), 0.0, 1.0);
+  float s = (cb.x < 0.0 && ca.y < 0.0) ? -1.0 : 1.0;
+  return s * sqrt(min(dot(ca, ca), dot(cb, cb)));
+}
+float smin(float a, float b, float k) {
+  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+  return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+// The ascended form: an abstract upper body of light around the core (the core is its
+// heart), drawn in screen space. Head, neck, shoulders and a torso that dissolves below.
+const vec2 HEAD = vec2(0.0, 0.285);
+float figure(vec2 p) {
+  float head = length(p - HEAD) - 0.072;
+  float neck = sdSegment(p, vec2(0.0, 0.22), vec2(0.0, 0.15)) - 0.028;
+  float shoulders = sdSegment(p, vec2(-0.2, 0.12), vec2(0.2, 0.12)) - 0.035;
+  float torso = sdTrapezoid(p - vec2(0.0, -0.17), 0.1, 0.2, 0.3);
+  return smin(smin(smin(torso, shoulders, 0.09), neck, 0.04), head, 0.03);
+}
+vec3 ascension(vec2 uv, float e2, float e3) {
+  vec2 p = uv / (uZoom * (1.18 + 0.08 * e3));
+  // The figure forms from the bottom up as the form rises, and undoes top-down.
+  float reveal = smoothstep(-0.06, 0.06, mix(-0.5, 0.45, e2) - p.y) * e2;
+  float d = figure(p);
+  float edge = exp(-abs(d) * 90.0) + exp(-abs(d) * 18.0) * 0.25;
+  float inside = 1.0 - smoothstep(-0.01, 0.01, d);
+  float flow = fbm(vec3(p * 7.0 + vec2(0.0, -uPhase * 0.35), uPhase * 0.1));
+  float dissolve = smoothstep(-0.44, -0.1, p.y);
+  vec2 q = vec2(abs(p.x), p.y);
+  // Arms as two arcs of light that hang from the shoulders and curve around the core.
+  vec2 armCenter = vec2(0.1, -0.04);
+  float armAngle = atan(q.y - armCenter.y, q.x - armCenter.x);
+  float arm = abs(length(q - armCenter) - 0.2);
+  float armSpan = smoothstep(-1.25, -0.95, armAngle) * (1.0 - smoothstep(0.75, 0.95, armAngle));
+  float arms = (exp(-arm * 120.0) * 0.8 + exp(-arm * 25.0) * 0.15) * armSpan;
+  float hr = length(p - HEAD);
+  float haloR = 0.12 + 0.04 * e3;
+  float halo = (exp(-abs(hr - haloR) * 140.0) * (0.6 + 0.4 * e3) + exp(-abs(hr - haloR) * 30.0) * 0.15)
+             * smoothstep(0.55, 1.0, e2);
+  vec3 col = (uC1 * edge * 1.1 + mix(uC2, uC1, flow) * inside * (0.12 + 0.25 * flow) + uC3 * arms) * dissolve
+           + uC3 * halo;
+  col *= reveal * (1.0 + uAmp * 0.8);
+  if (e3 > 0.0) {  // full presence: wing arcs and rays of light from the head
+    float wings = 0.0;
+    for (int i = 0; i < 3; i++) {
+      float fi = float(i);
+      vec2 c = vec2(0.04, 0.02 - fi * 0.03);
+      float a = atan(q.y - c.y, q.x - c.x);
+      float arc = exp(-abs(length(q - c) - (0.36 + fi * 0.09)) * 160.0);
+      float span = smoothstep(-0.35, -0.1, a) * (1.0 - smoothstep(1.15 - fi * 0.15, 1.35 - fi * 0.15, a));
+      wings += arc * span * (0.55 + 0.45 * sin(a * 40.0 - uPhase * 1.5 + fi));
+    }
+    vec2 h = p - HEAD;
+    float rays = pow(abs(sin(atan(h.y, h.x) * 9.0 + uPhase * 0.2)), 24.0) * exp(-length(h) * 3.0)
+               * smoothstep(0.12, 0.2, length(h));
+    col += (uC1 * wings * 0.9 + uC3 * rays * 0.35) * e3 * (1.0 + uAmp * 0.6);
+  }
+  return col;
+}
 
 vec3 background(vec2 uv) {
   vec3 base = uBg;
@@ -228,6 +307,36 @@ void main() {
   float halo = exp(-max(closest - R, 0.0) * 6.0 / (0.25 + uBloom)) * 0.5 * uBloom * uGlow;
   col += mix(uC1, uC2, 0.3) * halo * (uFamily == 2 ? 1.4 : 1.0);
 
+  float e1 = clamp(uForm, 0.0, 1.0), e2 = clamp(uForm - 1.0, 0.0, 1.0), e3 = clamp(uForm - 2.0, 0.0, 1.0);
+  if (e2 > 0.0) col += ascension(uv, e2, e3) * uBright;
+
+  // Shells: glassy spheres around the core; the expanded form adds two and pulls them apart.
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    float amount = i < uShells ? 1.0 : (i < 2 ? e1 : 0.0);
+    float Rs = R * (1.14 + 0.05 * e1 + (0.1 + 0.06 * e1) * fi);
+    if (amount <= 0.0 || closest >= Rs) continue;
+    vec3 n = normalize(ro + rd * (b - sqrt(Rs * Rs - closest * closest)));
+    float rim = pow(1.0 - abs(dot(n, rd)), 3.0);
+    float bands = smoothstep(0.85, 1.0, 0.5 + 0.5 * sin(dot(uRot * n, vec3(9.0, 5.0, 7.0)) * (1.0 + fi) + uPhase * (0.5 + fi * 0.3)));
+    col += mix(uC1, uC3, 0.4) * (rim * 0.4 + bands * 0.05) * amount * uBright * (1.0 + uAmp * 0.5);
+  }
+
+  // Orbiting nodes: they ignite one by one as the form expands, then circle the figure.
+  if (e1 > 0.0) {
+    vec2 radii = vec2(0.52, 0.14) * mix(1.0, 1.3, e2) * uZoom;
+    float orbit = exp(-abs(length(uv / radii) - 1.0) * 60.0) * 0.12 * e1;
+    float nodes = 0.0;
+    for (int i = 0; i < 8; i++) {
+      float fi = float(i);
+      float a = fi * 0.7853982 + uPhase * 0.25;
+      vec2 at = vec2(cos(a), sin(a)) * radii;
+      float behind = sin(a) > 0.0 && length(at) < R * 0.6 ? 0.25 : 1.0;
+      nodes += exp(-length(uv - at) * 110.0) * smoothstep(fi * 0.075, fi * 0.075 + 0.4, e1) * behind;
+    }
+    col += (uC1 * orbit + uC3 * nodes * 1.6) * uBright;
+  }
+
   for (int i = 0; i < 4; i++) {
     if (i >= uRings) break;
     float fi = float(i);
@@ -239,13 +348,15 @@ void main() {
     float t = -dot(ro, axis) / denom;
     if (t <= 0.0) continue;
     vec3 hp = ro + rd * t;
-    float ringR = R * (1.45 + 0.24 * fi) * (1.0 + uRingBoost * 0.06 + uAmp * 0.05);
+    // The expanded form unlocks the rings outward; ascended, they circle the whole figure.
+    float ringR = R * (1.45 + 0.24 * fi) * (1.0 + uRingBoost * 0.06 + uAmp * 0.05) * (1.0 + 0.25 * e1 + 0.9 * e2);
     float r = length(hp);
-    vec3 e1 = normalize(cross(axis, vec3(0.0, 0.0, 1.0) + vec3(0.001)));
-    vec3 e2 = cross(axis, e1);
-    float angle = atan(dot(hp, e2), dot(hp, e1)) + uRingSpin * (1.0 + fi * 0.4) * (mod(fi, 2.0) < 1.0 ? 1.0 : -1.0);
+    vec3 side = normalize(cross(axis, vec3(0.0, 0.0, 1.0) + vec3(0.001)));
+    vec3 up = cross(axis, side);
+    float angle = atan(dot(hp, up), dot(hp, side)) + uRingSpin * (1.0 + fi * 0.4) * (mod(fi, 2.0) < 1.0 ? 1.0 : -1.0);
     float dash = smoothstep(0.25, 0.32, fract(angle * (2.0 + fi * 2.0) / (2.0 * PI)));
-    float ring = (exp(-abs(r - ringR) * 110.0) + exp(-abs(r - ringR) * 20.0) * 0.18) * mix(0.35, 1.0, dash);
+    // Only the thin line is dashed: a dashed soft glow shows as hard-edged blocks.
+    float ring = exp(-abs(r - ringR) * 110.0) * mix(0.35, 1.0, dash) + exp(-abs(r - ringR) * 20.0) * 0.12;
     if (t > hitT) ring *= 0.15 * (1.0 - surface.a);
     col += mix(uC1, uC3, 0.35) * ring * (0.55 + uRingBoost * 0.9) * uBright;
   }
@@ -258,7 +369,7 @@ void main() {
 }`;
 
 const PARTICLE_VERTEX = `#version 300 es
-uniform float uCount, uRadius, uPhase, uAmp, uDeform, uAspect, uZoom, uPointPx, uSurface, uSpin;
+uniform float uCount, uRadius, uPhase, uAmp, uDeform, uAspect, uZoom, uPointPx, uSurface, uSpin, uRise;
 uniform mat3 uRot;
 out float vLight;
 mat3 turnY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c); }
@@ -274,6 +385,8 @@ void main() {
                + uAmp * 0.14 * sin(h * 40.0 + uPhase * 3.0);
   p *= uRadius * (shell + wobble);
   p = uSurface > 0.5 ? transpose(uRot) * p : turnY(uSpin * (0.35 + h * 0.6)) * p;
+  // Ascending, the free particles drift upward in a slow column of light.
+  if (uSurface < 0.5) p.y += uRise * (fract(h * 7.31 + uPhase * 0.06) - 0.35) * 1.1;
   vec3 c = p - vec3(0.0, 0.0, 3.0);
   vec2 screen = 1.8 * uZoom * c.xy / (-c.z);
   gl_Position = vec4(screen.x * 2.0 / uAspect, screen.y * 2.0, 0.0, 1.0);
@@ -346,6 +459,13 @@ export class OrbRenderer {
     this.running = false;
     this.lastTick = 0;
     this.lastDraw = 0;
+    this.form = 0;  // eased form, 0 compact orb .. 3 full presence
+    this.formOverride = 0;  // a form asked for by voice (frame.form_level), 0: the preset's
+    this.dragYaw = 0;
+    this.dragPitch = 0;
+    this.userZoom = 1;
+    this.reduce = 0;  // auto-reduce steps taken (0..2)
+    this.fps = 0;  // measured, for the Studio's readout
     canvas.addEventListener("webglcontextlost", (event) => {
       event.preventDefault();
       this.gl = null;
@@ -382,6 +502,37 @@ export class OrbRenderer {
   setFrame(frame) {
     if (frame.state !== this.state) this.state = frame.state;
     this.amplitude = frame.amplitude || 0;
+    this.formOverride = frame.form_level || 0;
+  }
+
+  /** The form level (1..4) the avatar should be in right now. */
+  formTarget() {
+    if (this.state === "locked") return 1;  // locked looks contained, never more powerful
+    const form = this.preset.form;
+    const base = this.formOverride || form.level;
+    return form.autoAscend && !this.formOverride && ASCEND_STATES.has(this.state) ? Math.min(base + 1, 4) : base;
+  }
+
+  /** Mouse/touch: drag turns the orb, the wheel zooms, a double click puts it back. */
+  enablePointer() {
+    const canvas = this.canvas;
+    canvas.style.touchAction = "none";
+    let last = null;
+    canvas.addEventListener("pointerdown", (event) => { last = event; canvas.setPointerCapture(event.pointerId); });
+    canvas.addEventListener("pointermove", (event) => {
+      if (!last) return;
+      this.dragYaw += (event.clientX - last.clientX) * 0.01;
+      this.dragPitch = Math.min(Math.max(this.dragPitch + (event.clientY - last.clientY) * 0.01, -1.2), 1.2);
+      last = event;
+    });
+    const release = () => { last = null; };
+    canvas.addEventListener("pointerup", release);
+    canvas.addEventListener("pointercancel", release);
+    canvas.addEventListener("wheel", (event) => {
+      event.preventDefault();
+      this.userZoom = Math.min(Math.max(this.userZoom * Math.exp(-event.deltaY * 0.001), 0.6), 1.8);
+    }, { passive: false });
+    canvas.addEventListener("dblclick", () => { this.dragYaw = 0; this.dragPitch = 0; this.userZoom = 1; });
   }
 
   /**
@@ -412,7 +563,7 @@ export class OrbRenderer {
       size: p.look.size * per.scale * (1 + amplitude * 0.12 * reaction),
       deform: p.motion.deformation + amplitude * 0.6 * reaction,
       bright: p.look.brightness,
-      bloom: p.look.bloom,
+      bloom: p.look.bloom * 0.6 ** this.reduce,
       opacity: p.look.transparency,
       wire: p.look.wireframe,
       hue: trait.hue,
@@ -422,7 +573,7 @@ export class OrbRenderer {
       pupil: trait.pupil,
       ringBoost: trait.rings,
       shake: trait.shake,
-      zoom: 1 + this.kickValue * 0.3,
+      zoom: (1 + this.kickValue * 0.3) * this.userZoom,
       amp: amplitude * reaction,
     };
   }
@@ -448,8 +599,28 @@ export class OrbRenderer {
       if (fps && now - this.lastDraw < 1000 / fps - 2) return;
       this.lastDraw = now;
       this.frame(now / 1000);
+      this.measure(now, fps || 60);
     };
     requestAnimationFrame(loop);
+  }
+
+  /** Counts frames; when the rate stays low, cuts particles and bloom (autoReduce). */
+  measure(now, wanted) {
+    if (!this.preset) return;
+    const meter = this.meter || (this.meter = { start: now, frames: 0, last: now, slow: 0 });
+    // A hidden or paused page draws nothing for a while: that is not slowness.
+    if (document.hidden || now - meter.last > 500) Object.assign(meter, { start: now, frames: 0 });
+    meter.last = now;
+    meter.frames += 1;
+    if (now - meter.start < REDUCE_WINDOW_S * 1000) return;
+    this.fps = Math.round((meter.frames * 1000) / (now - meter.start));
+    Object.assign(meter, { start: now, frames: 0 });
+    meter.slow = this.fps < wanted * REDUCE_SHARE ? meter.slow + 1 : 0;
+    if (meter.slow >= REDUCE_WINDOWS && this.reduce < 2 && this.preset.performance.autoReduce) {
+      this.reduce += 1;
+      meter.slow = 0;
+    }
+    if (!this.preset.performance.autoReduce) this.reduce = 0;
   }
 
   stop() { this.running = false; }
@@ -465,6 +636,15 @@ export class OrbRenderer {
     this.smoothAmp += (this.amplitude - this.smoothAmp) * (1 - Math.exp(-dt * (rising ? 28 : 5)));
     this.kickValue *= Math.exp(-dt * 2.2);
     const target = this.targets(this.smoothAmp);
+    // The form follows its own, slower clock; while it moves the core flares (phase one
+    // of the transformation), then settles back to its breathing.
+    const formGoal = this.formTarget() - 1;
+    const rate = this.state === "locked" ? FORM_RATE.instant : FORM_RATE[this.preset.form.transition] || FORM_RATE.instant;
+    const step = (formGoal - this.form) * (1 - Math.exp(-dt * rate));
+    this.form = Math.abs(formGoal - this.form) < 0.002 ? formGoal : this.form + step;
+    const flare = Math.min(Math.abs(formGoal - this.form), 1);
+    target.glow *= 1 + flare * 0.8;
+    target.bright *= 1 + flare * 0.25;
     const ease = 1 - Math.exp(-dt * 5);
     for (const key of Object.keys(target)) this.current[key] += (target[key] - this.current[key]) * ease;
     const c = this.current;
@@ -490,7 +670,11 @@ export class OrbRenderer {
     primary = mixRgb(mixRgb(primary, secondary, c.hue * 0.6), RED, c.red);
     secondary = mixRgb(secondary, [0.35, 0.02, 0.03], c.red);
     accent = mixRgb(accent, [1, 0.75, 0.7], c.red);
-    const rot = rotation(this.yaw, Math.sin(this.phase * 0.21) * 0.25 + 0.15);
+    const rot = rotation(this.yaw + this.dragYaw, Math.sin(this.phase * 0.21) * 0.25 + 0.15 + this.dragPitch);
+    // The core makes room as the form grows; ascended, it is the figure's heart.
+    const expanded = Math.min(Math.max(this.form, 0), 1);
+    const ascended = Math.min(Math.max(this.form - 1, 0), 1);
+    const size = c.size * (1 - 0.2 * expanded) * (1 - 0.55 * ascended);
 
     const orb = this.orb;
     gl.useProgram(orb.program);
@@ -513,7 +697,9 @@ export class OrbRenderer {
     gl.uniform1f(u.uBright, c.bright);
     gl.uniform1f(u.uBloom, c.bloom);
     gl.uniform1f(u.uOpacity, c.opacity);
-    gl.uniform1f(u.uSize, c.size);
+    gl.uniform1f(u.uSize, size);
+    gl.uniform1f(u.uForm, this.form);
+    gl.uniform1i(u.uShells, p.look.shells || 0);
     gl.uniform1f(u.uWire, c.wire);
     gl.uniform1f(u.uDeform, c.deform);
     gl.uniform1f(u.uAmp, c.amp);
@@ -527,7 +713,7 @@ export class OrbRenderer {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     const surface = p.family === "particles";
-    const count = surface ? Math.max(p.look.particles, 1500) : p.look.particles;
+    const count = Math.round((surface ? Math.max(p.look.particles, 1500) : p.look.particles) * 0.5 ** this.reduce);
     if (count > 0) {
       const pts = this.points;
       gl.useProgram(pts.program);
@@ -535,7 +721,8 @@ export class OrbRenderer {
       gl.blendFunc(gl.ONE, gl.ONE);
       const v = pts.uniforms;
       gl.uniform1f(v.uCount, count);
-      gl.uniform1f(v.uRadius, c.size * 0.6 * (1 + 0.07 * c.amp));
+      gl.uniform1f(v.uRadius, size * 0.6 * (1 + 0.07 * c.amp));
+      gl.uniform1f(v.uRise, ascended);
       gl.uniform1f(v.uPhase, this.phase);
       gl.uniform1f(v.uAmp, c.amp);
       gl.uniform1f(v.uDeform, c.deform);
@@ -562,7 +749,8 @@ export function snapshot(preset, size = 180, seconds = 2.5) {
   Object.defineProperty(canvas, "clientHeight", { value: size });
   const renderer = new OrbRenderer(canvas);
   if (!renderer.ok) return null;
-  renderer.setPreset({ ...preset, performance: { quality: "medium", fps: 0 } });
+  renderer.setPreset({ ...preset, performance: { quality: "medium", fps: 0, autoReduce: false } });
+  renderer.form = renderer.formTarget() - 1;  // the gallery shows the form itself, not its rise
   for (let t = 0; t <= seconds; t += 0.1) renderer.frame(t);
   const url = canvas.toDataURL("image/png");
   renderer.gl.getExtension("WEBGL_lose_context")?.loseContext();
