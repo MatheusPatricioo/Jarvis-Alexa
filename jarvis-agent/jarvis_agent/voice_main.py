@@ -48,9 +48,14 @@ from jarvis_agent.infrastructure.avatar_remote import AvatarRemote
 from jarvis_agent.infrastructure.avatar_server import AvatarServer
 from jarvis_agent.infrastructure.claude_code_model import ClaudeCodeModel
 from jarvis_agent.infrastructure.claude_code_project_agent import ClaudeCodeProjectAgent
-from jarvis_agent.infrastructure.config import ConfigError
+from jarvis_agent.infrastructure.config import AiSettings, ConfigError
 from jarvis_agent.infrastructure.faster_whisper_transcriber import FasterWhisperTranscriber
 from jarvis_agent.infrastructure.folder_arguments import folder_arguments
+from jarvis_agent.infrastructure.game_watcher import (
+    DEFAULT_GAME_PROCESSES,
+    GameWatcher,
+    game_detector,
+)
 from jarvis_agent.infrastructure.installed_apps import build_app_catalog
 from jarvis_agent.infrastructure.json_preset_store import JsonPresetStore
 from jarvis_agent.infrastructure.json_voiceprint_store import JsonVoiceprintStore
@@ -60,7 +65,7 @@ from jarvis_agent.infrastructure.merged_audio_sources import ClipStream, merge_a
 from jarvis_agent.infrastructure.message_box_confirmer import MessageBoxConfirmer
 from jarvis_agent.infrastructure.microphone_audio_source import MicrophoneAudioSource
 from jarvis_agent.infrastructure.model_pilot_planner import ModelPilotPlanner
-from jarvis_agent.infrastructure.ollama_model import OllamaModel
+from jarvis_agent.infrastructure.ollama_model import GPU_RELEASED, OllamaModel
 from jarvis_agent.infrastructure.phone_audio_source import PhoneAudioSource
 from jarvis_agent.infrastructure.piper_tts import PiperTextToSpeech
 from jarvis_agent.infrastructure.portuguese_command_matcher import PortugueseCommandMatcher
@@ -134,6 +139,25 @@ def build_audio_streams(
         microphone = MicrophoneAudioSource(selected, segmenter(), f"pc-mic-{index + 1}")
         streams.append(microphone.clips)
     return streams
+
+
+def watch_games(ai: AiSettings, planner_system: str) -> None:
+    """The local model stays loaded and warm, except while a game runs: then it lets the
+    GPU go and Claude answers until the game closes (idea from Open Ultron, Apache-2.0)."""
+    local = OllamaModel(ai.ollama_url, ai.local_model)
+
+    def game_opened() -> None:
+        GPU_RELEASED.set()
+        local.unload()
+
+    def game_closed() -> None:
+        GPU_RELEASED.clear()
+        local.warm(planner_system)
+
+    games = os.environ.get("GAME_PROCESSES", "")
+    names = [name.strip() for name in games.split(",") if name.strip()]
+    detector = game_detector(names or DEFAULT_GAME_PROCESSES)
+    GameWatcher(game_opened, game_closed, detector).start()
 
 
 def build_pilot_actions(config: VoiceConfig) -> list[Action]:
@@ -317,7 +341,7 @@ def build_voice_channel(
         folder_arguments,
         lambda command: registry[0].execute(command),
     )
-    action_registry, app_catalog, routine_names = build_action_registry(
+    action_registry, app_catalog, routine_names, planner_system = build_action_registry(
         config,
         [*build_pilot_actions(config), *project_actions, open_in_context],
         areas,
@@ -325,6 +349,7 @@ def build_voice_channel(
         gate,
     )
     registry.append(action_registry)
+    watch_games(config.ai, planner_system)
     rules = [rule for area in areas for rule in area.phrase_rules]
     process_utterance = ProcessUtteranceUseCase(
         wake_word=config.wake_word,

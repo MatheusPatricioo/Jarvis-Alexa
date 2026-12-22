@@ -19,7 +19,7 @@ def main() -> None:
     configure_logging(config.log_directory, "jarvis-agent.log")
     start_local_model(config.ai)
 
-    action_registry, _, _ = build_action_registry(config, areas=build_areas(os.environ))
+    action_registry, _, _, _ = build_action_registry(config, areas=build_areas(os.environ))
     mqtt_client = create_mqtt_client(config)
     process_command = ProcessCommandUseCase(
         command_parser=JsonCommandParser(),

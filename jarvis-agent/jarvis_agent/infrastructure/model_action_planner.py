@@ -145,6 +145,10 @@ class ModelActionPlanner:
             "MAX_STEPS", str(MAX_PLAN_STEPS)
         )
 
+    @property
+    def system_prompt(self) -> str:
+        return self._system
+
     def plan(self, text: str) -> ActionPlan:
         turns = self._conversation.turns() if self._conversation else []
         # A follow-up is as complex as what it follows: after "quem foi Santos Dumont" (Claude),

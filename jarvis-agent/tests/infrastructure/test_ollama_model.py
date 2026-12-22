@@ -3,7 +3,7 @@ import unittest
 import urllib.error
 
 from jarvis_agent.domain.errors import PlannerUnavailableError
-from jarvis_agent.infrastructure.ollama_model import OllamaModel
+from jarvis_agent.infrastructure.ollama_model import GPU_RELEASED, KEEP_LOADED, OllamaModel
 
 
 class FakeSend:
@@ -56,3 +56,45 @@ class OllamaModelTest(unittest.TestCase):
     def test_refuses_a_non_http_url(self) -> None:
         with self.assertRaises(ValueError):
             OllamaModel("file:///etc/passwd", "m")
+
+
+class OllamaGpuTest(unittest.TestCase):
+    def tearDown(self) -> None:
+        GPU_RELEASED.clear()
+
+    def test_keeps_the_model_loaded_and_warms_it_with_the_system_prompt(self) -> None:
+        send = FakeSend(chat_reply("o"))
+        model = OllamaModel("http://127.0.0.1:11434", "qwen3:8b", send=send)
+
+        model.complete("sys", "abre")
+        model.warm("sys")
+
+        complete_body, warm_body = send.calls[0][1], send.calls[1][1]
+        complete_options, warm_options = complete_body["options"], warm_body["options"]
+        assert isinstance(complete_options, dict) and isinstance(warm_options, dict)
+        self.assertEqual(KEEP_LOADED, complete_body["keep_alive"])
+        self.assertEqual(complete_options["num_ctx"], warm_options["num_ctx"])
+        self.assertEqual(1, warm_options["num_predict"])
+        self.assertEqual({"role": "system", "content": "sys"}, warm_body["messages"][0])  # type: ignore[index]
+
+    def test_lets_the_gpu_go_while_a_game_runs(self) -> None:
+        send = FakeSend(chat_reply("o"))
+        model = OllamaModel("http://127.0.0.1:11434", "qwen3:8b", send=send)
+
+        GPU_RELEASED.set()
+        model.unload()
+
+        with self.assertRaises(PlannerUnavailableError):
+            model.complete("sys", "abre")
+        unload = (
+            "http://127.0.0.1:11434/api/generate",
+            {"model": "qwen3:8b", "keep_alive": 0},
+            120.0,
+        )
+        self.assertEqual([unload], send.calls)
+
+    def test_warm_and_unload_never_raise(self) -> None:
+        model = OllamaModel("http://127.0.0.1:11434", "qwen3:8b", send=FakeSend(OSError("down")))
+
+        model.warm("sys")
+        model.unload()

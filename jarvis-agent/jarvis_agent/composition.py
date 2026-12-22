@@ -105,8 +105,9 @@ def build_action_registry(
     areas: Sequence[ActionArea] = (),
     conversation: Conversation | None = None,
     gate: ConfirmationGate | None = None,
-) -> tuple[ActionRegistry, InstalledAppCatalog, list[str]]:
-    """The allowlist, the app catalog and the routine names (the voice matcher needs them).
+) -> tuple[ActionRegistry, InstalledAppCatalog, list[str], str]:
+    """The allowlist, the app catalog, the routine names (the voice matcher needs them) and
+    the planner's system prompt (warming the local model with it caches it).
 
     `channel_actions` are allowed on one channel only, like Pilot on the voice channel.
     `areas` add their actions to the allowlist and to what the AI planner may choose.
@@ -128,4 +129,5 @@ def build_action_registry(
     planner = ModelActionPlanner(build_model_router(settings.ai), planner_actions, conversation)
     free_text = FreeTextAction(planner, ActionRegistry(allowed_actions), gate)
     registry = ActionRegistry([*allowed_actions, *routine_actions, free_text, *channel_actions])
-    return registry, app_catalog, [routine.name for routine in routine_actions]
+    routine_names = [routine.name for routine in routine_actions]
+    return registry, app_catalog, routine_names, planner.system_prompt
