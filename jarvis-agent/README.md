@@ -166,6 +166,9 @@ para o Whisper):
   (resposta longa: a voz lê as frases inteiras até esse tamanho, a tela mostra tudo).
 - Ele não se ouve: enquanto fala, o que os microfones captam é descartado, e mais
   `TTS_ECHO_TAIL_MS` depois (eco da sala). Um "sim" dito depois da pergunta vale.
+- No "confirma?", valem "sim", "confirma", "confirmo", "confirmado", "pode", "claro",
+  "isso", "ok" ou repetir a ordem ("fecha o CS2", "pode fechar o Counter-Strike"). Qualquer
+  "não", "espera", "mas" ou palavra fora da resposta cancela.
 - Fala frase por frase: a próxima frase é preparada enquanto a atual toca. Dizer "Minerva", ou
   uma frase sua de três palavras ou mais que não seja eco dele, interrompe a fala (só na voz
   do dono).
@@ -222,7 +225,9 @@ só `ask` ou `deny`.
   chaves grátis estão salvas (crie um app em developer.spotify.com, dê dois cliques em
   `Chave-spotify.cmd` e cole Client ID e Client secret: ficam só em `cloud-keys.json` no D);
   sem elas, numa busca na web (DuckDuckGo, depois Bing), que às vezes bloqueia ou não acha.
-  Sem a música exata, o app abre na busca.
+  Pedindo um artista ou uma playlist dele ("toca Avenged Sevenfold no Spotify", "dá play
+  numa playlist do Avenged Sevenfold"), ela abre uma música desse artista, porque abrir só a
+  página ou a busca nunca começa a tocar. Sem nada que bata, o app abre na busca.
 - Lembrete e timer: "me lembra de tirar a pizza daqui a 10 minutos", "timer de 5 minutos"
   (até 24 h). Ficam em `reminders.db` (SQLite) na pasta de dados no D e sobrevivem a fechar o
   Minerva. "Quais são meus lembretes?" lista; "cancela o lembrete da pizza" e "cancela todos
@@ -387,6 +392,15 @@ Limites:
 A ideia vem do Pilot do Open Ultron (Apache-2.0): ler a janela pela UI Automation e parar
 com Esc ou com o mouse. O código e o prompt aqui são próprios; nenhum arquivo dele foi
 copiado.
+
+## Ideias futuras (para desenvolver mais pra frente)
+
+Nada desta seção existe ainda; são ideias guardadas para depois.
+
+- **Falar com a Minerva pela TV (Fire TV, que é Android), pela rede de casa:**
+  - um app na TV que conversa com a Minerva pela rede local, como o celular já faz hoje com
+    o microfone (sem passar pela internet);
+  - ou usar o botão da Alexa do controle da TV como microfone para a Minerva.
 
 ## Rodando no Windows, passo a passo
 
