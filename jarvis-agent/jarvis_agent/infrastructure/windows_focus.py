@@ -67,6 +67,18 @@ def find_window(executable_path: str) -> int | None:
     return found[0] if found else None
 
 
+def window_title(executable_path: str) -> str:
+    """The title of that program's main window ("" when it has none showing). Spotify's
+    reads "Artist - Song" while it plays."""
+    hwnd = find_window(executable_path)
+    if hwnd is None:
+        return ""
+    user32 = ctypes.windll.user32
+    title = ctypes.create_unicode_buffer(user32.GetWindowTextLengthW(hwnd) + 1)
+    user32.GetWindowTextW(hwnd, title, len(title))
+    return title.value
+
+
 def bring_to_front(hwnd: int) -> bool:
     """Windows lets only the foreground owner give focus away: attaching to its input for a
     moment makes the request honoured; the Alt tap is the last resort."""

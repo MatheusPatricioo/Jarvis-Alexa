@@ -1,11 +1,17 @@
-"""Spotify: "abre o Spotify e coloca Avenged Sevenfold", "toca Nightwish no Spotify".
+"""Spotify: "abre o Spotify e toca Nightmare do Avenged Sevenfold", "toca Nightwish no
+Spotify".
 
-The installed app opens on the search; only without the app does the web player open. A
-Spotify web link the AI asks for (open.spotify.com) opens in the app too.
+A named song plays itself: a free web search finds its own Spotify page (the song and the
+artist must match what was asked, never just the first result), the app opens on it, and
+Spotify's window title ("Artist - Song") says whether it is playing. Without a match the
+app opens on its search. Only without the app does the web player open. A Spotify web link
+the AI asks for (open.spotify.com) opens in the app too.
 """
 
 import re
+import time
 from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote, unquote, urlparse
 
@@ -14,9 +20,13 @@ from jarvis_agent.areas import ActionArea
 from jarvis_agent.domain.action_result import ActionResult
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.errors import UrlOpenError
+from jarvis_agent.domain.phrase import normalize_phrase
+from jarvis_agent.infrastructure.bing_search import BingSearch
+from jarvis_agent.infrastructure.duckduckgo_search import DuckDuckGoSearch
 from jarvis_agent.infrastructure.installed_apps import build_app_catalog
 from jarvis_agent.infrastructure.model_action_planner import PlannerAction
 from jarvis_agent.infrastructure.webbrowser_url_opener import AppUriOpener, WebbrowserUrlOpener
+from jarvis_agent.infrastructure.windows_focus import window_title
 
 APP_SCHEMES = frozenset({"spotify"})
 WEB_HOST = "open.spotify.com"
@@ -25,6 +35,51 @@ WHAT = r"(?:(?:a |as )?musicas? (?:do |da |de )?|(?:o |a |os |as )?(?:album |pla
 # Phrases come in normalized (no accents or punctuation) and without "pra mim, por favor".
 OPEN_AND_PLAY = re.compile(rf"^(?:abre|abra|abrir) (?:o )?spotify e {PLAY} {WHAT}(?P<query>.+)$")
 PLAY_ON = re.compile(rf"^{PLAY} {WHAT}(?P<query>.+?) no spotify$")
+# "nightmare do avenged sevenfold": the last "do/da/de" splits song from artist.
+SONG_BY = re.compile(r"^(?P<song>.+) (?:do|da|dos|das|de) (?P<artist>.+)$")
+# A search result's title: "Nightmare - song and lyrics by Avenged Sevenfold | Spotify".
+TRACK_TITLE = re.compile(r"^(?P<song>.+?) - (?:song|musica)(?: and lyrics| e letra)? (?:by|de) (?P<artist>.+)$")
+TRACK_ADDRESS = re.compile(r"^https://open\.spotify\.com/(?:intl-[a-z-]+/)?track/(?P<id>[A-Za-z0-9]{22})")
+TITLE_END = re.compile(r"\s*(?:\||-)\s*spotify\s*$|\s*\.\.\.\s*$", re.IGNORECASE)
+# Spotify takes a moment to start a song and show it in its title.
+PLAY_WAIT_S = 6.0
+PLAY_POLL_S = 0.25
+
+Links = Callable[[str], list[tuple[str, str]]]
+
+
+@dataclass(frozen=True)
+class Track:
+    id: str
+    song: str
+    artist: str
+
+
+def _words(text: str) -> list[str]:
+    return normalize_phrase(text).split()
+
+
+def first_found(*searches: Links) -> Links:
+    """Asks each search in turn until one answers (DuckDuckGo blocks after many queries)."""
+    return lambda query: next((found for search in searches if (found := search(query))), [])
+
+
+def find_track(query: str, links: Links) -> Track | None:
+    """The Spotify song that is exactly what was asked: its name equals the song asked
+    and its artists include the artist asked. None when no result is that song."""
+    asks = [(found["song"], found["artist"]) for found in [SONG_BY.match(query)] if found]
+    asks.append((query, ""))
+    for song, artist in asks:
+        for address, title in links(f"site:open.spotify.com/track {song} {artist}".strip()):
+            track = TRACK_ADDRESS.match(address)
+            named = TRACK_TITLE.match(TITLE_END.sub("", title))
+            if not (track and named):
+                continue
+            same_song = _words(named["song"]) == _words(song)
+            by_artist = set(_words(artist)) <= set(_words(named["artist"]))
+            if same_song and by_artist:
+                return Track(track["id"], named["song"], named["artist"])
+    return None
 
 
 def spotify_rule(phrase: str) -> Command | None:
@@ -64,23 +119,35 @@ class AppFirstUrlOpener:
 
 
 class PlayOnSpotifyAction:
-    """target: what to look for. shortcut: opens the search, the owner presses play; playing
-    by itself needs the paid Web API."""
+    """target: what to play. A song found exactly plays in the app; otherwise the app opens
+    on the search."""
 
     name = "play_on_spotify"
 
     def __init__(
-        self, installed: Callable[[], bool], app_opener: UrlOpener, web: UrlOpener
+        self,
+        installed: Callable[[], bool],
+        app_opener: UrlOpener,
+        web: UrlOpener,
+        links: Links | None = None,
+        now_playing: Callable[[], str] = lambda: "",
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self._installed = installed
         self._app_opener = app_opener
         self._web = web
+        self._links = links
+        self._now_playing = now_playing
+        self._sleep = sleep
 
     def execute(self, command: Command) -> ActionResult:
         query = (command.target or "").strip()
         if not query:
             return ActionResult.failed("diga o que tocar no Spotify")
+        track = find_track(query, self._links) if self._links else None
         try:
+            if track is not None:
+                return self._play(track)
             if self._installed():
                 self._app_opener.open(f"spotify:search:{quote(query)}")
                 return ActionResult.reply(f"Abri o Spotify na busca por {query}.")
@@ -88,6 +155,20 @@ class PlayOnSpotifyAction:
         except UrlOpenError as error:
             return ActionResult.failed(f"não consegui abrir o Spotify: {error}")
         return ActionResult.reply(f"Sem o app instalado, abri o Spotify na web: {query}.")
+
+    def _play(self, track: Track) -> ActionResult:
+        name = f"{track.song}, de {track.artist}"
+        if not self._installed():
+            self._web.open(f"https://{WEB_HOST}/track/{track.id}")
+            return ActionResult.reply(f"Abri {name} no Spotify da web.")
+        self._app_opener.open(f"spotify:track:{track.id}")
+        waited = 0.0
+        while waited < PLAY_WAIT_S:
+            if set(_words(track.song)) <= set(_words(self._now_playing())):
+                return ActionResult.reply(f"Tocando {name}.")
+            self._sleep(PLAY_POLL_S)
+            waited += PLAY_POLL_S
+        return ActionResult.reply(f"Abri {name} no Spotify. Se não começou, é só dar play.")
 
 
 PLANNER_ACTION = PlannerAction(
@@ -98,10 +179,14 @@ PLANNER_ACTION = PlannerAction(
 
 
 def spotify_area(
-    installed: Callable[[], bool], app_opener: UrlOpener, web: UrlOpener
+    installed: Callable[[], bool],
+    app_opener: UrlOpener,
+    web: UrlOpener,
+    links: Links | None = None,
+    now_playing: Callable[[], str] = lambda: "",
 ) -> ActionArea:
     return ActionArea(
-        actions=(PlayOnSpotifyAction(installed, app_opener, web),),
+        actions=(PlayOnSpotifyAction(installed, app_opener, web, links, now_playing),),
         phrase_rules=(spotify_rule,),
         planner_actions=(PLANNER_ACTION,),
     )
@@ -110,5 +195,9 @@ def spotify_area(
 def build_spotify_area(environment: Mapping[str, str]) -> ActionArea:
     catalog = build_app_catalog(Path(environment["APPS_FILE"]))
     return spotify_area(
-        spotify_installed(catalog.app_names), AppUriOpener(APP_SCHEMES), WebbrowserUrlOpener()
+        spotify_installed(catalog.app_names),
+        AppUriOpener(APP_SCHEMES),
+        WebbrowserUrlOpener(),
+        first_found(DuckDuckGoSearch().links, BingSearch().links),
+        lambda: window_title("spotify.exe"),
     )

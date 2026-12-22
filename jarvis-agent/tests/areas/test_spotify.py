@@ -4,11 +4,16 @@ from collections.abc import Sequence
 from jarvis_agent.areas.spotify import (
     AppFirstUrlOpener,
     PlayOnSpotifyAction,
+    Track,
     app_uri,
+    find_track,
+    first_found,
     spotify_installed,
     spotify_rule,
 )
 from jarvis_agent.domain.command import Command
+from jarvis_agent.infrastructure.bing_search import BingSearch
+from jarvis_agent.infrastructure.duckduckgo_search import DuckDuckGoSearch
 from jarvis_agent.infrastructure.windows_focus import FocusFirstAppLauncher, _same_program
 
 
@@ -81,6 +86,103 @@ class SpotifyAppFirstTest(unittest.TestCase):
     def test_installed_looks_at_the_catalog_names(self) -> None:
         self.assertTrue(spotify_installed(lambda: ["Chrome", "Spotify"])())
         self.assertFalse(spotify_installed(lambda: ["Spotify Web"])())
+
+
+NIGHTMARE = "https://open.spotify.com/track/0CrPaz2NxNJBa12tnJ0Tia"
+RESULTS = [
+    ("https://www.letras.mus.br/avenged-sevenfold/nightmare/", "Nightmare - Avenged Sevenfold - LETRAS"),
+    ("https://open.spotify.com/track/1111111111111111111111", "Nightmare - song and lyrics by Other Band | Spotify"),
+    ("https://open.spotify.com/track/2222222222222222222222", "Nightmare (Live) - song by Avenged Sevenfold | Spotify"),
+    (NIGHTMARE, "Nightmare - song and lyrics by Avenged Sevenfold | Spotify"),
+]
+
+
+class FindTrackTest(unittest.TestCase):
+    def test_only_the_exact_song_by_that_artist(self) -> None:
+        searched: list[str] = []
+
+        def links(query: str) -> list[tuple[str, str]]:
+            searched.append(query)
+            return RESULTS
+
+        track = find_track("nightmare do avenged sevenfold", links)
+
+        self.assertEqual(Track("0CrPaz2NxNJBa12tnJ0Tia", "Nightmare", "Avenged Sevenfold"), track)
+        self.assertEqual(["site:open.spotify.com/track nightmare avenged sevenfold"], searched)
+
+    def test_a_de_inside_the_song_name_still_finds_it(self) -> None:
+        ipanema = ("https://open.spotify.com/track/3333333333333333333333", "Garota de Ipanema - song by Tom Jobim | Spotify")
+
+        track = find_track("garota de ipanema", lambda query: [ipanema])
+
+        self.assertEqual("Garota de Ipanema", track.song if track else None)
+
+    def test_no_exact_song_is_none(self) -> None:
+        self.assertIsNone(find_track("nightmare do metallica", lambda query: RESULTS))
+
+    def test_the_second_search_answers_when_the_first_is_blocked(self) -> None:
+        links = first_found(lambda query: [], lambda query: RESULTS)
+
+        self.assertEqual(RESULTS, links("x"))
+
+
+class PlayTrackTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.app, self.web = RecordingOpener(), RecordingOpener()
+
+    def test_the_found_song_opens_in_the_app_and_is_confirmed_playing(self) -> None:
+        titles = iter(["Spotify Premium", "Avenged Sevenfold - Nightmare"])
+        action = PlayOnSpotifyAction(
+            lambda: True, self.app, self.web, lambda query: RESULTS, lambda: next(titles), lambda s: None
+        )
+
+        result = action.execute(Command("play_on_spotify", target="nightmare do avenged sevenfold"))
+
+        self.assertEqual(["spotify:track:0CrPaz2NxNJBa12tnJ0Tia"], self.app.opened)
+        self.assertEqual("Tocando Nightmare, de Avenged Sevenfold.", result.detail)
+
+    def test_not_playing_after_the_wait_says_so(self) -> None:
+        action = PlayOnSpotifyAction(
+            lambda: True, self.app, self.web, lambda query: RESULTS, lambda: "Spotify Premium", lambda s: None
+        )
+
+        result = action.execute(Command("play_on_spotify", target="nightmare do avenged sevenfold"))
+
+        self.assertIn("é só dar play", result.detail)
+
+    def test_nothing_exact_falls_back_to_the_search(self) -> None:
+        action = PlayOnSpotifyAction(lambda: True, self.app, self.web, lambda query: [])
+
+        action.execute(Command("play_on_spotify", target="nightmare do avenged sevenfold"))
+
+        self.assertEqual(["spotify:search:nightmare%20do%20avenged%20sevenfold"], self.app.opened)
+
+
+class SearchPagesTest(unittest.TestCase):
+    def test_duckduckgo_links_unwrap_the_redirect(self) -> None:
+        page = (
+            "<a rel='nofollow' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fopen.spotify.com%2Ftrack%2Fabc&amp;rut=1' "
+            "class='result-link'>Nightmare - song by <b>Avenged</b> Sevenfold</a>"
+        )
+        search = DuckDuckGoSearch(fetch=lambda url, body, timeout: page.encode())
+
+        self.assertEqual(
+            [("https://open.spotify.com/track/abc", "Nightmare - song by Avenged Sevenfold")], search.links("q")
+        )
+
+    def test_bing_links_decode_the_click_address(self) -> None:
+        href = "https://www.bing.com/ck/a?!&amp;&amp;p=x&amp;u=a1aHR0cHM6Ly9vcGVuLnNwb3RpZnkuY29tL3RyYWNrL2FiYw&amp;ntb=1"
+        page = f'<h2 class="b"><a target="_blank" href="{href}" h="ID=1">Nightmare - song</a></h2>'
+        search = BingSearch(fetch=lambda url, timeout: page.encode())
+
+        self.assertEqual([("https://open.spotify.com/track/abc", "Nightmare - song")], search.links("q"))
+
+    def test_a_failed_search_is_empty(self) -> None:
+        def broken(*args: object) -> bytes:
+            raise OSError("offline")
+
+        self.assertEqual([], BingSearch(fetch=broken).links("q"))
+        self.assertEqual([], DuckDuckGoSearch(fetch=broken).links("q"))
 
 
 class FocusFirstTest(unittest.TestCase):
