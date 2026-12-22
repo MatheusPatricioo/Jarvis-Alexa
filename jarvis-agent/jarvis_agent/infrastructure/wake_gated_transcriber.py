@@ -11,6 +11,7 @@ from collections.abc import Callable
 
 from jarvis_agent.application.ports import SpeechToText
 from jarvis_agent.domain.audio_clip import AudioClip
+from jarvis_agent.domain.errors import TranscriptionError
 from jarvis_agent.domain.phrase import normalize_phrase
 
 logger = logging.getLogger(__name__)
@@ -32,7 +33,12 @@ class WakeGatedTranscriber:
     def transcribe(self, clip: AudioClip) -> str:
         """The big model's text, or "" for a clip not meant for Jarvis."""
         if not self._open():
-            heard = self._light.transcribe(clip)
+            try:
+                heard = self._light.transcribe(clip)
+            except TranscriptionError:
+                # A small model that can't load must not make Jarvis deaf: the big one decides.
+                logger.warning("wake check failed on %s; using the full model", clip.source)
+                return self._full.transcribe(clip)
             if not self._says_wake_word(normalize_phrase(heard)):
                 logger.info("not for Jarvis on %s: %r", clip.source, heard)
                 return ""

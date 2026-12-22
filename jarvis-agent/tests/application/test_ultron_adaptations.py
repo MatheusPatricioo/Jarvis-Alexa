@@ -8,6 +8,7 @@ from jarvis_agent.application.echo_guard import EchoGuard
 from jarvis_agent.application.process_utterance import says_jarvis
 from jarvis_agent.application.voice_output import sentences
 from jarvis_agent.domain.audio_clip import AudioClip
+from jarvis_agent.domain.errors import TranscriptionError
 from jarvis_agent.domain.heard_text import is_barge_in, is_hallucination
 from jarvis_agent.infrastructure.wake_gated_transcriber import WakeGatedTranscriber
 
@@ -92,6 +93,17 @@ class WakeGateTest(unittest.TestCase):
 
         gate = WakeGatedTranscriber(Heard("jarbas abre o chrome"), full, lambda: False, says_jarvis)
         self.assertEqual("Jarvis, abre o Chrome", gate.transcribe(CLIP))
+
+    def test_a_broken_light_model_never_makes_him_deaf(self) -> None:
+        class Broken:
+            def transcribe(self, clip: AudioClip) -> str:
+                raise TranscriptionError("no tiny model")
+
+        gate = WakeGatedTranscriber(
+            Broken(), Heard("Jarvis, que horas são?"), lambda: False, says_jarvis
+        )
+
+        self.assertEqual("Jarvis, que horas são?", gate.transcribe(CLIP))
 
     def test_an_open_conversation_skips_the_light_check(self) -> None:
         light = Heard("")
