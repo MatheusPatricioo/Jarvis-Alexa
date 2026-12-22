@@ -79,6 +79,9 @@ class TtsSettings:
     voicestudio_url: str = DEFAULT_URL
     voicestudio_voice: str = "default"
     voicestudio_model: str = "omnivoice"
+    effect_echo: float = 0.0
+    """0 to 1: the short echo of the voice effect (0 with TTS_EFFECT=off)."""
+    effect_metal: float = 0.0
 
 
 def _number(
@@ -109,6 +112,10 @@ def load_tts_settings(environment: Mapping[str, str]) -> TtsSettings:
         voicestudio_url = check_local_url(environment.get("TTS_VOICESTUDIO_URL") or DEFAULT_URL)
     except ValueError as error:
         raise ConfigError(f"TTS_VOICESTUDIO_URL: {error}") from error
+    effect = (environment.get("TTS_EFFECT") or "off").strip().lower()
+    if effect not in ("on", "off"):
+        raise ConfigError("TTS_EFFECT must be on or off")
+    effect_on = effect == "on"
     return TtsSettings(
         enabled=enabled == "on",
         engine=engine,
@@ -123,6 +130,8 @@ def load_tts_settings(environment: Mapping[str, str]) -> TtsSettings:
         voicestudio_url=voicestudio_url,
         voicestudio_voice=environment.get("TTS_VOICESTUDIO_VOICE") or "default",
         voicestudio_model=environment.get("TTS_VOICESTUDIO_MODEL") or "omnivoice",
+        effect_echo=_number(environment, "TTS_EFFECT_ECHO", "0.3", 0.0, 1.0) if effect_on else 0.0,
+        effect_metal=_number(environment, "TTS_EFFECT_METAL", "0.3", 0.0, 1.0) if effect_on else 0.0,
     )
 
 

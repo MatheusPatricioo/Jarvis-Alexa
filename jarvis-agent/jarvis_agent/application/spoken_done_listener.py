@@ -3,7 +3,7 @@ from collections.abc import Callable
 from jarvis_agent.domain.action_result import STATUS_DONE
 from jarvis_agent.domain.command_outcome import CommandOutcome
 
-DONE_WORD = "Pronto."
+DONE_WORD = "Pronto, senhor."
 
 
 class SpokenDoneListener:

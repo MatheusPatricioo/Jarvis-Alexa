@@ -55,7 +55,7 @@ class VoiceConfirmer:
         if dropped:
             logger.info("dropped %d clip(s) heard before the question", dropped)
         # Most questions already end in "Confirma?"; said twice it sounds broken.
-        asked = question if "confirma" in question.lower() else f"confirma? {question}"
+        asked = question if "confirma" in question.lower() else f"confirma, senhor? {question}"
         self._notifier.notify(asked)
         confirmed = self._heard_yes()
         if not confirmed:

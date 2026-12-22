@@ -31,7 +31,7 @@ WAKE_UP = re.compile(
     r"|(?:voce |tu )?(?:ta |esta )?(?:ai|ligado|acordado|online|me (?:escutando|ouvindo|escuta|ouve)"
     r"|(?:escutando|ouvindo)(?: eu| me)?)(?: ai)?)$"
 )
-LISTENING_REPLY = "Estou ouvindo."
+LISTENING_REPLY = "Estou ouvindo, senhor."
 # How a correction or adjustment of the last request starts, after an optional wake word.
 FOLLOW_UP_STARTS = (
     "nao", "na verdade", "mas ", "e mas", "errado", "eu quis dizer", "quis dizer", "so que",

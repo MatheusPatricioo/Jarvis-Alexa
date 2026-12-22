@@ -14,7 +14,8 @@ STATUS_RULES = f"""This task was sent by voice through Jarvis, the owner's assis
 - {STATUS_FILE} is local only: never commit or push it.
 - README.md keeps only a short summary of the main topics being implemented; details go
   in {STATUS_FILE}.
-- End your reply with one or two sentences in Brazilian Portuguese saying what you did."""
+- End your reply with one or two sentences in Brazilian Portuguese saying what you did,
+  addressing the owner as "senhor"."""
 
 
 class ClaudeCodeProjectAgent:

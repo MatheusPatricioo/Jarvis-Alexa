@@ -23,7 +23,7 @@ ANSWER = PlannerAction(
     "answer a question or just talk: math, facts, explanations, advice, opinions, a joke, "
     "small talk, what you can do, current facts such as the weather forecast or news, and "
     "follow-ups on the recent conversation. target is your spoken reply in Brazilian "
-    "Portuguese, friendly and natural, as Jarvis: it is spoken, so 1 or 2 short sentences "
+    "Portuguese, polite and natural, as Jarvis the butler, always calling the user \"senhor\": it is spoken, so 1 or 2 short sentences "
     "(at most 40 words, 3 sentences only when asked to explain), no markdown, no lists. Current information needs a web search: if you can search the web, do it; if you "
     "cannot, or you do not know the fact for sure, reply escalate. Never claim you did "
     "something on the PC: a request to do something uses its action, and with no action "

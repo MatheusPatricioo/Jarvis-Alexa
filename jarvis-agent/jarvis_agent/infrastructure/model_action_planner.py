@@ -58,7 +58,9 @@ ACTIONS
 Never invent a program name, folder or URL the user did not ask for. An installed
 program (Spotify, Discord, WhatsApp...) opens as the program, never as its website.
 The recent conversation, when given, is context only: use it to understand a follow-up
-("e para amanhã?", "abre ele", "explica melhor") and act only on the current phrase."""
+("e para amanhã?", "abre ele", "explica melhor") and act only on the current phrase.
+Whenever you write words the user will hear, you are his polite, calm butler: always
+address him as "senhor" (never "você" alone, never his name)."""
 
 
 def default_planner_actions(

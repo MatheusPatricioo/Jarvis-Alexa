@@ -183,6 +183,14 @@ para o Whisper):
   frases em pt-BR, inclusive "apagar" numa confirmação. Leva de 1,4 a 2,0 s por frase numa
   RTX 4060. Ritmo, calma e ironia não são etiquetas do OmniVoice: vêm do texto e de
   `TTS_SPEED`. O VoiceStudio fica em `D:\apps` e abre pelo atalho, que guarda tudo no D.
+- Efeito de "IA mordomo" em qualquer voz (VoiceStudio, Piper ou Windows):
+  - `TTS_EFFECT=on` liga um eco curto (reflexos de 45 a 230 ms, como num salão pequeno) e um
+    toque metálico (atrasos de 1 a 4 ms e uma modulação lenta e rasa).
+  - `TTS_EFFECT_ECHO` e `TTS_EFFECT_METAL` vão de 0 a 1 (padrão 0,3).
+  - Leva cerca de 2 ms por frase e o Whisper entende a voz igual com e sem o efeito.
+  - Amostras para ouvir: `D:\apps\jarvis-voz-amostras`.
+- O Jarvis chama o dono de "senhor": está no prompt de todas as IAs (local, nuvem e Claude)
+  e nas frases fixas ("Estou ouvindo, senhor.", "Pronto, senhor.", "confirma, senhor?").
   Licença: o app é AGPL-3.0 e os pesos padrão do OmniVoice são CC-BY-NC (uso pessoal,
   não comercial); nenhum código dele está neste repositório.
 

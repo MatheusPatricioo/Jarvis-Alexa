@@ -90,6 +90,7 @@ from jarvis_agent.infrastructure.voice_config import (
     VoiceConfig,
     load_voice_config,
 )
+from jarvis_agent.infrastructure.voice_effect import VoiceEffect
 from jarvis_agent.infrastructure.voicestudio_tts import VoiceStudioTextToSpeech
 from jarvis_agent.infrastructure.wake_gated_transcriber import WakeGatedTranscriber
 from jarvis_agent.infrastructure.windows_hotkey import GlobalHotkey
@@ -211,6 +212,8 @@ def build_voice_output(
             settings.speed,
         )
         speech = FallbackSpeech(studio, speech)
+    if settings.effect_echo or settings.effect_metal:
+        speech = VoiceEffect(speech, settings.effect_echo, settings.effect_metal)
     player = SoundDevicePlayer(settings.volume)
     return VoiceOutput(notifier, speech, player, guard, avatar, settings.max_chars)
 

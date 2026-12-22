@@ -54,7 +54,7 @@ class VoiceConfirmerTest(unittest.TestCase):
         confirmed, notices = self.confirm(QueuedClips([OWNER]))
 
         self.assertTrue(confirmed)
-        self.assertEqual(["confirma? apagar a pasta temp"], notices)
+        self.assertEqual(["confirma, senhor? apagar a pasta temp"], notices)
 
     def test_a_question_that_already_asks_is_not_asked_twice(self) -> None:
         notices = RecordingNotifier()

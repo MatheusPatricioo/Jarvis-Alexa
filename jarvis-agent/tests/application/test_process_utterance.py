@@ -83,7 +83,7 @@ class ProcessUtteranceUseCaseTest(unittest.TestCase):
         self.assertEqual([], self.free_text.received_commands)
         self.assertEqual(1, len(self.open_app.received_commands))
         replies = [o.result.detail for o in self.listener.outcomes if o.action == "answer"]
-        self.assertEqual(["Estou ouvindo.", "Estou ouvindo."], replies)
+        self.assertEqual(["Estou ouvindo, senhor.", "Estou ouvindo, senhor."], replies)
 
     def test_a_bare_jarvis_stays_silent(self) -> None:
         self.use_case.execute("Jarvis...", "pc-mic-1")

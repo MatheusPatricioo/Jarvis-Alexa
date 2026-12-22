@@ -25,6 +25,15 @@ class LoadTtsSettingsTest(unittest.TestCase):
         self.assertEqual("sapi", settings.engine)
         self.assertEqual("Maria", settings.voice_name)
 
+    def test_voice_effect_is_off_unless_turned_on(self) -> None:
+        off = load_tts_settings({"TTS_EFFECT_ECHO": "0.9"})
+        on = load_tts_settings({"TTS_EFFECT": "on", "TTS_EFFECT_METAL": "0.5"})
+
+        self.assertEqual((0.0, 0.0), (off.effect_echo, off.effect_metal))
+        self.assertEqual((0.3, 0.5), (on.effect_echo, on.effect_metal))
+        with self.assertRaises(ConfigError):
+            load_tts_settings({"TTS_EFFECT": "on", "TTS_EFFECT_ECHO": "2"})
+
     def test_can_be_silenced(self) -> None:
         self.assertFalse(load_tts_settings({"TTS": "off", "TTS_ENGINE": "piper"}).enabled)
 
