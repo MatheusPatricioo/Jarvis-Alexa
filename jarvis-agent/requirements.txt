@@ -1,3 +1,15 @@
 paho-mqtt>=2.1,<3
 python-dotenv>=1.0
-anthropic>=2.20,<3
+# Voice channel: speech to text on the GPU and the PC microphones.
+faster-whisper>=1.2,<2
+numpy>=2.5,<3
+sounddevice>=0.5,<1
+# Desktop app: tray icon near the clock.
+pystray>=0.19,<1
+pillow>=13,<14
+# Speaker verification: only the owner's voice gives commands (runs on the CPU).
+sherpa-onnx>=1.12,<2
+# Jarvis's voice: Piper through sherpa-onnx above (CPU); the Windows voice (SAPI) as fallback.
+comtypes>=1.4,<2; sys_platform == "win32"
+# Pilot mode: reads the active window's controls (Windows UI Automation).
+uiautomation>=2.0.20,<3; sys_platform == "win32"

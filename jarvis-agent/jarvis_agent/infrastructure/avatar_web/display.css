@@ -1,0 +1,94 @@
+:root {
+  color-scheme: dark;
+  --accent: #5cc8ff;
+  --text: #e8f1fb;
+  --muted: #8b98ab;
+  --bad: #ff6b6b;
+  --good: #59e3a0;
+  --panel: rgba(8, 14, 24, 0.62);
+}
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #000;
+  color: var(--text);
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  overflow: hidden;
+  user-select: none;
+  cursor: none;
+}
+body.pointer { cursor: default; }
+canvas, .fallback, .art { position: fixed; inset: 0; width: 100%; height: 100%; }
+/* .art and .fallback set display, which would beat the hidden attribute and cover the orb. */
+[hidden] { display: none !important; }
+/* The dust orb and the game-mode sphere draw only the orb's square, not the whole screen. */
+canvas.square { inset: auto; left: 50%; top: 50%; width: min(100vmin, 900px); height: min(100vmin, 900px);
+  transform: translate(-50%, -50%); }
+.fallback { display: grid; place-items: center; background: radial-gradient(circle, #0b1626, #000 70%); }
+.css-orb {
+  width: 38vmin; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #e6f7ff, var(--accent) 35%, #0b2a55 75%);
+  box-shadow: 0 0 12vmin color-mix(in srgb, var(--accent) 55%, transparent);
+  animation: breathe 3.5s ease-in-out infinite;
+}
+.art { display: grid; place-items: center; background: #000; }
+.art > * { position: absolute; width: min(80vmin, 900px); aspect-ratio: 1; object-fit: contain;
+  opacity: 0; transition: opacity 220ms ease; }
+.art > .on { opacity: 1; }
+@keyframes breathe { 50% { transform: scale(1.06); } }
+
+.hud {
+  position: fixed; left: 0; right: 0; bottom: 7vh;
+  display: flex; flex-direction: column; align-items: center; gap: 1.4vh;
+  text-align: center; pointer-events: none;
+}
+.state {
+  margin: 0; font-size: clamp(13px, 1.3vw, 22px); letter-spacing: 0.32em;
+  text-transform: uppercase; color: var(--accent); opacity: 0.85;
+  transition: color 300ms ease;
+}
+.state.error { color: var(--bad); }
+.state.locked { color: var(--muted); }
+.action {
+  display: flex; align-items: center; gap: 14px; max-width: min(70vw, 900px);
+  padding: 14px 22px; border-radius: 16px; background: var(--panel);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  backdrop-filter: blur(10px); text-align: left;
+  animation: rise 260ms ease-out;
+}
+.action.failed { border-color: color-mix(in srgb, var(--bad) 60%, transparent); }
+.action-icon { width: 14px; height: 14px; border-radius: 50%; flex: none;
+  background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+.action.running .action-icon { animation: pulse 0.9s ease-in-out infinite; }
+.action.done .action-icon { background: var(--good); box-shadow: 0 0 12px var(--good); }
+.action.failed .action-icon { background: var(--bad); box-shadow: 0 0 12px var(--bad); }
+.action-name { margin: 0; font-size: clamp(15px, 1.4vw, 24px); font-weight: 600; }
+.action-detail { margin: 4px 0 0; font-size: clamp(14px, 1.25vw, 22px); color: #c9d6e6; line-height: 1.35; }
+.action-detail:empty { display: none; }
+.transcript {
+  margin: 0; max-width: min(70vw, 1000px); font-size: clamp(15px, 1.5vw, 26px);
+  color: var(--muted); font-style: italic; transition: opacity 600ms ease;
+}
+.transcript::before { content: "“"; }
+.transcript::after { content: "”"; }
+.transcript.fading { opacity: 0; }
+.offline { position: fixed; top: 3vh; left: 0; right: 0; margin: 0; text-align: center;
+  color: #ffb27a; font-size: 15px; letter-spacing: 0.05em; }
+.hint { position: fixed; top: 2.5vh; right: 2.5vw; margin: 0; font-size: 13px; color: var(--muted);
+  opacity: 0; transition: opacity 800ms ease; }
+.hint.show { opacity: 0.8; }
+@keyframes rise { from { transform: translateY(10px); opacity: 0; } }
+@keyframes pulse { 50% { transform: scale(0.6); opacity: 0.5; } }
+
+/* Focus: the small card in the corner, only state, action and alerts. */
+body.focus { border-radius: 18px; }
+body.focus .hud { bottom: 14px; gap: 8px; padding: 0 14px; }
+body.focus .state { font-size: 12px; letter-spacing: 0.24em; }
+body.focus .action { padding: 10px 14px; gap: 10px; max-width: 100%; border-radius: 12px; }
+body.focus .action-name { font-size: 14px; }
+body.focus .action-detail { font-size: 13px; }
+body.focus .transcript, body.focus .hint { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .css-orb, .action, .action.running .action-icon { animation: none; }
+}

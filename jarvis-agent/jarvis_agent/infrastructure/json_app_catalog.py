@@ -28,3 +28,6 @@ class JsonAppCatalog:
 
     def find_executable(self, app_name: str) -> str | None:
         return self._app_paths.get(app_name)
+
+    def find_program(self, app_name: str) -> str | None:
+        return self._app_paths.get(app_name)

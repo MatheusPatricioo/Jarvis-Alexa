@@ -1,10 +1,14 @@
+from collections.abc import Sequence
+
 from jarvis_agent.domain.action_plan import ActionPlan
 from jarvis_agent.domain.action_result import ActionResult
+from jarvis_agent.domain.avatar_state import AvatarState
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.command_outcome import CommandOutcome
 from jarvis_agent.domain.errors import (
     AppLaunchError,
     InvalidCommandError,
+    PlannerUnavailableError,
     ProjectAlreadyExistsError,
     ScreenLockError,
     UrlOpenError,
@@ -46,13 +50,15 @@ class RecordingOutcomeListener:
 class RecordingAppLauncher:
     def __init__(self) -> None:
         self.launched_paths: list[str] = []
+        self.launched_arguments: list[list[str]] = []
 
-    def launch(self, executable_path: str) -> None:
+    def launch(self, executable_path: str, arguments: Sequence[str] = ()) -> None:
         self.launched_paths.append(executable_path)
+        self.launched_arguments.append(list(arguments))
 
 
 class FailingAppLauncher:
-    def launch(self, executable_path: str) -> None:
+    def launch(self, executable_path: str, arguments: Sequence[str] = ()) -> None:
         raise AppLaunchError("executable was not found")
 
 
@@ -62,6 +68,10 @@ class DictionaryAppCatalog:
 
     def find_executable(self, app_name: str) -> str | None:
         return self._app_paths.get(app_name)
+
+    def find_program(self, app_name: str) -> str | None:
+        path = self._app_paths.get(app_name)
+        return path if path and path.endswith(".exe") else None
 
 
 class RecordingUrlOpener:
@@ -101,6 +111,11 @@ class FixedPlanner:
         return self._plan
 
 
+class UnavailablePlanner:
+    def plan(self, text: str) -> ActionPlan:
+        raise PlannerUnavailableError("API is down")
+
+
 class RecordingScreenLocker:
     def __init__(self) -> None:
         self.lock_count = 0
@@ -112,3 +127,35 @@ class RecordingScreenLocker:
 class FailingScreenLocker:
     def lock(self) -> None:
         raise ScreenLockError("session is not interactive")
+
+
+class RecordingAvatar:
+    def __init__(self) -> None:
+        self.states: list[AvatarState] = []
+        self.heard_texts: list[str] = []
+        self.actions: list[str] = []
+
+    def show(self, state: AvatarState) -> None:
+        self.states.append(state)
+
+    def heard(self, text: str) -> None:
+        self.heard_texts.append(text)
+
+    def doing(self, action: str) -> None:
+        self.states.append(AvatarState.EXECUTING)
+        self.actions.append(action)
+
+
+class ScriptedModel:
+    """A TextModel that gives `reply`, or fails when `reply` is None."""
+
+    def __init__(self, name: str, reply: str | None) -> None:
+        self.name = name
+        self.reply = reply
+        self.prompts: list[tuple[str, str]] = []
+
+    def complete(self, system: str, prompt: str) -> str:
+        self.prompts.append((system, prompt))
+        if self.reply is None:
+            raise PlannerUnavailableError(f"{self.name} is down")
+        return self.reply

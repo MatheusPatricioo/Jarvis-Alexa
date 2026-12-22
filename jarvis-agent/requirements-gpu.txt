@@ -1,0 +1,5 @@
+# Windows + NVIDIA GPU only: the CUDA 12 libraries faster-whisper needs (cuBLAS, cuDNN 9),
+# from NVIDIA's packages on PyPI. Without them, Whisper falls back to the CPU.
+-r requirements.txt
+nvidia-cublas-cu12>=12.9,<13
+nvidia-cudnn-cu12>=9,<10

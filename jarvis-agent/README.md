@@ -45,21 +45,312 @@ jarvis_agent/
 - **Observer:** `ProcessCommandUseCase` avisa todos os `CommandOutcomeListener`. Hoje são dois: um publica no MQTT, outro grava no log. Avisar a Alexa depois é só mais um listener.
 - **Ports and adapters:** a aplicação depende de interfaces (`ports.py`); JSON, MQTT e `subprocess` ficam na infraestrutura e entram pelo construtor (inversão de dependência).
 
-## jarvis-brain: frase livre com Claude
+## jarvis-brain: IA local primeiro, Claude Code no complexo
 
-O comando `{"action": "free_text", "text": "abre o YouTube"}` passa pelo Claude,
-que só escolhe uma ferramenta da allowlist: `open_app`, `open_url` (só
-`https://`) ou `create_project` (só dentro de `PROJECTS_ROOT`, sem sobrescrever).
+O comando `{"action": "free_text", "text": "abre o YouTube"}` (e o modo piloto) passa por
+uma IA, que só escolhe uma ação da allowlist: `open_app`, `open_url` (só `https://`) ou
+`create_project` (só dentro de `PROJECTS_ROOT`, sem sobrescrever). Não usa API paga.
 
-- **Modelo rápido primeiro:** `CLAUDE_FAST_MODEL` (padrão `claude-haiku-5-5`)
-  responde tudo. Se a frase for ambígua, ele chama `ask_stronger_model` e só então
-  o `CLAUDE_STRONG_MODEL` (padrão `claude-opus-5-5`) entra. Isso é a corrente do
-  `EscalatingActionPlanner`.
-- **O Claude só propõe:** cada ação valida o próprio parâmetro antes de rodar, e
-  ação fora da allowlist é recusada e fica no log.
+- **Modelo local na GPU:** Ollama portátil em `D:\projetos\ollama` (programa em `bin`,
+  modelos em `models`), modelo `qwen3:8b`. Com `OLLAMA_EXECUTABLE` e
+  `OLLAMA_DATA_DIRECTORY` no `.env`, o Jarvis liga o Ollama sozinho se ele não estiver no ar.
+- **Claude Code:** o `claude -p` já logado no PC (plano do Matheus), sem ferramentas: só
+  responde texto, quem executa é o Jarvis.
+- **Sempre aquecido:** o modelo local fica carregado na placa e é aquecido ao ligar. Quando
+  um jogo abre (`GAME_PROCESSES`, padrão `cs2.exe`, ou o Windows em tela cheia de jogo), o
+  Jarvis tira o modelo da placa; quando o jogo fecha, carrega e aquece de novo.
+- **Nuvem grátis (desligada até ter chave):** Gemini ou OpenRouter. Para ligar, crie a conta
+  no site do provedor, dê dois cliques em `Chave-nuvem.cmd` e cole a chave na janela: ela
+  fica só em `cloud-keys.json` na pasta de dados no D (fora do git). Sem chave, a nuvem é
+  pulada. Texto com segredo é escondido antes de sair, e o modo piloto nunca usa a nuvem.
+  `CLOUD_PROVIDER` (`gemini` ou `openrouter`) e `CLOUD_MODEL` trocam provedor e modelo.
+- **Modelo local menor (opcional):** `LOCAL_FAST_MODEL` (por exemplo `qwen3:4b`, baixado no
+  Ollama do D) entra antes do modelo grande no papo simples.
+- **Busca grátis:** pergunta de agora (cotação, placar, notícia, "hoje") busca no
+  DuckDuckGo antes de responder; pergunta pessoal nunca vai para a busca.
+- **Ordem configurável:** padrão `AI_SIMPLE_ORDER=cloud,local_fast,local,claude_code` e
+  `AI_COMPLEX_ORDER=claude_code,cloud,local` (modelo sem configuração é pulado). Se um modelo falha (fora do ar, timeout) ou dá
+  resposta que não serve, o próximo da lista responde (`ModelRouter`).
+- **O que é "complexo":** basta um destes: a tarefa está em `AI_COMPLEX_TASKS` (`free_text`,
+  `pilot`), a frase tem `AI_COMPLEX_MIN_WORDS` palavras ou mais (padrão 20, um ponto de
+  partida para ajustar; 0 desliga) ou tem uma palavra de `AI_COMPLEX_KEYWORDS`. O modelo
+  local também pode responder `escalate` quando não tem certeza, e a frase sobe.
+- **A IA só propõe:** cada ação valida o próprio parâmetro antes de rodar, e ação fora da
+  allowlist é recusada e fica no log.
 - **Sem ação que sirva:** a resposta é "não sei fazer isso ainda" e nada roda.
-- **Sem chave:** com `ANTHROPIC_API_KEY` vazio, o `free_text` fica desligado e o
-  resto do agente funciona igual.
+
+No código: porta `TextModel` com dois adaptadores (`OllamaModel`, `ClaudeCodeModel`),
+`ModelRouter` na aplicação e a regra `ComplexityRule` no domínio.
+## Canal de voz: celular e microfones do quarto
+
+`python -m jarvis_agent.voice_main` liga o segundo canal de entrada, ao lado do MQTT.
+
+```
+celular (Termux) ──TCP + token──┐
+microfones do PC ───────────────┼─> corte por silêncio ─> Whisper na GPU ─> "jarvis ..."?
+                                                                                  │
+                         frase conhecida ("abre o chrome") ─> ação direto, sem IA │
+                         qualquer outra frase ──────────────> free_text (IA) ────┘
+```
+
+- **O celular só escuta.** `phone/stream-mic.sh` manda o microfone para o PC pela rede
+  de casa; a primeira linha é o `VOICE_PHONE_TOKEN`, e conexão com token errado é fechada.
+- **O PC transcreve e decide.** Whisper (`faster-whisper`, modelo `large-v3-turbo`)
+  roda na GPU; sem as DLLs CUDA, cai para a CPU.
+- **Sem IA para o simples:** abrir app do `apps.json`, abrir um domínio falado
+  ("abre o site youtube ponto com"), bloquear o PC e rodar uma rotina pelo nome.
+  O resto vai para a IA (local primeiro, Claude Code no complexo).
+- **Só fala com "jarvis" no começo** vira comando (`VOICE_WAKE_WORD`).
+- **Mais microfones no quarto:** `VOICE_MICROPHONES=default,USB Mic`; cada um aparece
+  no log com o próprio nome (`pc-mic-1`, `pc-mic-2`).
+
+Instalação, tudo no D:
+
+```powershell
+cd D:\projetos\jarvis-alexa\jarvis-agent
+uv venv --python 3.13 .venv
+uv pip install --python .venv\Scripts\python.exe -r requirements-gpu.txt
+# .env: WHISPER_MODEL_DIRECTORY, VOICE_PHONE_TOKEN e/ou VOICE_MICROPHONES (veja .env.example)
+.venv\Scripts\python.exe -m jarvis_agent.voice_main
+```
+
+O modelo (cerca de 1,6 GB) é baixado na primeira frase para `WHISPER_MODEL_DIRECTORY`.
+A porta `VOICE_PHONE_PORT` (8775) precisa estar liberada no firewall do Windows só para a
+rede privada.
+
+Ideias do Open Ultron (Apache-2.0) usadas aqui: o celular pareado por chave e o
+faster-whisper como transcrição local. Nenhum arquivo dele foi copiado.
+
+### Atalho para falar sem dizer "Jarvis"
+
+Aperte **Ctrl+Alt+J** em qualquer app: o avatar fica em "ouvindo" e a próxima frase (nos
+10 s seguintes) vale como se começasse com "Jarvis". Para trocar a tecla, use
+`VOICE_HOTKEY=ctrl+shift+space` no `.env`; `VOICE_HOTKEY=` vazio desliga. Se outro app já
+usa a combinação, o log avisa e o atalho fica desligado.
+
+### Só a voz do dono dá comando
+
+Duas camadas contra áudio de fundo (um vídeo tocando "Jarvis, ..." perto do microfone),
+as duas locais:
+
+1. **Palavra de ativação:** só frase que começa com `VOICE_WAKE_WORD` (padrão `jarvis`), ou
+   que vem logo depois do Ctrl+Alt+J, vira comando.
+2. **Impressão digital da voz:** com `SPEAKER_MODEL` no `.env`, o Jarvis compara a voz de
+   cada comando com a voz cadastrada (modelo WeSpeaker ResNet34 via sherpa-onnx, na CPU,
+   cerca de 60 ms por frase). Abaixo de `SPEAKER_THRESHOLD` (padrão 0,5), o comando é
+   ignorado e o log diz a semelhança. Só frases que começaram com "Jarvis" passam por essa
+   conferência; a conversa da sala não gasta nada.
+
+Cadastro (uma vez, ou de novo se trocar de microfone):
+
+```powershell
+Cadastrar-voz.cmd          # lê 6 frases, 5 s cada, no microfone de VOICE_MICROPHONES
+Cadastrar-voz.cmd --test   # Enter grava 3 s e mostra a semelhança e se aceita ou recusa
+```
+
+A voz fica em `voiceprint.json` (ou `VOICEPRINT_FILE`), fora do git: é dado biométrico e
+só existe neste PC. Para calibrar, rode o `--test` falando você e depois com um vídeo
+tocando: ponha o `SPEAKER_THRESHOLD` entre as duas faixas de números. Com vozes sintéticas
+do Windows, a mesma voz deu 0,91 a 0,93 e outra voz 0,24 a 0,28; voz real no microfone dá
+números menores, por isso o teste.
+### O Jarvis fala
+
+Respostas, perguntas de "confirma?", falhas e um "Pronto." quando uma ação dá certo saem
+em voz, além do balão perto do relógio. A voz roda na CPU (a GPU fica livre para jogo e
+para o Whisper):
+
+- `TTS_MODEL_DIR`: voz Piper pt-BR (`vits-piper-pt_BR-faber-medium`, do release oficial do
+  sherpa-onnx, dados CC0) em `D:\projetos\_uv\models\tts`. Sem ela, usa a voz do Windows
+  `TTS_VOICE` (Microsoft Maria).
+- `TTS=off` cala o Jarvis; `TTS_SPEED` (0,5 a 2), `TTS_VOLUME` (0 a 1) e `TTS_MAX_CHARS`
+  (resposta longa: a voz lê as frases inteiras até esse tamanho, a tela mostra tudo).
+- Ele não se ouve: enquanto fala, o que os microfones captam é descartado, e mais
+  `TTS_ECHO_TAIL_MS` depois (eco da sala). Um "sim" dito depois da pergunta vale.
+- Fala frase por frase: a próxima frase é preparada enquanto a atual toca. Dizer "Jarvis", ou
+  uma frase sua de três palavras ou mais que não seja eco dele, interrompe a fala (só na voz
+  do dono).
+- A bolinha pulsa com a própria voz dele enquanto fala.
+- Voz melhor com o [VoiceStudio](https://github.com/debpalash/VoiceStudio) (app local, na
+  GPU): `TTS_ENGINE=voicestudio`. O Jarvis só chama a API local dele
+  (`TTS_VOICESTUDIO_URL`, padrão `http://127.0.0.1:3900`, só aceita endereço deste PC);
+  `TTS_VOICESTUDIO_VOICE` é o perfil de voz criado no app (original ou clonado da sua voz,
+  nunca de outra pessoa) e `TTS_VOICESTUDIO_MODEL` o motor (`omnivoice`). Com o app fechado
+  ou lento (mais de 8 s), a Piper fala e o VoiceStudio é tentado de novo depois de 60 s.
+  Licença: o app é AGPL-3.0 e os pesos padrão do OmniVoice são CC-BY-NC (uso pessoal,
+  não comercial); nenhum código dele está neste repositório.
+
+Para acordar: "Jarvis, acorda", "acorda, Jarvis" ou "Jarvis, tá aí?" deixam ele ouvindo a
+próxima frase sem precisar repetir "Jarvis". Fechar app, apagar, encerrar processo ou
+desligar sempre pergunta "confirma?": `CONFIRM_DESTRUCTIVE` e `CONFIRM_ELEVATED` aceitam
+só `ask` ou `deny`.
+
+### Conversa
+
+- Depois de cada resposta, a próxima frase em até 20 s não precisa de "Jarvis".
+- Ele lembra as últimas 6 trocas (só na memória; esquece depois de 5 min parado), então
+  "quem foi Santos Dumont?" e depois "e o que ele inventou?" funciona. Uma continuação vai
+  para o mesmo modelo da pergunta que ela segue.
+- Conversa livre: perguntas, explicações, papo, piada, "o que você sabe fazer?". Resposta
+  curta, feita para ser falada. Nunca diz que fez algo no PC sem ter uma ação para isso.
+- Mídia: "pausa a música", "continua", "próxima música", "música anterior" (teclas de mídia
+  do Windows, valem para Spotify, YouTube etc.).
+- Lembrete e timer: "me lembra de tirar a pizza daqui a 10 minutos", "timer de 5 minutos"
+  (até 24 h). Ficam em `reminders.db` (SQLite) na pasta de dados no D e sobrevivem a fechar o
+  Jarvis. "Quais são meus lembretes?" lista; "cancela o lembrete da pizza" e "cancela todos
+  os lembretes" perguntam "confirma?" antes.
+- Memória: "lembra que a senha do wifi fica na gaveta", "o que você lembra sobre wifi?",
+  "esquece o wifi" (pergunta antes). Fica em `memories.json` na pasta de dados no D.
+- Ouvido leve: um Whisper pequeno (`WAKE_WHISPER_MODEL`, padrão `tiny`) no processador só
+  confere se a frase chama o Jarvis; o Whisper grande da placa só roda depois disso, ou
+  durante uma conversa já aberta. `WAKE_GATE=off` volta ao jeito antigo. Frases que o
+  Whisper inventa no silêncio ("obrigado por assistir", "legendas por...") são ignoradas.
+- Bandeja: a bolinha do ícone muda de cor com o estado, e "Microfone mudo" no menu faz ele
+  parar de ouvir até desmarcar.
+
+## Avatar na tela
+
+Enquanto o canal de voz roda, o avatar mostra o que o Jarvis está fazendo:
+
+| Estado | Quando |
+|---|---|
+| parado | esperando |
+| ouvindo | alguém começou a falar perto de um microfone |
+| pensando | ouviu "Jarvis" e está decidindo o que fazer |
+| falando | terminou e mostra a resposta (por enquanto 3 s, até existir voz de resposta) |
+
+Para ver: ligue o `voice_main` e abra `http://127.0.0.1:8776` no navegador. A página só
+aceita conexões deste PC.
+
+O desenho fica em `avatar/`, um arquivo por estado (`idle`, `listening`, `thinking`,
+`speaking`), em imagem ou vídeo. Para trocar, substitua os arquivos e aperte F5. Veja
+`avatar/README.md`. Para usar outra pasta, aponte `AVATAR_DIRECTORY` para ela.
+
+Para conferir um desenho novo sem microfone nem Whisper, rode a prévia. Ela abre o
+navegador e troca de estado a cada 3 s:
+
+```powershell
+.venv\Scripts\python.exe -m jarvis_agent.avatar_preview            # pasta avatar/
+.venv\Scripts\python.exe -m jarvis_agent.avatar_preview D:\meu-avatar
+```
+
+Família "Poeira" (no Avatar Studio): o orbe de poeira do Open Ultron (WebGL2, cerca de
+100 mil grãos e uma rede de sinapses), pintado com a cor principal do preset e desenhado só no
+quadrado do orbe. Parado e em silêncio, todos os orbes caem para 15 quadros por segundo.
+Se o computador não roda o orbe de poeira, o orbe clássico aparece no lugar.
+
+Modo jogo: com um jogo aberto, a página troca qualquer orbe por uma esfera leve em Canvas 2D
+(sem WebGL), a 15 quadros por segundo, e volta sozinha quando o jogo fecha.
+
+No código, o avatar é a porta `AvatarDisplay`. O pipeline de voz só diz o estado; quem
+desenha é o adaptador (`HeldAvatarState` + `AvatarServer`). A ideia do avatar com estados
+vem do Open Ultron (Apache-2.0); nenhum arquivo dele foi copiado.
+
+### Avatar Studio: opções do orbe
+
+O Studio (`http://127.0.0.1:8776/studio`, ou "Jarvis, abre o estúdio do avatar") edita o
+preset com prévia ao vivo. Um preset é só dado (JSON validado em
+`domain/avatar_preset.py`): número fora da faixa é cortado, chave desconhecida é jogada
+fora, e nenhum preset roda código nem dá permissão nova.
+
+| Opção | Onde | O que faz |
+|---|---|---|
+| Cascas de vidro (0 a 3) | Aparência | esferas translúcidas em volta do núcleo (os "shells" do Stage 9) |
+| Forma | Forma | 1 orbe, 2 orbe expandido (cascas, anéis abertos, nós em órbita), 3 ascendido (figura de luz com o orbe no peito), 4 presença total (halo, asas, raios) |
+| Ascender sozinho | Forma | sobe um nível ao pensar, executar ou dar erro; desligado por padrão |
+| Transição | Forma | instantânea (dia a dia) ou cinematográfica (núcleo acende, anéis abrem, figura sobe de baixo para cima; volta ao contrário) |
+| Canto do cartão | Tela | canto do monitor onde fica o cartão do modo foco |
+| Qualidade | Desempenho | Foco (baixa), Equilibrada (média) e Cinematográfica (alta) |
+| Reduzir se o FPS cair | Desempenho | abaixo de 75% do FPS pedido por duas janelas de 2 s, corta partículas pela metade e o bloom; até dois passos. Ligado por padrão |
+
+Bloqueado, o avatar sempre volta ao orbe compacto e apagado. Na prévia do Studio e na
+janela do avatar, arrastar gira o orbe, a roda do mouse aproxima e o duplo clique volta ao
+normal. O Studio mostra o FPS medido embaixo da prévia.
+
+Presets prontos da forma ascendida: Jarvis Ascended, Ultron Deity, Samantha Light, Circuit
+Godform, Membrane Spirit, Shards Seraph e Minimal Halo.
+
+Por voz:
+
+| Frase | Faz |
+|---|---|
+| "ascende", "forma divina", "modo ascensão" | forma 3 |
+| "ascensão completa", "forma completa" | forma 4 |
+| "volta pro orbe", "forma compacta" | forma 1 |
+| "forma automática" | devolve a forma ao preset |
+
+A forma pedida por voz vale até outra frase dessas ou até trocar de preset. Ela vai na
+mensagem do WebSocket como `form_level` (0 = o preset decide).
+
+## App de desktop
+
+O `Jarvis.cmd` (dentro de `jarvis-agent`) abre o Jarvis como app, sem janela de console:
+
+- um ícone na bandeja, perto do relógio. Enquanto ele estiver lá, o Jarvis está ouvindo;
+- o avatar numa janela própria, sem abas (modo app do Edge ou do Chrome).
+
+No ícone da bandeja: clique duplo ou **Abrir Jarvis** reabre a janela do avatar, e
+**Sair** desliga o Jarvis. Fechar só a janela não desliga, ele continua ouvindo.
+
+Antes da primeira vez, o `.env` precisa da parte de voz (`WHISPER_MODEL_DIRECTORY` e
+`VOICE_MICROPHONES` ou `VOICE_PHONE_TOKEN`; veja o `.env.example`). Se faltar algo, aparece
+uma caixa de erro dizendo o quê. O log fica em `LOG_DIRECTORY\jarvis-desktop.log`.
+
+O ícone da bandeja é `avatar/icon.png`; para trocar, substitua o arquivo.
+
+O modelo vem do app de desktop do Open Ultron (ícone na bandeja + janela no modo app do
+navegador, Apache-2.0). Nenhum arquivo dele foi copiado.
+
+## Seguimento de projetos por voz
+
+Com `CODE_PROJECTS_ROOT=D:\projetos` no `.env`, cada pasta lá dentro vira um projeto que o
+Jarvis conhece (pastas com `.` ou `_` no começo e as de `PROJECTS_EXCLUDE` ficam de fora).
+
+- **Pedir uma tarefa:** "Jarvis, abre meus projetos, vê em que etapa tá o jarvis alexa e
+  roda os testes". A frase precisa falar "projeto(s)" e o nome da pasta (ou uma palavra que
+  só ela tem, como "capivara"). O Jarvis chama o Claude Code (`claude -p`) dentro da pasta,
+  em segundo plano, e avisa pela bandeja quando termina. Uma tarefa por vez; o tempo máximo
+  é `PROJECT_TASK_TIMEOUT_MIN` (30). As permissões seguem `PROJECT_PERMISSION_MODE`
+  (`acceptEdits`) e as regras `.claude` do próprio projeto; `bypassPermissions` é recusado.
+- **Perguntar:** "Jarvis, em que etapa está o projeto video ia?" ou "quais projetos estão
+  parados?". Quem responde é só o modelo local, a partir do arquivo de status e do README
+  de cada projeto (busca por palavras, sem chamar o Claude).
+- **Arquivo de status `.jarvis-status.md`:** fica na raiz de cada projeto, só no PC. O
+  Jarvis põe ele no `.gitignore` do projeto antes da primeira tarefa. O Claude Code lê o
+  arquivo antes de começar e o reescreve no fim (até 20 linhas: onde parou e o próximo
+  passo). O README do projeto guarda só o resumo dos tópicos principais.
+- **Projeto terminado:** quando o Claude Code marca `STATUS: CONCLUÍDO`, o Jarvis pergunta
+  numa caixa Sim/Não se pode apagar o arquivo de status. Só apaga com "Sim".
+
+Pastas novas em `D:\projetos` entram quando o Jarvis é reiniciado.
+## Modo piloto: o Jarvis mexe no mouse
+
+Diga **"Jarvis, piloto, <pedido>"**, por exemplo "Jarvis, piloto, pesquisa previsão do
+tempo no Chrome". O Jarvis lê os botões e campos da janela que está na frente (pela
+acessibilidade do Windows), pergunta à IA o próximo passo, clica e digita, uma tela por
+vez, até terminar ou chegar a 8 telas.
+
+**Para parar na hora:** aperte **Esc** ou mexa o mouse. Ele para antes do próximo passo.
+
+**Ele pergunta antes** (caixa Sim/Não, com "Não" já selecionado) de:
+
+- clicar em algo de pagamento (pagar, comprar, finalizar pedido, cartão, pix, boleto…);
+- digitar em campo de senha, de cartão ou de código, ou digitar um número de cartão;
+- clicar em algo que apaga (excluir, apagar, remover, lixeira, desinstalar, formatar…) ou
+  apertar Delete;
+- clicar num controle que não estava na tela.
+
+Se você disser não, ele não faz nada e encerra o pedido.
+
+Limites:
+
+- só funciona no canal de voz (você está no PC para parar) e no Windows;
+- enquanto pilota, o Jarvis não escuta outros comandos;
+- só enxerga o que tem nome na acessibilidade do Windows: em jogos e telas desenhadas
+  (canvas), ele não vê os botões.
+
+A ideia vem do Pilot do Open Ultron (Apache-2.0): ler a janela pela UI Automation e parar
+com Esc ou com o mouse. O código e o prompt aqui são próprios; nenhum arquivo dele foi
+copiado.
 
 ## Rodando no Windows, passo a passo
 

@@ -5,3 +5,16 @@ jarvis-agent/logs/
 __pycache__/
 .pytest_cache/
 jarvis-agent/routines.json
+# Biometric: the owner's voiceprint stays on this PC
+jarvis-agent/voiceprint.json
+# Avatar: the owner's presets, exports and the avatar browser profile
+jarvis-agent/avatar-presets*.json
+jarvis-agent/avatar-exports/
+jarvis-agent/.avatar-browser/
+# The PC's Start menu apps, read by Jarvis
+jarvis-agent/installed-apps.json
+# What the owner asked Jarvis to remember, and his reminders
+jarvis-agent/memories.json
+jarvis-agent/reminders.db
+# Free cloud keys pasted in Chave-nuvem.cmd: only on this PC
+jarvis-agent/cloud-keys.json

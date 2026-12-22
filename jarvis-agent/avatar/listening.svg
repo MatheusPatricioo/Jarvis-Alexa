@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+<!-- Placeholder avatar: replace this file with your own drawing (any name stem listening). -->
+<defs><radialGradient id="g" cx="50%" cy="45%" r="55%">
+<stop offset="0" stop-color="#bff0ff"/><stop offset=".45" stop-color="#3fb6f2"/>
+<stop offset="1" stop-color="#0b3a5c"/></radialGradient>
+<filter id="glow"><feGaussianBlur stdDeviation="6"/></filter></defs>
+<style>.r{transform-origin:200px 200px;animation:p 1.6s ease-out infinite;fill:none;stroke:#5cc8ff;stroke-width:3}.r2{animation-delay:.8s}@keyframes p{from{transform:scale(.6);opacity:.9}to{transform:scale(1.25);opacity:0}}</style>
+<circle cx="200" cy="200" r="150" fill="none" stroke="#1d4a6b" stroke-width="2"/>
+<circle class="r" cx="200" cy="200" r="120"/><circle class="r r2" cx="200" cy="200" r="120"/><g class="core"><circle cx="200" cy="200" r="92" fill="#3fb6f2" opacity=".35" filter="url(#glow)"/>
+<circle cx="200" cy="200" r="80" fill="url(#g)"/>
+<ellipse cx="172" cy="190" rx="9" ry="11" fill="#06263d"/><ellipse cx="228" cy="190" rx="9" ry="11" fill="#06263d"/>
+<circle cx="200" cy="232" r="6" fill="#06263d"/></g>
+</svg>
