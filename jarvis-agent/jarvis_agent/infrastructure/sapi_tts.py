@@ -1,6 +1,7 @@
 """A fallback voice with nothing to download: a Windows SAPI voice (Microsoft Maria is pt-BR
 and ships with Windows' Portuguese language pack). Flatter than Piper, also on the CPU."""
 
+import importlib
 import math
 from typing import Any
 
@@ -27,10 +28,11 @@ class SapiTextToSpeech:
 
     def synthesize(self, text: str) -> SpokenAudio:
         # COM objects belong to the thread that made them; speech comes from several threads.
-        import comtypes
-        import comtypes.client
+        # Untyped, and installed only on Windows: loaded as Any so mypy agrees on every OS.
+        comtypes: Any = importlib.import_module("comtypes")
+        importlib.import_module("comtypes.client")
 
-        comtypes.CoInitialize()  # type: ignore[no-untyped-call]
+        comtypes.CoInitialize()
         try:
             voice: Any = comtypes.client.CreateObject("SAPI.SpVoice")
             for token in voice.GetVoices():
@@ -47,8 +49,8 @@ class SapiTextToSpeech:
             voice.Rate = self._rate
             voice.Speak(text, SPEAK_DEFAULT)
             pcm = bytes(stream.GetData())
-        except (OSError, comtypes.COMError) as error:  # type: ignore[attr-defined]
+        except (OSError, comtypes.COMError) as error:
             raise SpeechError(str(error)) from error
         finally:
-            comtypes.CoUninitialize()  # type: ignore[no-untyped-call]
+            comtypes.CoUninitialize()
         return SpokenAudio(pcm, SAMPLE_RATE)

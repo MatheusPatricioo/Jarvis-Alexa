@@ -57,6 +57,7 @@ class TaskkillAppCloserTest(unittest.TestCase):
 
         self.assertEqual([[TASKKILL, "/IM", "chrome.exe", "/F"]], calls)
 
+    @unittest.skipUnless(sys.platform == "win32", "taskkill answers in the Windows OEM code page")
     def test_not_running_and_other_errors_are_raised(self) -> None:
         with self.assertRaisesRegex(AppCloseError, "não está aberto"):
             self.closer(128)[0].close("C:/a.exe", force=False)
