@@ -13,6 +13,7 @@ from jarvis_agent.application.conversation import Conversation, Turn
 from jarvis_agent.application.model_router import ModelRouter
 from jarvis_agent.domain.action_plan import MAX_PLAN_STEPS, ActionPlan, PlannedStep
 from jarvis_agent.domain.app_names import LiveSpokenIndex
+from jarvis_agent.domain.live_question import is_live_question
 
 TASK = "free_text"
 JSON_OBJECT = re.compile(r"\{.*\}", re.DOTALL)
@@ -136,9 +137,13 @@ class ModelActionPlanner:
         router: ModelRouter,
         actions: Sequence[PlannerAction],
         conversation: Conversation | None = None,
+        web: Callable[[str], list[str]] | None = None,
     ) -> None:
+        """`web` looks a live question up first ("quem ganhou o jogo ontem"), so even the
+        local model answers with today's facts."""
         self._router = router
         self._conversation = conversation
+        self._web = web
         self._actions = list(actions)
         lines = "\n".join(f"- {action.name}: {action.description}" for action in self._actions)
         self._system = SYSTEM_PROMPT.replace("ACTIONS", lines).replace(
@@ -158,10 +163,19 @@ class ModelActionPlanner:
             TASK,
             request,
             self._system,
-            self._prompt(text, turns),
+            self._prompt(text, turns) + self._web_results(text),
             lambda reply: parse_action_reply(reply, self._actions),
         )
         return plan or ActionPlan.no_matching_action()
+
+    def _web_results(self, text: str) -> str:
+        if self._web is None or not is_live_question(text):
+            return ""
+        found = self._web(text)
+        if not found:
+            return ""
+        lines = "\n".join(f"- {snippet}" for snippet in found)
+        return f"\n\nResultados da web agora (use só se respondem à frase):\n{lines}"
 
     @staticmethod
     def _prompt(text: str, turns: list[Turn]) -> str:

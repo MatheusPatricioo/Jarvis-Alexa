@@ -22,6 +22,7 @@ from jarvis_agent.domain.action import Action
 from jarvis_agent.infrastructure.claude_code_model import ClaudeCodeModel
 from jarvis_agent.infrastructure.config import AiSettings
 from jarvis_agent.infrastructure.directory_project_workspace import DirectoryProjectWorkspace
+from jarvis_agent.infrastructure.duckduckgo_search import DuckDuckGoSearch
 from jarvis_agent.infrastructure.installed_apps import InstalledAppCatalog, build_app_catalog
 from jarvis_agent.infrastructure.json_routine_catalog import JsonRoutineCatalog
 from jarvis_agent.infrastructure.model_action_planner import (
@@ -134,7 +135,9 @@ def build_action_registry(
         *(action for area in areas for action in area.planner_actions),
     ]
     # `conversation` gives the planner the last exchanges, for follow-ups.
-    planner = ModelActionPlanner(build_model_router(settings.ai), planner_actions, conversation)
+    planner = ModelActionPlanner(
+        build_model_router(settings.ai), planner_actions, conversation, DuckDuckGoSearch().snippets
+    )
     free_text = FreeTextAction(planner, ActionRegistry(allowed_actions), gate)
     registry = ActionRegistry([*allowed_actions, *routine_actions, free_text, *channel_actions])
     routine_names = [routine.name for routine in routine_actions]
