@@ -8,7 +8,6 @@ from jarvis_agent.areas.spotify import (
     Track,
     app_uri,
     find_track,
-    first_found,
     spotify_installed,
     spotify_rule,
 )
@@ -16,6 +15,7 @@ from jarvis_agent.domain.command import Command
 from jarvis_agent.infrastructure.bing_search import BingSearch
 from jarvis_agent.infrastructure.duckduckgo_search import DuckDuckGoSearch
 from jarvis_agent.infrastructure.spotify_catalog import SpotifyCatalog
+from jarvis_agent.infrastructure.web_links import first_found
 from jarvis_agent.infrastructure.windows_focus import FocusFirstAppLauncher, _same_program
 
 

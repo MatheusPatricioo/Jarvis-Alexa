@@ -28,6 +28,7 @@ from jarvis_agent.infrastructure.duckduckgo_search import DuckDuckGoSearch
 from jarvis_agent.infrastructure.installed_apps import build_app_catalog
 from jarvis_agent.infrastructure.model_action_planner import PlannerAction
 from jarvis_agent.infrastructure.spotify_catalog import SpotifyCatalog
+from jarvis_agent.infrastructure.web_links import Links, first_found
 from jarvis_agent.infrastructure.webbrowser_url_opener import AppUriOpener, WebbrowserUrlOpener
 from jarvis_agent.infrastructure.windows_focus import window_title
 
@@ -48,7 +49,6 @@ TITLE_END = re.compile(r"\s*(?:\||-)\s*spotify\s*$|\s*\.\.\.\s*$", re.IGNORECASE
 PLAY_WAIT_S = 6.0
 PLAY_POLL_S = 0.25
 
-Links = Callable[[str], list[tuple[str, str]]]
 
 
 @dataclass(frozen=True)
@@ -65,11 +65,6 @@ def _words(text: str) -> list[str]:
 def track_pages(search: Links) -> Links:
     """A web search kept to Spotify's song pages."""
     return lambda query: search(f"site:open.spotify.com/track {query}")
-
-
-def first_found(*searches: Links) -> Links:
-    """Asks each search in turn until one answers (DuckDuckGo blocks after many queries)."""
-    return lambda query: next((found for search in searches if (found := search(query))), [])
 
 
 def find_track(query: str, links: Links) -> Track | None:

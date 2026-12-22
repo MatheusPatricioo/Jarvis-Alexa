@@ -57,8 +57,56 @@ class WebWeatherBatteryTest(unittest.TestCase):
     def build(self, city: str = "Curitiba", weather: FakeWeather | None = None) -> VoicePath:
         self.weather = weather or FakeWeather()
         self.urls = RecordingUrlOpener()
-        area = web_weather_area({"WEATHER_CITY": city}, self.weather, self.urls)
+        self.site_searches: list[str] = []
+
+        def site_links(query: str) -> list[tuple[str, str]]:
+            self.site_searches.append(query)
+            return [
+                ("https://huggingface.co.example-mirror.net/", "Hugging Face mirror"),
+                ("https://www.huggingface.co/", "Hugging Face – The AI community"),
+            ]
+
+        area = web_weather_area({"WEATHER_CITY": city}, self.weather, self.urls, site_links=site_links)
         return build_voice_path(areas=[area])
+
+    def test_a_spoken_domain_opens_directly_without_search_or_ai(self) -> None:
+        path = self.build()
+        for phrase, url in (
+            ("abre o site huggingface.co", "https://huggingface.co"),
+            ("abre google.com.br", "https://google.com.br"),
+            ("abre o site hugging face ponto co", "https://huggingface.co"),
+        ):
+            with self.subTest(phrase=phrase):
+                path.urls.opened_urls.clear()
+                path.say(phrase)
+
+                self.assertEqual([url], path.urls.opened_urls)
+                self.assertEqual([], self.site_searches)
+                self.assertFalse(path.asked_ai)
+
+    def test_a_site_name_opens_only_its_official_domain(self) -> None:
+        path = self.build()
+
+        path.say("abre o site Hugging Face")
+
+        self.assertEqual(["https://huggingface.co"], self.urls.opened_urls)
+        self.assertFalse(path.asked_ai)
+
+    def test_no_official_domain_opens_the_search_instead(self) -> None:
+        path = self.build()
+
+        outcome = path.say("abre o site da padaria do zé")
+
+        self.assertEqual(["https://www.google.com/search?q=padaria+do+ze"], self.urls.opened_urls)
+        assert outcome is not None
+        self.assertIn("abri a pesquisa", outcome.result.detail)
+
+    def test_a_file_name_is_not_a_site(self) -> None:
+        path = self.build()
+
+        path.say("abre relatorio.pdf")
+
+        self.assertNotIn("https://relatorio.pdf", self.urls.opened_urls)
 
     def test_weather_phrases_use_the_configured_city_without_ai(self) -> None:
         path = self.build()

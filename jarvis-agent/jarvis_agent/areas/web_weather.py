@@ -6,6 +6,7 @@
 import re
 from collections.abc import Callable, Mapping
 
+from jarvis_agent.application.actions.open_site import Links, OpenSiteAction, spoken_domain
 from jarvis_agent.application.actions.search_web import (
     EditSearchAction,
     SearchHistory,
@@ -16,9 +17,12 @@ from jarvis_agent.application.ports import BrowserTab, UrlOpener, WeatherSource
 from jarvis_agent.areas import ActionArea
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.search_edit import edit_query
+from jarvis_agent.infrastructure.bing_search import BingSearch
+from jarvis_agent.infrastructure.duckduckgo_search import DuckDuckGoSearch
 from jarvis_agent.infrastructure.model_action_planner import PlannerAction
 from jarvis_agent.infrastructure.open_meteo_weather import OpenMeteoWeather
 from jarvis_agent.infrastructure.portuguese_command_matcher import OPEN_VERBS
+from jarvis_agent.infrastructure.web_links import first_found
 from jarvis_agent.infrastructure.webbrowser_url_opener import WebbrowserUrlOpener
 from jarvis_agent.infrastructure.windows_browser_tab import WindowsBrowserTab
 
@@ -47,7 +51,7 @@ KNOWN_SITES = {
 
 SITE_PATTERN = re.compile(
     rf"^(?:{OPEN_VERBS}|entra|entre|entrar|acessa|acesse|acessar|vai|va) "
-    r"(?:no |na |o |a |em )?(?:site |pagina )?(?:do |da |de )?(?P<name>.+)$"
+    r"(?:no |na |o |a |em )?(?P<site>site |pagina )?(?:do |da |de )?(?P<name>.+)$"
 )
 WEATHER_PATTERN = re.compile(
     r"\b(?:previsao|(?:o|do) tempo|clima|temperatura|chover|chovendo|chove)\b"
@@ -137,9 +141,17 @@ def search_edit_rule(history: SearchHistory) -> Callable[[str], Command | None]:
 
 
 def site_phrase(phrase: str) -> Command | None:
+    """A known site or, after the word "site", any name ("abre o site hugging face"), whose
+    official address is looked up. Spoken domains ("abre huggingface.co") are the command
+    matcher's, which runs first."""
     found = SITE_PATTERN.match(phrase)
-    url = KNOWN_SITES.get(found["name"].replace(" ", "")) if found else None
-    return Command("open_url", target=url) if url else None
+    if not found:
+        return None
+    if url := KNOWN_SITES.get(found["name"].replace(" ", "")):
+        return Command("open_url", target=url)
+    if found["site"] and not spoken_domain(found["name"]):
+        return Command("open_site", target=found["name"])
+    return None
 
 
 def web_weather_area(
@@ -147,11 +159,14 @@ def web_weather_area(
     weather: WeatherSource | None = None,
     url_opener: UrlOpener | None = None,
     browser_tab: BrowserTab | None = None,
+    site_links: Links | None = None,
 ) -> ActionArea:
     urls = url_opener or WebbrowserUrlOpener()
     searches = SearchHistory()
+    links = site_links or first_found(DuckDuckGoSearch().links, BingSearch().links)
     return ActionArea(
         actions=(
+            OpenSiteAction(links, urls),
             WeatherAction(weather or OpenMeteoWeather(), environment.get("WEATHER_CITY", "")),
             SearchWebAction("search_web", GOOGLE_SEARCH, urls, searches, " - Pesquisa Google"),
             SearchWebAction("search_youtube", YOUTUBE_SEARCH, urls, searches, " - YouTube"),
@@ -169,6 +184,11 @@ def web_weather_area(
                 "weather",
                 'tell the weather forecast. target is the city only if the user named one, else ""',
                 needs_target=False,
+            ),
+            PlannerAction(
+                "open_site",
+                "open a website by its name or domain in the browser (its official site). "
+                'target is the name or domain as said ("hugging face", "huggingface.co")',
             ),
             PlannerAction("search_web", f"search the web on Google in a new tab. {FULL_QUERY}"),
             PlannerAction("search_youtube", f"search videos on YouTube in a new tab. {FULL_QUERY}"),
