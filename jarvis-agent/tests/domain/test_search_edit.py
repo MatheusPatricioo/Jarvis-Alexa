@@ -1,7 +1,7 @@
 import unittest
 
-from jarvis_agent.domain.phrase import normalize_phrase
-from jarvis_agent.domain.search_edit import edit_query
+from minerva_agent.domain.phrase import normalize_phrase
+from minerva_agent.domain.search_edit import edit_query
 
 QUERY = "cfg no cs2 em 2026"
 

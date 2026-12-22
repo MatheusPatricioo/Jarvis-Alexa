@@ -1,8 +1,8 @@
 import unittest
 
-from jarvis_agent.domain.command import Command
-from jarvis_agent.domain.errors import InvalidCommandError
-from jarvis_agent.infrastructure.json_command_parser import JsonCommandParser
+from minerva_agent.domain.command import Command
+from minerva_agent.domain.errors import InvalidCommandError
+from minerva_agent.infrastructure.json_command_parser import JsonCommandParser
 
 
 class JsonCommandParserTest(unittest.TestCase):

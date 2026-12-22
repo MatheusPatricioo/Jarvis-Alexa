@@ -2,12 +2,12 @@
 
 import unittest
 
-from jarvis_agent.infrastructure.windows_terminal import (
+from minerva_agent.infrastructure.windows_terminal import (
     CREATE_NEW_CONSOLE,
     CREATE_NO_WINDOW,
     WindowsTerminal,
 )
-from jarvis_agent.infrastructure.windows_volume import (
+from minerva_agent.infrastructure.windows_volume import (
     VK_VOLUME_DOWN,
     VK_VOLUME_MUTE,
     VK_VOLUME_UP,

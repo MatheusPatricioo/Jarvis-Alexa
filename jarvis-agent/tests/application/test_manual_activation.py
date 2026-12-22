@@ -1,6 +1,6 @@
 import unittest
 
-from jarvis_agent.application.manual_activation import ManualActivation
+from minerva_agent.application.manual_activation import ManualActivation
 
 
 class Clock:

@@ -1,11 +1,11 @@
 import unittest
 
-from jarvis_agent.application.action_registry import ActionRegistry
-from jarvis_agent.application.ports import CommandParser
-from jarvis_agent.application.process_command import ProcessCommandUseCase
-from jarvis_agent.domain.action_result import ActionResult
-from jarvis_agent.domain.command import Command
-from jarvis_agent.domain.command_outcome import CommandOutcome
+from minerva_agent.application.action_registry import ActionRegistry
+from minerva_agent.application.ports import CommandParser
+from minerva_agent.application.process_command import ProcessCommandUseCase
+from minerva_agent.domain.action_result import ActionResult
+from minerva_agent.domain.command import Command
+from minerva_agent.domain.command_outcome import CommandOutcome
 from tests.fakes import (
     FixedResultAction,
     RecordingOutcomeListener,

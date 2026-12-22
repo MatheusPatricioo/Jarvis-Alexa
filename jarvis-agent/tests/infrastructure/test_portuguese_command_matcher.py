@@ -1,8 +1,8 @@
 import unittest
 
-from jarvis_agent.domain.command import Command
-from jarvis_agent.domain.phrase import normalize_phrase
-from jarvis_agent.infrastructure.portuguese_command_matcher import PortugueseCommandMatcher
+from minerva_agent.domain.command import Command
+from minerva_agent.domain.phrase import normalize_phrase
+from minerva_agent.infrastructure.portuguese_command_matcher import PortugueseCommandMatcher
 
 
 class PortugueseCommandMatcherTest(unittest.TestCase):

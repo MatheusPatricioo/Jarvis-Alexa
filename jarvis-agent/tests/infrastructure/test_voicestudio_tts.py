@@ -2,17 +2,17 @@ import json
 import unittest
 from pathlib import Path
 
-from jarvis_agent.application.avatar_hub import AvatarHub
-from jarvis_agent.application.echo_guard import EchoGuard
-from jarvis_agent.application.fallback_speech import RETRY_AFTER_S, FallbackSpeech
-from jarvis_agent.domain.errors import SpeechError
-from jarvis_agent.domain.speech import SpokenAudio
-from jarvis_agent.infrastructure.config import ConfigError
-from jarvis_agent.infrastructure.logging_notifier import LoggingNotifier
-from jarvis_agent.infrastructure.sapi_tts import SapiTextToSpeech
-from jarvis_agent.infrastructure.voice_config import load_tts_settings
-from jarvis_agent.infrastructure.voicestudio_tts import VoiceStudioTextToSpeech
-from jarvis_agent.voice_main import build_voice_output
+from minerva_agent.application.avatar_hub import AvatarHub
+from minerva_agent.application.echo_guard import EchoGuard
+from minerva_agent.application.fallback_speech import RETRY_AFTER_S, FallbackSpeech
+from minerva_agent.domain.errors import SpeechError
+from minerva_agent.domain.speech import SpokenAudio
+from minerva_agent.infrastructure.config import ConfigError
+from minerva_agent.infrastructure.logging_notifier import LoggingNotifier
+from minerva_agent.infrastructure.sapi_tts import SapiTextToSpeech
+from minerva_agent.infrastructure.voice_config import load_tts_settings
+from minerva_agent.infrastructure.voicestudio_tts import VoiceStudioTextToSpeech
+from minerva_agent.voice_main import build_voice_output
 
 
 class RecordingSend:
@@ -42,14 +42,14 @@ class FixedSpeech:
 class VoiceStudioTextToSpeechTest(unittest.TestCase):
     def test_asks_the_local_app_for_raw_pcm_in_portuguese(self) -> None:
         send = RecordingSend(b"\x01\x00\x02\x00\x03")
-        tts = VoiceStudioTextToSpeech("http://127.0.0.1:3900/", "jarvis", "omnivoice", send=send)
+        tts = VoiceStudioTextToSpeech("http://127.0.0.1:3900/", "minerva", "omnivoice", send=send)
 
         audio = tts.synthesize("Pronto.")
 
         url, body, _ = send.calls[0]
         self.assertEqual("http://127.0.0.1:3900/v1/audio/speech", url)
         self.assertEqual("Pronto.", body["input"])
-        self.assertEqual("jarvis", body["voice"])
+        self.assertEqual("minerva", body["voice"])
         self.assertEqual("pcm", body["response_format"])
         self.assertEqual("pt", body["language"])
         self.assertEqual(SpokenAudio(b"\x01\x00\x02\x00", 24000), audio)  # odd byte dropped

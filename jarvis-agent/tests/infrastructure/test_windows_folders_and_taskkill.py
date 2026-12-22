@@ -3,9 +3,9 @@ import sys
 import unittest
 from pathlib import Path
 
-from jarvis_agent.domain.errors import AppCloseError, UrlOpenError
-from jarvis_agent.infrastructure.taskkill_app_closer import TASKKILL, TaskkillAppCloser
-from jarvis_agent.infrastructure.windows_known_folders import (
+from minerva_agent.domain.errors import AppCloseError, UrlOpenError
+from minerva_agent.infrastructure.taskkill_app_closer import TASKKILL, TaskkillAppCloser
+from minerva_agent.infrastructure.windows_known_folders import (
     WindowsFolderOpener,
     known_folder_path,
 )

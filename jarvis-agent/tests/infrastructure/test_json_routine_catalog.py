@@ -2,9 +2,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from jarvis_agent.domain.routine_step import RoutineStep
-from jarvis_agent.infrastructure.config import ConfigError
-from jarvis_agent.infrastructure.json_routine_catalog import JsonRoutineCatalog
+from minerva_agent.domain.routine_step import RoutineStep
+from minerva_agent.infrastructure.config import ConfigError
+from minerva_agent.infrastructure.json_routine_catalog import JsonRoutineCatalog
 
 
 class JsonRoutineCatalogTest(unittest.TestCase):

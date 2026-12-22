@@ -1,6 +1,6 @@
 import unittest
 
-from jarvis_agent.infrastructure.windows_input import parse_keys
+from minerva_agent.infrastructure.windows_input import parse_keys
 
 
 class ParseKeysTest(unittest.TestCase):

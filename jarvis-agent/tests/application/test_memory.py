@@ -2,12 +2,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from jarvis_agent.application.actions.memory import ForgetAction, RecallAction, RememberAction
-from jarvis_agent.application.confirmation_gate import ConfirmationGate
-from jarvis_agent.areas.memory import memory_rule
-from jarvis_agent.areas.reminders import reminder_rule
-from jarvis_agent.domain.command import Command
-from jarvis_agent.infrastructure.json_memory_store import JsonMemoryStore
+from minerva_agent.application.actions.memory import ForgetAction, RecallAction, RememberAction
+from minerva_agent.application.confirmation_gate import ConfirmationGate
+from minerva_agent.areas.memory import memory_rule
+from minerva_agent.areas.reminders import reminder_rule
+from minerva_agent.domain.command import Command
+from minerva_agent.infrastructure.json_memory_store import JsonMemoryStore
 from tests.application.test_confirmation_gate import FixedConfirmer
 
 

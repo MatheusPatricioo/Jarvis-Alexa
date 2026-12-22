@@ -1,7 +1,7 @@
 import unittest
 
-from jarvis_agent.application.echo_guard import BYTES_PER_SECOND, EchoGuard
-from jarvis_agent.domain.audio_clip import AudioClip
+from minerva_agent.application.echo_guard import BYTES_PER_SECOND, EchoGuard
+from minerva_agent.domain.audio_clip import AudioClip
 
 
 class Clock:
@@ -21,7 +21,7 @@ class EchoGuardTest(unittest.TestCase):
         self.clock = Clock()
         self.guard = EchoGuard(silence_s=0.4, tail_s=0.3, pre_roll_s=0.3, clock=self.clock)
 
-    def test_keeps_everything_before_jarvis_ever_spoke(self) -> None:
+    def test_keeps_everything_before_minerva_ever_spoke(self) -> None:
         self.assertTrue(self.guard.keep(clip(2.0)))
         self.assertFalse(self.guard.speaking)
 

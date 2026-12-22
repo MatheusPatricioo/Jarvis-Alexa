@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from jarvis_agent.infrastructure.project_documents import ProjectDocuments, list_projects
-from jarvis_agent.infrastructure.status_file import STATUS_FILE, StatusFile
+from minerva_agent.infrastructure.project_documents import ProjectDocuments, list_projects
+from minerva_agent.infrastructure.status_file import STATUS_FILE, StatusFile
 
 
 class StatusFileTest(unittest.TestCase):

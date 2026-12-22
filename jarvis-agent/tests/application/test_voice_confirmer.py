@@ -1,10 +1,10 @@
 import unittest
 
-from jarvis_agent.application.speaker_gate import SpeakerGate
-from jarvis_agent.application.voice_confirmer import VoiceConfirmer, is_spoken_yes
-from jarvis_agent.domain.audio_clip import AudioClip
-from jarvis_agent.domain.voiceprint import Voiceprint
-from jarvis_agent.infrastructure.merged_audio_sources import MergedClips
+from minerva_agent.application.speaker_gate import SpeakerGate
+from minerva_agent.application.voice_confirmer import VoiceConfirmer, is_spoken_yes
+from minerva_agent.domain.audio_clip import AudioClip
+from minerva_agent.domain.voiceprint import Voiceprint
+from minerva_agent.infrastructure.merged_audio_sources import MergedClips
 from tests.application.test_speaker_gate import OWNER, VIDEO, FakeEmbedder
 from tests.battery.harness import RecordingNotifier
 
@@ -103,7 +103,7 @@ class VoiceConfirmerTest(unittest.TestCase):
 
 class SpokenYesTest(unittest.TestCase):
     def test_only_a_clear_yes(self) -> None:
-        for text in ("sim", "Sim!", "confirmo", "pode", "pode seguir", "Jarvis, sim"):
+        for text in ("sim", "Sim!", "confirmo", "pode", "pode seguir", "Minerva, sim"):
             with self.subTest(text=text):
                 self.assertTrue(is_spoken_yes(text))
         for text in ("Sim, pode fechar.", "sim, apaga por favor"):

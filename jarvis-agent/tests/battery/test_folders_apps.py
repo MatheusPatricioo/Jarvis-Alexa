@@ -2,9 +2,9 @@
 
 import unittest
 
-from jarvis_agent.application.confirmation_gate import ConfirmationGate
-from jarvis_agent.areas.folders_apps import folders_apps_area
-from jarvis_agent.domain.errors import AppCloseError, UrlOpenError
+from minerva_agent.application.confirmation_gate import ConfirmationGate
+from minerva_agent.areas.folders_apps import folders_apps_area
+from minerva_agent.domain.errors import AppCloseError, UrlOpenError
 from tests.battery.harness import APPS, assert_not_silent, build_voice_path
 from tests.fakes import DictionaryAppCatalog
 

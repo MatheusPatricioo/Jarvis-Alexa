@@ -1,7 +1,7 @@
 import io
 import unittest
 
-from jarvis_agent.infrastructure.websocket import (
+from minerva_agent.infrastructure.websocket import (
     OP_TEXT,
     WebSocketClosed,
     accept_key,

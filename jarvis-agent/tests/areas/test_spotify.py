@@ -2,7 +2,7 @@ import unittest
 import urllib.request
 from collections.abc import Sequence
 
-from jarvis_agent.areas.spotify import (
+from minerva_agent.areas.spotify import (
     AppFirstUrlOpener,
     PlayOnSpotifyAction,
     Track,
@@ -11,12 +11,12 @@ from jarvis_agent.areas.spotify import (
     spotify_installed,
     spotify_rule,
 )
-from jarvis_agent.domain.command import Command
-from jarvis_agent.infrastructure.bing_search import BingSearch
-from jarvis_agent.infrastructure.duckduckgo_search import DuckDuckGoSearch
-from jarvis_agent.infrastructure.spotify_catalog import SpotifyCatalog
-from jarvis_agent.infrastructure.web_links import first_found
-from jarvis_agent.infrastructure.windows_focus import FocusFirstAppLauncher, _same_program
+from minerva_agent.domain.command import Command
+from minerva_agent.infrastructure.bing_search import BingSearch
+from minerva_agent.infrastructure.duckduckgo_search import DuckDuckGoSearch
+from minerva_agent.infrastructure.spotify_catalog import SpotifyCatalog
+from minerva_agent.infrastructure.web_links import first_found
+from minerva_agent.infrastructure.windows_focus import FocusFirstAppLauncher, _same_program
 
 
 class RecordingOpener:

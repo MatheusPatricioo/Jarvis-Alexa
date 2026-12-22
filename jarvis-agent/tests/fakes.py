@@ -1,11 +1,11 @@
 from collections.abc import Sequence
 
-from jarvis_agent.domain.action_plan import ActionPlan
-from jarvis_agent.domain.action_result import ActionResult
-from jarvis_agent.domain.avatar_state import AvatarState
-from jarvis_agent.domain.command import Command
-from jarvis_agent.domain.command_outcome import CommandOutcome
-from jarvis_agent.domain.errors import (
+from minerva_agent.domain.action_plan import ActionPlan
+from minerva_agent.domain.action_result import ActionResult
+from minerva_agent.domain.avatar_state import AvatarState
+from minerva_agent.domain.command import Command
+from minerva_agent.domain.command_outcome import CommandOutcome
+from minerva_agent.domain.errors import (
     AppLaunchError,
     InvalidCommandError,
     PlannerUnavailableError,

@@ -1,10 +1,10 @@
 import unittest
 
-from jarvis_agent.application.model_router import ModelRouter
-from jarvis_agent.areas.complex import real_answer
-from jarvis_agent.domain.action_plan import ActionPlan
-from jarvis_agent.domain.complexity_rule import ComplexityRule
-from jarvis_agent.infrastructure.model_action_planner import (
+from minerva_agent.application.model_router import ModelRouter
+from minerva_agent.areas.complex import real_answer
+from minerva_agent.domain.action_plan import ActionPlan
+from minerva_agent.domain.complexity_rule import ComplexityRule
+from minerva_agent.infrastructure.model_action_planner import (
     ModelActionPlanner,
     PlannerAction,
     default_planner_actions,

@@ -1,6 +1,6 @@
 import unittest
 
-from jarvis_agent.areas.avatar import avatar_area
+from minerva_agent.areas.avatar import avatar_area
 from tests.battery.harness import assert_not_silent, build_voice_path
 
 
@@ -73,11 +73,11 @@ class AvatarBatteryTest(unittest.TestCase):
         self.assertEqual("Avatar trocado para Ultron.", outcome.result.detail)
 
     def test_the_ai_may_pick_the_avatar_but_only_known_commands(self) -> None:
-        self.path.say("deixa o jarvis com cara de ultron", '{"action": "avatar", "target": "preset:Ultron"}')
+        self.path.say("deixa a minerva com cara de ultron", '{"action": "avatar", "target": "preset:Ultron"}')
         self.assertEqual(["preset:Ultron"], self.control.calls)
 
         self.control.calls.clear()
-        self.path.say("apaga a tela do jarvis", '{"action": "avatar", "target": "rm -rf"}')
+        self.path.say("apaga a tela da minerva", '{"action": "avatar", "target": "rm -rf"}')
         self.assertEqual([], self.control.calls)
 
         self.path.say("vira um deus", '{"action": "avatar", "target": "form:9"}')

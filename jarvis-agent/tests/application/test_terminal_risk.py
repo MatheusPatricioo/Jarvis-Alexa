@@ -1,7 +1,7 @@
 import unittest
 
-from jarvis_agent.application.actions.terminal import command_risks
-from jarvis_agent.application.confirmation_gate import Risk
+from minerva_agent.application.actions.terminal import command_risks
+from minerva_agent.application.confirmation_gate import Risk
 
 
 class CommandRisksTest(unittest.TestCase):

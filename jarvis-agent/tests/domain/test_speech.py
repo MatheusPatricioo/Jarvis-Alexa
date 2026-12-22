@@ -1,6 +1,6 @@
 import unittest
 
-from jarvis_agent.domain.speech import SpokenAudio, speakable
+from minerva_agent.domain.speech import SpokenAudio, speakable
 
 
 class SpeakableTest(unittest.TestCase):

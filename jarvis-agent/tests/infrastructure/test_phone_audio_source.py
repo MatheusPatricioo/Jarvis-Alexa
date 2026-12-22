@@ -2,9 +2,9 @@ import socket
 import threading
 import unittest
 
-from jarvis_agent.domain.audio_clip import AudioClip
-from jarvis_agent.infrastructure.phone_audio_source import PhoneAudioSource
-from jarvis_agent.infrastructure.speech_segmenter import SpeechSegmenter
+from minerva_agent.domain.audio_clip import AudioClip
+from minerva_agent.infrastructure.phone_audio_source import PhoneAudioSource
+from minerva_agent.infrastructure.speech_segmenter import SpeechSegmenter
 from tests.infrastructure.test_speech_segmenter import silence, tone
 
 TOKEN = "pairing-token-0123456789"

@@ -1,10 +1,10 @@
 import unittest
 
-from jarvis_agent.application.action_registry import ActionRegistry
-from jarvis_agent.application.actions.run_routine import RunRoutineAction
-from jarvis_agent.domain.action_result import ActionResult
-from jarvis_agent.domain.command import Command
-from jarvis_agent.domain.routine_step import RoutineStep
+from minerva_agent.application.action_registry import ActionRegistry
+from minerva_agent.application.actions.run_routine import RunRoutineAction
+from minerva_agent.domain.action_result import ActionResult
+from minerva_agent.domain.command import Command
+from minerva_agent.domain.routine_step import RoutineStep
 from tests.fakes import FixedResultAction
 
 WORK_SETUP_STEPS = [RoutineStep("open_app", "vscode"), RoutineStep("open_app", "chrome")]

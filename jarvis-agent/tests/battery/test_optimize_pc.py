@@ -5,10 +5,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from jarvis_agent.application.actions.optimize_pc import CleanupSize, spoken_size
-from jarvis_agent.application.confirmation_gate import ConfirmationGate
-from jarvis_agent.areas.system import build_system_area
-from jarvis_agent.infrastructure.windows_pc_cleaner import WindowsPcCleaner
+from minerva_agent.application.actions.optimize_pc import CleanupSize, spoken_size
+from minerva_agent.application.confirmation_gate import ConfirmationGate
+from minerva_agent.areas.system import build_system_area
+from minerva_agent.infrastructure.windows_pc_cleaner import WindowsPcCleaner
 from tests.battery.harness import VoicePath, assert_not_silent, build_voice_path
 
 GB = 1024**3

@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from jarvis_agent.domain.avatar_preset import DEFAULT_PRESET_ID, PresetError
-from jarvis_agent.infrastructure.json_preset_store import JsonPresetStore
+from minerva_agent.domain.avatar_preset import DEFAULT_PRESET_ID, PresetError
+from minerva_agent.infrastructure.json_preset_store import JsonPresetStore
 
 
 class JsonPresetStoreTest(unittest.TestCase):

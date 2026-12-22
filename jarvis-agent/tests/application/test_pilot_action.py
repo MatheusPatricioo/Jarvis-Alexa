@@ -2,12 +2,12 @@ import unittest
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 
-from jarvis_agent.application.actions.free_text import PLANNER_UNAVAILABLE_REPLY
-from jarvis_agent.application.actions.pilot import DECLINED_REPLY, STOPPED_REPLY, PilotAction
-from jarvis_agent.domain.action_result import ActionResult
-from jarvis_agent.domain.command import Command
-from jarvis_agent.domain.errors import PlannerUnavailableError
-from jarvis_agent.domain.pilot import PilotStep, PilotStepKind, Screen, ScreenControl
+from minerva_agent.application.actions.free_text import PLANNER_UNAVAILABLE_REPLY
+from minerva_agent.application.actions.pilot import DECLINED_REPLY, STOPPED_REPLY, PilotAction
+from minerva_agent.domain.action_result import ActionResult
+from minerva_agent.domain.command import Command
+from minerva_agent.domain.errors import PlannerUnavailableError
+from minerva_agent.domain.pilot import PilotStep, PilotStepKind, Screen, ScreenControl
 
 SCREEN = Screen(
     "Bloco de Notas",

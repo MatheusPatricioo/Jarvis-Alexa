@@ -1,9 +1,9 @@
 import unittest
 from pathlib import Path
 
-from jarvis_agent.infrastructure.claude_code_model import ClaudeCodeModel
-from jarvis_agent.infrastructure.claude_code_project_agent import ClaudeCodeProjectAgent
-from jarvis_agent.infrastructure.status_file import STATUS_FILE
+from minerva_agent.infrastructure.claude_code_model import ClaudeCodeModel
+from minerva_agent.infrastructure.claude_code_project_agent import ClaudeCodeProjectAgent
+from minerva_agent.infrastructure.status_file import STATUS_FILE
 from tests.infrastructure.test_claude_code_model import FakeRun
 
 

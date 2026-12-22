@@ -2,18 +2,18 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from jarvis_agent.application.actions.media_control import MediaControlAction
-from jarvis_agent.application.actions.set_reminder import (
+from minerva_agent.application.actions.media_control import MediaControlAction
+from minerva_agent.application.actions.set_reminder import (
     CancelReminderAction,
     ListRemindersAction,
     ReminderClock,
     SetReminderAction,
 )
-from jarvis_agent.application.confirmation_gate import ConfirmationGate
-from jarvis_agent.areas.reminders import reminder_rule
-from jarvis_agent.areas.system import RULES
-from jarvis_agent.domain.command import Command
-from jarvis_agent.infrastructure.sqlite_reminders import SqliteReminders
+from minerva_agent.application.confirmation_gate import ConfirmationGate
+from minerva_agent.areas.reminders import reminder_rule
+from minerva_agent.areas.system import RULES
+from minerva_agent.domain.command import Command
+from minerva_agent.infrastructure.sqlite_reminders import SqliteReminders
 from tests.application.test_confirmation_gate import FixedConfirmer
 
 
@@ -100,7 +100,7 @@ class ReminderStoreTest(unittest.TestCase):
         SetReminderAction(self.store, lambda: self.now).execute(
             Command("set_reminder", target="60:ligar pro joao")
         )
-        self.now += 3600  # Jarvis was closed meanwhile
+        self.now += 3600  # Minerva was closed meanwhile
 
         ReminderClock(SqliteReminders(self.path), self.said.append, lambda: self.now).fire_due()
 

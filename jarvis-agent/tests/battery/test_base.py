@@ -38,8 +38,8 @@ class BaseBatteryTest(unittest.TestCase):
         assert_not_silent(outcome, self.path.notices)
 
     def test_wake_word_alone_then_command_in_the_next_clip(self) -> None:
-        """The bug from the log: "Jarvis" ... pause ... "abra o Chrome" arrived as two clips."""
-        self.assertIsNone(self.path.use_case.execute("Jarvis.", "pc-mic-1"))
+        """The bug from the log: "Minerva" ... pause ... "abra o Chrome" arrived as two clips."""
+        self.assertIsNone(self.path.use_case.execute("Minerva.", "pc-mic-1"))
 
         outcome = self.path.use_case.execute("Abra o Chrome.", "pc-mic-1")
 

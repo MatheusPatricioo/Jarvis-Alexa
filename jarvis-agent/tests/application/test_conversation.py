@@ -1,14 +1,14 @@
 import unittest
 
-from jarvis_agent.application.action_registry import ActionRegistry
-from jarvis_agent.application.conversation import Conversation, Turn
-from jarvis_agent.application.manual_activation import ManualActivation
-from jarvis_agent.application.model_router import ModelRouter
-from jarvis_agent.application.process_utterance import ProcessUtteranceUseCase
-from jarvis_agent.areas.complex import ANSWER
-from jarvis_agent.domain.action_result import ActionResult
-from jarvis_agent.domain.complexity_rule import ComplexityRule
-from jarvis_agent.infrastructure.model_action_planner import (
+from minerva_agent.application.action_registry import ActionRegistry
+from minerva_agent.application.conversation import Conversation, Turn
+from minerva_agent.application.manual_activation import ManualActivation
+from minerva_agent.application.model_router import ModelRouter
+from minerva_agent.application.process_utterance import ProcessUtteranceUseCase
+from minerva_agent.areas.complex import ANSWER
+from minerva_agent.domain.action_result import ActionResult
+from minerva_agent.domain.complexity_rule import ComplexityRule
+from minerva_agent.infrastructure.model_action_planner import (
     ModelActionPlanner,
     default_planner_actions,
 )
@@ -35,7 +35,7 @@ class ConversationTest(unittest.TestCase):
         conversation = Conversation()
         answer = FixedResultAction("free_text", ActionResult.reply("Amanhã faz 24 graus."))
         use_case = ProcessUtteranceUseCase(
-            "jarvis",
+            "minerva",
             NoMatch(),
             ActionRegistry([answer]),
             [],
@@ -43,7 +43,7 @@ class ConversationTest(unittest.TestCase):
             manual_activation=ManualActivation(),
             conversation=conversation,
         )
-        use_case.execute("Jarvis, vai chover amanhã?", "pc-mic-1")
+        use_case.execute("Minerva, vai chover amanhã?", "pc-mic-1")
         model = ScriptedModel("local", '{"action": "open_url", "target": "https://g1.com"}')
         router = ModelRouter({"local": model}, ["local"], ["local"], ComplexityRule())
 
@@ -51,7 +51,7 @@ class ConversationTest(unittest.TestCase):
 
         _, prompt = model.prompts[0]
         self.assertIn("Dono: vai chover amanha", prompt)
-        self.assertIn("Jarvis: Amanhã faz 24 graus.", prompt)
+        self.assertIn("Minerva: Amanhã faz 24 graus.", prompt)
         self.assertTrue(prompt.endswith("Frase atual: e em sao paulo"))
 
     def test_a_follow_up_of_a_hard_question_goes_to_the_strong_model(self) -> None:

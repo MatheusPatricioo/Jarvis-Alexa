@@ -1,13 +1,13 @@
 import unittest
 from pathlib import Path
 
-from jarvis_agent.application.avatar_hub import AvatarHub
-from jarvis_agent.application.echo_guard import EchoGuard
-from jarvis_agent.application.voice_output import VoiceOutput
-from jarvis_agent.infrastructure.logging_notifier import LoggingNotifier
-from jarvis_agent.infrastructure.sapi_tts import SapiTextToSpeech
-from jarvis_agent.infrastructure.voice_config import load_tts_settings
-from jarvis_agent.voice_main import build_voice_output
+from minerva_agent.application.avatar_hub import AvatarHub
+from minerva_agent.application.echo_guard import EchoGuard
+from minerva_agent.application.voice_output import VoiceOutput
+from minerva_agent.infrastructure.logging_notifier import LoggingNotifier
+from minerva_agent.infrastructure.sapi_tts import SapiTextToSpeech
+from minerva_agent.infrastructure.voice_config import load_tts_settings
+from minerva_agent.voice_main import build_voice_output
 
 
 class BuildVoiceOutputTest(unittest.TestCase):

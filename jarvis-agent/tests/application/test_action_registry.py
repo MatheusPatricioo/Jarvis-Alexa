@@ -1,8 +1,8 @@
 import unittest
 
-from jarvis_agent.application.action_registry import ActionRegistry
-from jarvis_agent.domain.action_result import ActionResult
-from jarvis_agent.domain.command import Command
+from minerva_agent.application.action_registry import ActionRegistry
+from minerva_agent.domain.action_result import ActionResult
+from minerva_agent.domain.command import Command
 from tests.fakes import FixedResultAction
 
 
@@ -30,7 +30,7 @@ class ActionLogTest(unittest.TestCase):
     def test_logs_each_action_without_secrets(self) -> None:
         registry = ActionRegistry([FixedResultAction("type_text", ActionResult.done("ok"))])
 
-        with self.assertLogs("jarvis_agent.actions", "INFO") as logs:
+        with self.assertLogs("minerva_agent.actions", "INFO") as logs:
             registry.execute(Command("type_text", target="senha: Segredo123"))
 
         self.assertIn("type_text", logs.output[0])

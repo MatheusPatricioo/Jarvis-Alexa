@@ -1,8 +1,8 @@
 import unittest
 from pathlib import Path
 
-from jarvis_agent.domain.complexity_rule import ComplexityRule
-from jarvis_agent.infrastructure.config import ConfigError, load_config
+from minerva_agent.domain.complexity_rule import ComplexityRule
+from minerva_agent.infrastructure.config import ConfigError, load_config
 
 
 class LoadConfigTest(unittest.TestCase):

@@ -1,9 +1,9 @@
 import unittest
 
-from jarvis_agent.application.model_router import ModelRouter
-from jarvis_agent.domain.complexity_rule import ComplexityRule
-from jarvis_agent.domain.pilot import PilotStep, PilotStepKind, Screen, ScreenControl
-from jarvis_agent.infrastructure.model_pilot_planner import ModelPilotPlanner, parse_pilot_steps
+from minerva_agent.application.model_router import ModelRouter
+from minerva_agent.domain.complexity_rule import ComplexityRule
+from minerva_agent.domain.pilot import PilotStep, PilotStepKind, Screen, ScreenControl
+from minerva_agent.infrastructure.model_pilot_planner import ModelPilotPlanner, parse_pilot_steps
 from tests.fakes import ScriptedModel
 
 SCREEN = Screen("Bloco de Notas", (ScreenControl(1, "Editor", "Document"),))

@@ -3,10 +3,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from jarvis_agent.domain.voiceprint import Voiceprint
-from jarvis_agent.infrastructure.config import ConfigError
-from jarvis_agent.infrastructure.json_voiceprint_store import JsonVoiceprintStore
-from jarvis_agent.infrastructure.voice_config import load_speaker_settings
+from minerva_agent.domain.voiceprint import Voiceprint
+from minerva_agent.infrastructure.config import ConfigError
+from minerva_agent.infrastructure.json_voiceprint_store import JsonVoiceprintStore
+from minerva_agent.infrastructure.voice_config import load_speaker_settings
 
 
 class JsonVoiceprintStoreTest(unittest.TestCase):

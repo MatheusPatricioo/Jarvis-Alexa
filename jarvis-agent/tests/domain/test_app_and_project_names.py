@@ -1,7 +1,7 @@
 import unittest
 
-from jarvis_agent.domain.app_names import LiveSpokenIndex, spoken_index
-from jarvis_agent.domain.project_names import has_task, matching_projects
+from minerva_agent.domain.app_names import LiveSpokenIndex, spoken_index
+from minerva_agent.domain.project_names import has_task, matching_projects
 
 INSTALLED = [
     "Gamers Club Anti-Cheat",

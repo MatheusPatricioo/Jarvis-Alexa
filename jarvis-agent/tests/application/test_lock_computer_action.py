@@ -1,8 +1,8 @@
 import unittest
 
-from jarvis_agent.application.actions.lock_computer import LockComputerAction
-from jarvis_agent.domain.action_result import ActionResult
-from jarvis_agent.domain.command import Command
+from minerva_agent.application.actions.lock_computer import LockComputerAction
+from minerva_agent.domain.action_result import ActionResult
+from minerva_agent.domain.command import Command
 from tests.fakes import FailingScreenLocker, RecordingScreenLocker
 
 

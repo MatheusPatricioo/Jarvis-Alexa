@@ -1,6 +1,6 @@
 # Orb Ascension — pacote para o Avatar Studio
 
-Pacote da arte aprovada por Matheus para o modo completo do Jarvis.
+Pacote da arte aprovada por Matheus para o modo completo da Minerva.
 
 ## Arquivos
 

@@ -1,11 +1,11 @@
 import unittest
 from pathlib import Path
 
-from jarvis_agent.domain.audio_clip import AudioClip
-from jarvis_agent.infrastructure.config import ConfigError
-from jarvis_agent.infrastructure.merged_audio_sources import merge_audio_sources
-from jarvis_agent.infrastructure.sapi_tts import sapi_rate
-from jarvis_agent.infrastructure.voice_config import load_tts_settings
+from minerva_agent.domain.audio_clip import AudioClip
+from minerva_agent.infrastructure.config import ConfigError
+from minerva_agent.infrastructure.merged_audio_sources import merge_audio_sources
+from minerva_agent.infrastructure.sapi_tts import sapi_rate
+from minerva_agent.infrastructure.voice_config import load_tts_settings
 
 PIPER_VOICE = "D:/models/tts/vits-piper-pt_BR-faber-medium"
 
@@ -59,7 +59,7 @@ class SapiRateTest(unittest.TestCase):
 
 class MergedClipsFilterTest(unittest.TestCase):
     def test_drops_the_clips_the_filter_refuses(self) -> None:
-        clips = [AudioClip(b"jarvis", "pc-mic-1"), AudioClip(b"sim", "pc-mic-1")]
+        clips = [AudioClip(b"minerva", "pc-mic-1"), AudioClip(b"sim", "pc-mic-1")]
         merged = merge_audio_sources([lambda: iter(clips)], keep=lambda c: c.pcm == b"sim")
 
         self.assertEqual(b"sim", merged.next_clip(1.0).pcm)  # type: ignore[union-attr]

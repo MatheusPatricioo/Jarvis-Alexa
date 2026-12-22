@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from jarvis_agent.domain.errors import AppLaunchError
-from jarvis_agent.infrastructure.subprocess_app_launcher import SubprocessAppLauncher
+from minerva_agent.domain.errors import AppLaunchError
+from minerva_agent.infrastructure.subprocess_app_launcher import SubprocessAppLauncher
 
 
 class RecordingProcessStarter:

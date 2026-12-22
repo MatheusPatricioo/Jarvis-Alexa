@@ -1,7 +1,7 @@
 import unittest
 
-from jarvis_agent.domain.errors import ScreenLockError
-from jarvis_agent.infrastructure.windows_screen_locker import (
+from minerva_agent.domain.errors import ScreenLockError
+from minerva_agent.infrastructure.windows_screen_locker import (
     LOCK_WORKSTATION_COMMAND,
     WindowsScreenLocker,
 )

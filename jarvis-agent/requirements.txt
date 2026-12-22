@@ -9,7 +9,7 @@ pystray>=0.19,<1
 pillow>=13,<14
 # Speaker verification: only the owner's voice gives commands (runs on the CPU).
 sherpa-onnx>=1.12,<2
-# Jarvis's voice: Piper through sherpa-onnx above (CPU); the Windows voice (SAPI) as fallback.
+# Minerva's voice: Piper through sherpa-onnx above (CPU); the Windows voice (SAPI) as fallback.
 comtypes>=1.4,<2; sys_platform == "win32"
 # Pilot mode: reads the active window's controls (Windows UI Automation).
 uiautomation>=2.0.20,<3; sys_platform == "win32"

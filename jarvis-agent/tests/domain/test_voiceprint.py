@@ -1,6 +1,6 @@
 import unittest
 
-from jarvis_agent.domain.voiceprint import Voiceprint, cosine_similarity
+from minerva_agent.domain.voiceprint import Voiceprint, cosine_similarity
 
 
 class VoiceprintTest(unittest.TestCase):

@@ -15,7 +15,7 @@ Arquitetura em camadas. A dependência só aponta para dentro:
 `infrastructure` → `application` → `domain`.
 
 ```
-jarvis_agent/
+minerva_agent/
 ├── domain/            regras puras, sem biblioteca externa
 │   ├── command.py            Command (o que pediram)
 │   ├── action_result.py      ActionResult (done ou failed)
@@ -45,7 +45,7 @@ jarvis_agent/
 - **Observer:** `ProcessCommandUseCase` avisa todos os `CommandOutcomeListener`. Hoje são dois: um publica no MQTT, outro grava no log. Avisar a Alexa depois é só mais um listener.
 - **Ports and adapters:** a aplicação depende de interfaces (`ports.py`); JSON, MQTT e `subprocess` ficam na infraestrutura e entram pelo construtor (inversão de dependência).
 
-## jarvis-brain: IA local primeiro, Claude Code no complexo
+## minerva-brain: IA local primeiro, Claude Code no complexo
 
 O comando `{"action": "free_text", "text": "abre o YouTube"}` (e o modo piloto) passa por
 uma IA, que só escolhe uma ação da allowlist: `open_app`, `open_url` (só `https://`) ou
@@ -53,12 +53,12 @@ uma IA, que só escolhe uma ação da allowlist: `open_app`, `open_url` (só `ht
 
 - **Modelo local na GPU:** Ollama portátil em `D:\projetos\ollama` (programa em `bin`,
   modelos em `models`), modelo `qwen3:8b`. Com `OLLAMA_EXECUTABLE` e
-  `OLLAMA_DATA_DIRECTORY` no `.env`, o Jarvis liga o Ollama sozinho se ele não estiver no ar.
+  `OLLAMA_DATA_DIRECTORY` no `.env`, a Minerva liga o Ollama sozinho se ele não estiver no ar.
 - **Claude Code:** o `claude -p` já logado no PC (plano do Matheus), sem ferramentas: só
-  responde texto, quem executa é o Jarvis.
+  responde texto, quem executa é a Minerva.
 - **Sempre aquecido:** o modelo local fica carregado na placa e é aquecido ao ligar. Quando
   um jogo abre (`GAME_PROCESSES`, padrão `cs2.exe`, ou o Windows em tela cheia de jogo), o
-  Jarvis tira o modelo da placa; quando o jogo fecha, carrega e aquece de novo.
+  Minerva tira o modelo da placa; quando o jogo fecha, carrega e aquece de novo.
 - **Nuvem grátis (desligada até ter chave):** Gemini ou OpenRouter. Para ligar, crie a conta
   no site do provedor, dê dois cliques em `Chave-nuvem.cmd` e cole a chave na janela: ela
   fica só em `cloud-keys.json` na pasta de dados no D (fora do git). Sem chave, a nuvem é
@@ -83,11 +83,11 @@ No código: porta `TextModel` com dois adaptadores (`OllamaModel`, `ClaudeCodeMo
 `ModelRouter` na aplicação e a regra `ComplexityRule` no domínio.
 ## Canal de voz: celular e microfones do quarto
 
-`python -m jarvis_agent.voice_main` liga o segundo canal de entrada, ao lado do MQTT.
+`python -m minerva_agent.voice_main` liga o segundo canal de entrada, ao lado do MQTT.
 
 ```
 celular (Termux) ──TCP + token──┐
-microfones do PC ───────────────┼─> corte por silêncio ─> Whisper na GPU ─> "jarvis ..."?
+microfones do PC ───────────────┼─> corte por silêncio ─> Whisper na GPU ─> "minerva ..."?
                                                                                   │
                          frase conhecida ("abre o chrome") ─> ação direto, sem IA │
                          qualquer outra frase ──────────────> free_text (IA) ────┘
@@ -100,7 +100,7 @@ microfones do PC ───────────────┼─> corte por 
 - **Sem IA para o simples:** abrir app do `apps.json`, abrir um domínio falado
   ("abre o site youtube ponto com"), bloquear o PC e rodar uma rotina pelo nome.
   O resto vai para a IA (local primeiro, Claude Code no complexo).
-- **Só fala com "jarvis" no começo** vira comando (`VOICE_WAKE_WORD`).
+- **Só fala com "minerva" no começo** vira comando (`VOICE_WAKE_WORD`).
 - **Mais microfones no quarto:** `VOICE_MICROPHONES=default,USB Mic`; cada um aparece
   no log com o próprio nome (`pc-mic-1`, `pc-mic-2`).
 
@@ -111,7 +111,7 @@ cd D:\projetos\jarvis-alexa\jarvis-agent
 uv venv --python 3.13 .venv
 uv pip install --python .venv\Scripts\python.exe -r requirements-gpu.txt
 # .env: WHISPER_MODEL_DIRECTORY, VOICE_PHONE_TOKEN e/ou VOICE_MICROPHONES (veja .env.example)
-.venv\Scripts\python.exe -m jarvis_agent.voice_main
+.venv\Scripts\python.exe -m minerva_agent.voice_main
 ```
 
 O modelo (cerca de 1,6 GB) é baixado na primeira frase para `WHISPER_MODEL_DIRECTORY`.
@@ -121,24 +121,24 @@ rede privada.
 Ideias do Open Ultron (Apache-2.0) usadas aqui: o celular pareado por chave e o
 faster-whisper como transcrição local. Nenhum arquivo dele foi copiado.
 
-### Atalho para falar sem dizer "Jarvis"
+### Atalho para falar sem dizer "Minerva"
 
 Aperte **Ctrl+Alt+J** em qualquer app: o avatar fica em "ouvindo" e a próxima frase (nos
-10 s seguintes) vale como se começasse com "Jarvis". Para trocar a tecla, use
+10 s seguintes) vale como se começasse com "Minerva". Para trocar a tecla, use
 `VOICE_HOTKEY=ctrl+shift+space` no `.env`; `VOICE_HOTKEY=` vazio desliga. Se outro app já
 usa a combinação, o log avisa e o atalho fica desligado.
 
 ### Só a voz do dono dá comando
 
-Duas camadas contra áudio de fundo (um vídeo tocando "Jarvis, ..." perto do microfone),
+Duas camadas contra áudio de fundo (um vídeo tocando "Minerva, ..." perto do microfone),
 as duas locais:
 
-1. **Palavra de ativação:** só frase que começa com `VOICE_WAKE_WORD` (padrão `jarvis`), ou
+1. **Palavra de ativação:** só frase que começa com `VOICE_WAKE_WORD` (padrão `minerva`), ou
    que vem logo depois do Ctrl+Alt+J, vira comando.
-2. **Impressão digital da voz:** com `SPEAKER_MODEL` no `.env`, o Jarvis compara a voz de
+2. **Impressão digital da voz:** com `SPEAKER_MODEL` no `.env`, a Minerva compara a voz de
    cada comando com a voz cadastrada (modelo WeSpeaker ResNet34 via sherpa-onnx, na CPU,
    cerca de 60 ms por frase). Abaixo de `SPEAKER_THRESHOLD` (padrão 0,5), o comando é
-   ignorado e o log diz a semelhança. Só frases que começaram com "Jarvis" passam por essa
+   ignorado e o log diz a semelhança. Só frases que começaram com "Minerva" passam por essa
    conferência; a conversa da sala não gasta nada.
 
 Cadastro (uma vez, ou de novo se trocar de microfone):
@@ -153,7 +153,7 @@ só existe neste PC. Para calibrar, rode o `--test` falando você e depois com u
 tocando: ponha o `SPEAKER_THRESHOLD` entre as duas faixas de números. Com vozes sintéticas
 do Windows, a mesma voz deu 0,91 a 0,93 e outra voz 0,24 a 0,28; voz real no microfone dá
 números menores, por isso o teste.
-### O Jarvis fala
+### A Minerva fala
 
 Respostas, perguntas de "confirma?", falhas e um "Pronto." quando uma ação dá certo saem
 em voz, além do balão perto do relógio. A voz roda na CPU (a GPU fica livre para jogo e
@@ -162,16 +162,16 @@ para o Whisper):
 - `TTS_MODEL_DIR`: voz Piper pt-BR (`vits-piper-pt_BR-faber-medium`, do release oficial do
   sherpa-onnx, dados CC0) em `D:\projetos\_uv\models\tts`. Sem ela, usa a voz do Windows
   `TTS_VOICE` (Microsoft Maria).
-- `TTS=off` cala o Jarvis; `TTS_SPEED` (0,5 a 2), `TTS_VOLUME` (0 a 1) e `TTS_MAX_CHARS`
+- `TTS=off` cala a Minerva; `TTS_SPEED` (0,5 a 2), `TTS_VOLUME` (0 a 1) e `TTS_MAX_CHARS`
   (resposta longa: a voz lê as frases inteiras até esse tamanho, a tela mostra tudo).
 - Ele não se ouve: enquanto fala, o que os microfones captam é descartado, e mais
   `TTS_ECHO_TAIL_MS` depois (eco da sala). Um "sim" dito depois da pergunta vale.
-- Fala frase por frase: a próxima frase é preparada enquanto a atual toca. Dizer "Jarvis", ou
+- Fala frase por frase: a próxima frase é preparada enquanto a atual toca. Dizer "Minerva", ou
   uma frase sua de três palavras ou mais que não seja eco dele, interrompe a fala (só na voz
   do dono).
 - A bolinha pulsa com a própria voz dele enquanto fala.
 - Voz melhor com o [VoiceStudio](https://github.com/debpalash/VoiceStudio) (app local, na
-  GPU): `TTS_ENGINE=voicestudio`. O Jarvis só chama a API local dele
+  GPU): `TTS_ENGINE=voicestudio`. A Minerva só chama a API local dele
   (`TTS_VOICESTUDIO_URL`, padrão `http://127.0.0.1:3900`, só aceita endereço deste PC);
   `TTS_VOICESTUDIO_VOICE` é o perfil de voz criado no app (original ou clonado da sua voz,
   nunca de outra pessoa) e `TTS_VOICESTUDIO_MODEL` o motor (`omnivoice`). Com o app fechado
@@ -187,7 +187,7 @@ para o Whisper):
   medindo arquivos, sem tocar som. O Whisper detectou português com 99,9 a 100% de certeza
   em todas e entendeu todas as palavras da frase de teste. Esta é a mais grave (217 a
   249 Hz) e acertou 35 de 38 palavras em quatro frases extras. Numa RTX 4060, a frase de
-  teste (duas orações) levou de 2,3 a 2,7 s; o Jarvis fala frase por frase.
+  teste (duas orações) levou de 2,3 a 2,7 s; a Minerva fala frase por frase.
   As anteriores (masculinas, como "Jarvis low 5 (s777)") continuam no VoiceStudio. Ritmo, calma e
   ironia não são etiquetas do OmniVoice: vêm do texto e de `TTS_SPEED`. O VoiceStudio fica em `D:\apps` e abre pelo atalho, que guarda tudo no D.
 - Efeito de "IA mordomo" em qualquer voz (VoiceStudio, Piper ou Windows):
@@ -196,19 +196,19 @@ para o Whisper):
   - `TTS_EFFECT_ECHO` e `TTS_EFFECT_METAL` vão de 0 a 1 (padrão 0,3).
   - Leva cerca de 2 ms por frase e o Whisper entende a voz igual com e sem o efeito.
   - Amostras para ouvir: `D:\apps\jarvis-voz-amostras`.
-- O Jarvis chama o dono de "senhor": está no prompt de todas as IAs (local, nuvem e Claude)
+- A Minerva chama o dono de "senhor": está no prompt de todas as IAs (local, nuvem e Claude)
   e nas frases fixas ("Estou ouvindo, senhor.", "Pronto, senhor.", "confirma, senhor?").
   Licença: o app é AGPL-3.0 e os pesos padrão do OmniVoice são CC-BY-NC (uso pessoal,
   não comercial); nenhum código dele está neste repositório.
 
-Para acordar: "Jarvis, acorda", "acorda, Jarvis" ou "Jarvis, tá aí?" deixam ele ouvindo a
-próxima frase sem precisar repetir "Jarvis". Fechar app, apagar, encerrar processo ou
+Para acordar: "Minerva, acorda", "acorda, Minerva" ou "Minerva, tá aí?" deixam ele ouvindo a
+próxima frase sem precisar repetir "Minerva". Fechar app, apagar, encerrar processo ou
 desligar sempre pergunta "confirma?": `CONFIRM_DESTRUCTIVE` e `CONFIRM_ELEVATED` aceitam
 só `ask` ou `deny`.
 
 ### Conversa
 
-- Depois de cada resposta, a próxima frase em até 20 s não precisa de "Jarvis".
+- Depois de cada resposta, a próxima frase em até 20 s não precisa de "Minerva".
 - Ele lembra as últimas 6 trocas (só na memória; esquece depois de 5 min parado), então
   "quem foi Santos Dumont?" e depois "e o que ele inventou?" funciona. Uma continuação vai
   para o mesmo modelo da pergunta que ela segue.
@@ -225,26 +225,33 @@ só `ask` ou `deny`.
   Sem a música exata, o app abre na busca.
 - Lembrete e timer: "me lembra de tirar a pizza daqui a 10 minutos", "timer de 5 minutos"
   (até 24 h). Ficam em `reminders.db` (SQLite) na pasta de dados no D e sobrevivem a fechar o
-  Jarvis. "Quais são meus lembretes?" lista; "cancela o lembrete da pizza" e "cancela todos
+  Minerva. "Quais são meus lembretes?" lista; "cancela o lembrete da pizza" e "cancela todos
   os lembretes" perguntam "confirma?" antes.
 - Memória: "lembra que a senha do wifi fica na gaveta", "o que você lembra sobre wifi?",
   "esquece o wifi" (pergunta antes). Fica em `memories.json` na pasta de dados no D.
 - Ouvido leve: um Whisper pequeno (`WAKE_WHISPER_MODEL`, padrão `tiny`) no processador só
-  confere se a frase chama o Jarvis; o Whisper grande da placa só roda depois disso, ou
-  durante uma conversa já aberta. `WAKE_GATE=off` volta ao jeito antigo. Frases que o
+  confere se a frase chama a Minerva; o Whisper grande da placa só roda depois disso, ou
+  durante uma conversa já aberta. `WAKE_GATE=off` volta ao jeito antigo.
+  Medição do nome "Minerva", sem tocar som: 120 frases com o nome e 180 sem ele, geradas
+  em arquivo por cinco vozes do VoiceStudio e pela Piper, em duas velocidades.
+  - Ouvido leve: reconheceu o nome em 112 de 120. Em 10 de 180 frases sem o nome ele ouviu
+    "minerva", quase sempre em "minha irmã". Isso só gasta uma transcrição do Whisper grande.
+  - Whisper grande, que decide: atendeu 114 de 120 e nenhuma das 180 sem o nome.
+  - Erros de escrita medidos ("meneva", "nenerva", "ninerva", "mineva", e "em Minerva" no
+    lugar de "Ei, Minerva") também acordam a Minerva. Frases que o
   Whisper inventa no silêncio ("obrigado por assistir", "legendas por...") são ignoradas.
 - Bandeja: a bolinha do ícone muda de cor com o estado, e "Microfone mudo" no menu faz ele
   parar de ouvir até desmarcar.
 
 ## Avatar na tela
 
-Enquanto o canal de voz roda, o avatar mostra o que o Jarvis está fazendo:
+Enquanto o canal de voz roda, o avatar mostra o que a Minerva está fazendo:
 
 | Estado | Quando |
 |---|---|
 | parado | esperando |
 | ouvindo | alguém começou a falar perto de um microfone |
-| pensando | ouviu "Jarvis" e está decidindo o que fazer |
+| pensando | ouviu "Minerva" e está decidindo o que fazer |
 | falando | terminou e mostra a resposta (por enquanto 3 s, até existir voz de resposta) |
 
 Para ver: ligue o `voice_main` e abra `http://127.0.0.1:8776` no navegador. A página só
@@ -258,8 +265,8 @@ Para conferir um desenho novo sem microfone nem Whisper, rode a prévia. Ela abr
 navegador e troca de estado a cada 3 s:
 
 ```powershell
-.venv\Scripts\python.exe -m jarvis_agent.avatar_preview            # pasta avatar/
-.venv\Scripts\python.exe -m jarvis_agent.avatar_preview D:\meu-avatar
+.venv\Scripts\python.exe -m minerva_agent.avatar_preview            # pasta avatar/
+.venv\Scripts\python.exe -m minerva_agent.avatar_preview D:\meu-avatar
 ```
 
 Família "Poeira" (no Avatar Studio): o orbe de poeira do Open Ultron (WebGL2, cerca de
@@ -276,7 +283,7 @@ vem do Open Ultron (Apache-2.0); nenhum arquivo dele foi copiado.
 
 ### Avatar Studio: opções do orbe
 
-O Studio (`http://127.0.0.1:8776/studio`, ou "Jarvis, abre o estúdio do avatar") edita o
+O Studio (`http://127.0.0.1:8776/studio`, ou "Minerva, abre o estúdio do avatar") edita o
 preset com prévia ao vivo. Um preset é só dado (JSON validado em
 `domain/avatar_preset.py`): número fora da faixa é cortado, chave desconhecida é jogada
 fora, e nenhum preset roda código nem dá permissão nova.
@@ -295,7 +302,7 @@ Bloqueado, o avatar sempre volta ao orbe compacto e apagado. Na prévia do Studi
 janela do avatar, arrastar gira o orbe, a roda do mouse aproxima e o duplo clique volta ao
 normal. O Studio mostra o FPS medido embaixo da prévia.
 
-Presets prontos da forma ascendida: Jarvis Ascended, Ultron Deity, Samantha Light, Circuit
+Presets prontos da forma ascendida: Minerva Ascended, Ultron Deity, Samantha Light, Circuit
 Godform, Membrane Spirit, Shards Seraph e Minimal Halo.
 
 Por voz:
@@ -312,17 +319,17 @@ mensagem do WebSocket como `form_level` (0 = o preset decide).
 
 ## App de desktop
 
-O `Jarvis.cmd` (dentro de `jarvis-agent`) abre o Jarvis como app, sem janela de console:
+O `Minerva.cmd` (dentro de `jarvis-agent`) abre a Minerva como app, sem janela de console:
 
-- um ícone na bandeja, perto do relógio. Enquanto ele estiver lá, o Jarvis está ouvindo;
+- um ícone na bandeja, perto do relógio. Enquanto ele estiver lá, a Minerva está ouvindo;
 - o avatar numa janela própria, sem abas (modo app do Edge ou do Chrome).
 
-No ícone da bandeja: clique duplo ou **Abrir Jarvis** reabre a janela do avatar, e
-**Sair** desliga o Jarvis. Fechar só a janela não desliga, ele continua ouvindo.
+No ícone da bandeja: clique duplo ou **Abrir Minerva** reabre a janela do avatar, e
+**Sair** desliga a Minerva. Fechar só a janela não desliga, ele continua ouvindo.
 
 Antes da primeira vez, o `.env` precisa da parte de voz (`WHISPER_MODEL_DIRECTORY` e
 `VOICE_MICROPHONES` ou `VOICE_PHONE_TOKEN`; veja o `.env.example`). Se faltar algo, aparece
-uma caixa de erro dizendo o quê. O log fica em `LOG_DIRECTORY\jarvis-desktop.log`.
+uma caixa de erro dizendo o quê. O log fica em `LOG_DIRECTORY\minerva-desktop.log`.
 
 O ícone da bandeja é `avatar/icon.png`; para trocar, substitua o arquivo.
 
@@ -332,29 +339,29 @@ navegador, Apache-2.0). Nenhum arquivo dele foi copiado.
 ## Seguimento de projetos por voz
 
 Com `CODE_PROJECTS_ROOT=D:\projetos` no `.env`, cada pasta lá dentro vira um projeto que o
-Jarvis conhece (pastas com `.` ou `_` no começo e as de `PROJECTS_EXCLUDE` ficam de fora).
+Minerva conhece (pastas com `.` ou `_` no começo e as de `PROJECTS_EXCLUDE` ficam de fora).
 
-- **Pedir uma tarefa:** "Jarvis, abre meus projetos, vê em que etapa tá o jarvis alexa e
+- **Pedir uma tarefa:** "Minerva, abre meus projetos, vê em que etapa tá a minerva alexa e
   roda os testes". A frase precisa falar "projeto(s)" e o nome da pasta (ou uma palavra que
-  só ela tem, como "capivara"). O Jarvis chama o Claude Code (`claude -p`) dentro da pasta,
+  só ela tem, como "capivara"). A Minerva chama o Claude Code (`claude -p`) dentro da pasta,
   em segundo plano, e avisa pela bandeja quando termina. Uma tarefa por vez; o tempo máximo
   é `PROJECT_TASK_TIMEOUT_MIN` (30). As permissões seguem `PROJECT_PERMISSION_MODE`
   (`acceptEdits`) e as regras `.claude` do próprio projeto; `bypassPermissions` é recusado.
-- **Perguntar:** "Jarvis, em que etapa está o projeto video ia?" ou "quais projetos estão
+- **Perguntar:** "Minerva, em que etapa está o projeto video ia?" ou "quais projetos estão
   parados?". Quem responde é só o modelo local, a partir do arquivo de status e do README
   de cada projeto (busca por palavras, sem chamar o Claude).
-- **Arquivo de status `.jarvis-status.md`:** fica na raiz de cada projeto, só no PC. O
-  Jarvis põe ele no `.gitignore` do projeto antes da primeira tarefa. O Claude Code lê o
+- **Arquivo de status `.minerva-status.md`:** fica na raiz de cada projeto, só no PC. O
+  Minerva põe ele no `.gitignore` do projeto antes da primeira tarefa. O Claude Code lê o
   arquivo antes de começar e o reescreve no fim (até 20 linhas: onde parou e o próximo
   passo). O README do projeto guarda só o resumo dos tópicos principais.
-- **Projeto terminado:** quando o Claude Code marca `STATUS: CONCLUÍDO`, o Jarvis pergunta
+- **Projeto terminado:** quando o Claude Code marca `STATUS: CONCLUÍDO`, a Minerva pergunta
   numa caixa Sim/Não se pode apagar o arquivo de status. Só apaga com "Sim".
 
-Pastas novas em `D:\projetos` entram quando o Jarvis é reiniciado.
-## Modo piloto: o Jarvis mexe no mouse
+Pastas novas em `D:\projetos` entram quando a Minerva é reiniciado.
+## Modo piloto: a Minerva mexe no mouse
 
-Diga **"Jarvis, piloto, <pedido>"**, por exemplo "Jarvis, piloto, pesquisa previsão do
-tempo no Chrome". O Jarvis lê os botões e campos da janela que está na frente (pela
+Diga **"Minerva, piloto, <pedido>"**, por exemplo "Minerva, piloto, pesquisa previsão do
+tempo no Chrome". A Minerva lê os botões e campos da janela que está na frente (pela
 acessibilidade do Windows), pergunta à IA o próximo passo, clica e digita, uma tela por
 vez, até terminar ou chegar a 8 telas.
 
@@ -373,7 +380,7 @@ Se você disser não, ele não faz nada e encerra o pedido.
 Limites:
 
 - só funciona no canal de voz (você está no PC para parar) e no Windows;
-- enquanto pilota, o Jarvis não escuta outros comandos;
+- enquanto pilota, a Minerva não escuta outros comandos;
 - só enxerga o que tem nome na acessibilidade do Windows: em jogos e telas desenhadas
   (canvas), ele não vê os botões.
 
@@ -451,10 +458,10 @@ usuário do PC no broker. O `.env` fica fora do Git.
 ### 7. Ligar o agente
 
 ```powershell
-py -m jarvis_agent.main
+py -m minerva_agent.main
 ```
 
-O log aparece no terminal e em `D:\dev\jarvis-alexa\jarvis-agent\logs\jarvis-agent.log`.
+O log aparece no terminal e em `D:\dev\jarvis-alexa\jarvis-agent\logs\minerva-agent.log`.
 
 ### 8. Testar pelo MQTT Explorer
 

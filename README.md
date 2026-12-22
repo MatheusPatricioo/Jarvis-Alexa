@@ -1,11 +1,11 @@
-# Jarvis-Alexa
+# Minerva-Alexa
 
-> "Alexa, pede pro meu jarvis abrir o VS Code."
+> "Alexa, pede pro meu minerva abrir o VS Code."
 
 **Control a Windows PC by voice — through an Amazon Echo or other input adapters —
-with the local Jarvis core as the brain and orchestrator, optional model adapters for free-form phrases, and a closed allowlist deciding what can run.**
+with the local Minerva core as the brain and orchestrator, optional model adapters for free-form phrases, and a closed allowlist deciding what can run.**
 
-[![CI](https://github.com/MatheusPatricioo/Jarvis-Alexa/actions/workflows/ci.yml/badge.svg)](https://github.com/MatheusPatricioo/Jarvis-Alexa/actions/workflows/ci.yml)
+[![CI](https://github.com/MatheusPatricioo/Minerva-Alexa/actions/workflows/ci.yml/badge.svg)](https://github.com/MatheusPatricioo/Minerva-Alexa/actions/workflows/ci.yml)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
 ![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D6)
 
@@ -15,7 +15,7 @@ with the local Jarvis core as the brain and orchestrator, optional model adapter
 [References](#reference-projects)
 
 Alexa is only an optional input/output adapter — the ears and the mouth when it
-is enabled, never the brain and never required for the core to run. The local Jarvis core on the PC is the brain and orchestrator: it receives input, keeps state and context, decides the flow, validates actions against the allowlist and coordinates adapters. Fixed commands run directly in the core; free-form phrases may be routed to a replaceable model adapter. Jarvis answers through
+is enabled, never the brain and never required for the core to run. The local Minerva core on the PC is the brain and orchestrator: it receives input, keeps state and context, decides the flow, validates actions against the allowlist and coordinates adapters. Fixed commands run directly in the core; free-form phrases may be routed to a replaceable model adapter. Minerva answers through
 the Echo, in a voice different from Alexa's.
 
 **Status:** the local core (the PC agent) and the optional Alexa skill adapter are implemented and covered by unit tests.
@@ -35,7 +35,7 @@ flowchart LR
     USER([User]) -- voice --> ECHO[Optional Echo / Alexa adapter]
     ECHO -- intent --> SKILL[Optional custom skill in the cloud]
     SKILL -- publishes JSON command --> BROKER[Cloud MQTT broker]
-    BROKER -- outbound connection, no open port --> AGENT[Local Jarvis core / orchestrator on the PC]
+    BROKER -- outbound connection, no open port --> AGENT[Local Minerva core / orchestrator on the PC]
     AGENT -- fixed command --> ALLOW[Action allowlist]
     AGENT -. free-form phrase .-> CLAUDE[Optional Claude API adapter proposes one action]
     CLAUDE -. validated tool .-> ALLOW
@@ -48,7 +48,7 @@ flowchart LR
    connection, so no router port is opened.
 3. **[`jarvis-agent`](jarvis-agent/README.md)** (Python, on the PC) is the local core and orchestrator — the brain. It receives input, keeps state and context, decides the flow, coordinates adapters, and runs the command only
    if its action is in the allowlist, then publishes the result.
-4. **Model routing inside the local core** (`jarvis-brain` module, not a separate brain) handles only free-form phrases. Local rules and fixed commands need no model; a local model via Ollama is the planned free default when model help is needed, and the Claude API is an optional, replaceable adapter the core may call by routing for complex phrases (off, with no key, by default). The chosen model only proposes
+4. **Model routing inside the local core** (`minerva-brain` module, not a separate brain) handles only free-form phrases. Local rules and fixed commands need no model; a local model via Ollama is the planned free default when model help is needed, and the Claude API is an optional, replaceable adapter the core may call by routing for complex phrases (off, with no key, by default). The chosen model only proposes
    one allowlisted tool and its parameter; the core validates it against the allowlist before anything runs. No model, local or external, runs free commands or grants itself permission.
 
 A command on `jarvis/pc/commands`, and the result on `jarvis/pc/events`:
@@ -126,8 +126,8 @@ Checked items are implemented in this repository. Unchecked items are planned.
 ### 1. Install the agent
 
 ```powershell
-git clone https://github.com/MatheusPatricioo/Jarvis-Alexa.git
-cd Jarvis-Alexa\jarvis-agent
+git clone https://github.com/MatheusPatricioo/Minerva-Alexa.git
+cd Minerva-Alexa\jarvis-agent
 py -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
@@ -149,7 +149,7 @@ copy routines.example.json routines.json
 ### 3. Run it
 
 ```powershell
-py -m jarvis_agent.main
+py -m minerva_agent.main
 ```
 
 ### 4. Test it without Alexa
@@ -170,7 +170,7 @@ The guides inside each component are in Portuguese.
 
 ## Voice commands
 
-Start with **"Alexa, pede pro meu jarvis..."**. Phrases are in Brazilian Portuguese.
+Start with **"Alexa, pede pro meu minerva..."**. Phrases are in Brazilian Portuguese.
 
 | Phrase | Action | What it does |
 |---|---|---|
@@ -206,15 +206,15 @@ go to the Claude API; with no key, nothing is sent there. Results go to the MQTT
 
 - **About 8 seconds** is what a skill has to answer. That is why it publishes the command
   and replies immediately, without waiting for the PC core or any model adapter.
-- **The wake word** must be one of Amazon's options, so it cannot be "Jarvis". The skill's
-  invocation name is "meu jarvis", because a single word is not accepted.
+- **The wake word** must be one of Amazon's options, so it cannot be "Minerva". The skill's
+  invocation name is "meu minerva", because a single word is not accepted.
 - **A skill in development** is only available on Echos of the same account. It does not
   need to be published to the store.
 - **The PC has no speakers**, so spoken feedback through the Alexa adapter comes from the Echo; the local core itself does not depend on it.
 
 ## Troubleshooting
 
-The agent logs to the terminal and to `jarvis-agent.log` inside `LOG_DIRECTORY`.
+The agent logs to the terminal and to `minerva-agent.log` inside `LOG_DIRECTORY`.
 
 | Symptom | Cause and fix |
 |---|---|
@@ -224,8 +224,8 @@ The agent logs to the terminal and to `jarvis-agent.log` inside `LOG_DIRECTORY`.
 | `app '...' is not in the allowlist` | Add the program to `apps.json` and restart the agent |
 | `action 'free_text' is not allowed` | `ANTHROPIC_API_KEY` is empty, so the optional Claude API adapter is off; fixed commands and the local core still work |
 | `action 'start_work_setup' is not allowed` | That routine is missing from `routines.json` |
-| Jarvis says "Não consegui falar com o PC agora" | The skill could not reach the broker. Check `lambda/.env` |
-| Jarvis confirms, but nothing happens | The skill does not wait for the PC. Check that the agent is running, then its log |
+| Minerva says "Não consegui falar com o PC agora" | The skill could not reach the broker. Check `lambda/.env` |
+| Minerva confirms, but nothing happens | The skill does not wait for the PC. Check that the agent is running, then its log |
 
 ## Development
 
@@ -257,24 +257,24 @@ Checked means the code is in this repository with unit tests.
 - [x] **Stage 6**: the local core routes free-form phrases to the optional Claude API adapter, which only proposes an allowlisted action. Claude is a routed tool here, not the brain, the center of the system, or a required dependency; a local model via Ollama is the planned free default model adapter.
 - [ ] **Stage 7**: reconnection is done. Starting with Windows, the execution
       confirmation and a short portfolio video are missing.
-- [ ] **Stage 8, cinematic command center**: a full-screen Jarvis interface for the monitors, with a locked/standby state, a zoom-in activation animation, live transcription of the conversation, the action being executed and a clear result state. Voice or gesture can wake the interface and open dashboards, but never replaces Windows PIN, password or biometrics.
-  - **Panel structure, not a new brain**: visual reference https://www.instagram.com/reel/DfGKCx4xX-_/ . Copy the panel structure, not the brain or the visual excess; it is a reference for panel structure only, not a dependency and not a copy of a Claude Code-based brain. The local Jarvis core remains the brain; Claude may be an optional tool reached through routing, not the center of the system. The panel is the interface for the whole system, Avatar Studio (Stage 9) controls the appearance of the core/orb, and the allowlist still validates every real action.
+- [ ] **Stage 8, cinematic command center**: a full-screen Minerva interface for the monitors, with a locked/standby state, a zoom-in activation animation, live transcription of the conversation, the action being executed and a clear result state. Voice or gesture can wake the interface and open dashboards, but never replaces Windows PIN, password or biometrics.
+  - **Panel structure, not a new brain**: visual reference https://www.instagram.com/reel/DfGKCx4xX-_/ . Copy the panel structure, not the brain or the visual excess; it is a reference for panel structure only, not a dependency and not a copy of a Claude Code-based brain. The local Minerva core remains the brain; Claude may be an optional tool reached through routing, not the center of the system. The panel is the interface for the whole system, Avatar Studio (Stage 9) controls the appearance of the core/orb, and the allowlist still validates every real action.
   - **Three interface modes**: Cinema Mode, with a large avatar/orb, transcript, state, current action and activation zoom; Panel Mode, with the avatar at the center and a clickable graph around it; and Focus Mode, small and discreet, with only state, action and alerts.
   - **Panel Mode graph**: nodes for skills, allowed tools, projects, authorized memory/notes, devices, connected services and system state. The left panel shows calendar, goals, reminders and status; the right panel shows chat, transcript and recent history. Clicking a node opens its details and highlights its connections, and the graph supports search and zoom.
   - **Object Studio / 3D viewing in the panel**: open a model and rotate, zoom, move and inspect it with mouse/touch and, optionally, webcam/MediaPipe hand gestures. Visual reference for 3D manipulation and connected fabrication: https://www.instagram.com/reel/DfdNEg4T8Mg/
   - **Fabrication / 3D-printer node** in the device graph, with printer state, selected file/model, progress and errors. Sending a job to print is a real action: only through a printer-specific adapter, inside the allowlist, with explicit user confirmation before starting, showing the file, material/resin or filament, estimated time when available and destination. A gesture alone never starts a print, and manipulating the virtual model grants no permission to print and does not replace Windows authentication.
-  - **Privacy and safety**: sensitive content is not dumped on the main screen; email, calendar and memory are optional sources, off until the user connects them; clicking a tool never runs a dangerous action without confirmation; the panel grants no new permission; camera/gestures are optional and off by default; and if the panel freezes, Jarvis keeps working by voice/text.
+  - **Privacy and safety**: sensitive content is not dumped on the main screen; email, calendar and memory are optional sources, off until the user connects them; clicking a tool never runs a dangerous action without confirmation; the panel grants no new permission; camera/gestures are optional and off by default; and if the panel freezes, Minerva keeps working by voice/text.
   - **Backend event contract**: the Python backend sends the interface state, voice amplitude, transcript, current action, action status, active node and active model, extending the Stage 9 visual contract. States are `idle`, `listening`, `thinking`, `speaking`, `executing`, `error` and `locked`.
   - **Suggested panel build order**: Cinema Mode; static graph of skills/tools/projects/devices; node details and connections; 3D viewing/manipulation (Object Studio); calendar/goals/status; authorized memory and search; optional integrations, with the 3D-printer integration later as an optional adapter; then gestures and multi-device scenes.
-- [ ] **Call Jarvis**: an authenticated phone-call channel, so Jarvis appears as a contact and can be called from outside the room. The call reaches the same local core (the brain) and allowlist as Alexa and the PC microphone; caller identity is verified by the channel, voice alone is not authentication, and sensitive actions still require confirmation.
+- [ ] **Call Minerva**: an authenticated phone-call channel, so Minerva appears as a contact and can be called from outside the room. The call reaches the same local core (the brain) and allowlist as Alexa and the PC microphone; caller identity is verified by the channel, voice alone is not authentication, and sensitive actions still require confirmation.
 - [ ] **Multi-device scenes**: one command can wake the PC monitors, brighten the room lights and ask paired phones or tablets to open an approved app or play the same favorite song. Each device runs only its own allowlisted actions, reports success or failure separately, and locked phones are never bypassed: they wake and continue only after the owner unlocks them or through an operating-system feature that already authorizes the action.
-- [ ] **Stage 9 — Avatar Studio**: a customization screen with a live preview for choosing and mixing how Jarvis looks, without changing the local core (the brain), voice, memory, permissions or allowlist. The avatar is a skin over the same assistant, so swapping it never grants new actions.
+- [ ] **Stage 9 — Avatar Studio**: a customization screen with a live preview for choosing and mixing how Minerva looks, without changing the local core (the brain), voice, memory, permissions or allowlist. The avatar is a skin over the same assistant, so swapping it never grants new actions.
   - **Visual families** (swappable): holographic orb, liquid glass, particle sphere, Circuit, Membrane, Shards, Iris and minimal marble. A future Capivara Mode may join as an optional themed variation.
   - **Customization menu**: colors, brightness/bloom, transparency, core size, particles, wireframe, rings/shells, rotation, deformation, background, voice reaction, per-state behavior, visible transcript/action, position/monitor, cinema/discreet/always-visible modes and performance/FPS/quality.
-  - **Starter presets**: Jarvis Classic, Ultron, Samantha, Circuit, Membrane, Shards, Focus Mode and Cinema Mode. Presets can be duplicated, renamed, edited, exported and imported as validated JSON. A preset is data, not executable code: importing one must never run arbitrary script or grant any new permission.
+  - **Starter presets**: Minerva Classic, Ultron, Samantha, Circuit, Membrane, Shards, Focus Mode and Cinema Mode. Presets can be duplicated, renamed, edited, exported and imported as validated JSON. A preset is data, not executable code: importing one must never run arbitrary script or grant any new permission.
   - **Visual contract**: the Python backend sends state, voice amplitude, transcript, current action and action status over WebSocket. Minimum states: `idle`, `listening`, `thinking`, `speaking`, `executing`, `error` and `locked`.
   - **Camera and gestures** are optional and off by default. A gesture may rotate, zoom, switch presets and wake the interface, but it never replaces the Windows PIN, password or biometrics.
-  - If the renderer freezes or crashes, Jarvis keeps working by voice and text.
+  - If the renderer freezes or crashes, Minerva keeps working by voice and text.
   - **MIT references** to study and adapt, with credit and the MIT license preserved:
     - Ultron Orb — holographic visual and gestures: https://github.com/SAGAR-TAMANG/ultron-by-sagar-builds
     - Samantha UI — state/voice-amplitude integration over WebSocket: https://github.com/desertcache/samantha-ui
@@ -286,7 +286,7 @@ Checked means the code is in this repository with unit tests.
       -	**Primary	reference**:	https://github.com/aqualang89/shipnotes-components	—	specifically	**Dust	Orb**:	a	moving	dust	cloud	with	an	inner	light,	five	assistant	states,	bundled	Three.js,	automatic	particle	density,	Canvas	fallback	and	MIT	license.	Adapt	selectively,	with	credit	and	the	license	notice	preserved;	do	not	import	the	whole	repository	or	unrelated	components.
       -	**Audio	behavior	reference**	(same	repository):	**Voice	Orb**	—	12,000	WebGL	particles	reacting	to	live	microphone/page	audio;	bass	moves	the	whole	sphere,	highs	throw	sparks	from	the	edge;	idle/listening/thinking/speaking	states;	one	JavaScript	file,	no	libraries;	audio	stays	in	the	browser.	Use	it	as	a	behavior	reference	for	amplitude/frequency	mapping,	not	as	a	mandatory	dependency.
       -	**Secondary	shader-lab	reference**:	https://github.com/abektes/lumaform-orb	—	Nebula/Gyroid	Nebula	engine	and	many	assistant-orb	shader	engines;	microphone	amplitude	reduced	locally,	but	the	pre-1.0	API	may	change.	Study	only;	do	not	adopt	it	as	a	core	dependency	without	an	audit	and	Matheus	approval.
-      -	**Required	Jarvis	states**:	idle/rest,	listening,	thinking,	speaking,	executing/tool,	error	and	muted/locked.	Dust	density,	swirl	speed,	inner	light,	expansion	and	spark	emission	change	by	state;	muted	must	be	unmistakable	and	must	stop	listening.	Speaking/listening	amplitude	comes	from	local	audio	analysis	or	a	backend	amplitude	value;	raw	audio	is	not	stored	or	sent	for	the	visual	effect.
+      -	**Required	Minerva	states**:	idle/rest,	listening,	thinking,	speaking,	executing/tool,	error	and	muted/locked.	Dust	density,	swirl	speed,	inner	light,	expansion	and	spark	emission	change	by	state;	muted	must	be	unmistakable	and	must	stop	listening.	Speaking/listening	amplitude	comes	from	local	audio	analysis	or	a	backend	amplitude	value;	raw	audio	is	not	stored	or	sent	for	the	visual	effect.
       -	**Performance/accessibility**:	automatic	particle	count	by	device/GPU;	a	frame-time	guard	that	reduces	particles	before	dropping	voice	responsiveness;	pause/reduce	when	hidden;	Canvas	or	static	fallback;	a	reduced-motion	option;	and	a	form	lock	so	the	user	can	stay	in	Dust,	the	compact	orb	or	Orb	Ascension	and	disable	auto-switching.
       -	**Avatar	Studio	preset	fields**:	`mode=dust`,	palette,	density,	swirl,	inner-light	intensity,	audio	reactivity,	spark	threshold,	state	mapping	and	reduced	motion.	A	preset	remains	validated	JSON	data	only	—	no	executable	code	and	no	permission	grant.
       -	**Dust	mode	acceptance	criteria**:
@@ -299,7 +299,7 @@ Checked means the code is in this repository with unit tests.
       -	[	]	MIT	credit/license	notice	is	preserved	for	adapted	code.
       -	**Optional	humanoid	mode**	(unchecked	—	reference	only,	not	implemented):
       -	A	user-selectable	Avatar	Studio	family,	off	by	default,	as	an	alternative	to	Dust,	the	compact	orb	and	Orb	Ascension.	Visual	presentation	only;	no	change	to	brain,	memory,	personality,	tools,	allowlist,	authentication	or	confirmation.	The	user	can	lock	the	form	and	disable	auto-switching.
-      -	**Desired	look**:	a	faceless	luminous	humanoid	silhouette/contour	in	neon	lines	and	particles,	with	a	smoke/energy	background	and	an	optional	purple/orange	palette	preset,	while	the	Jarvis	default	green-cyan	identity	remains	available.	Do	not	copy	a	specific	person's	likeness	or	import	a	sexualized	ready-made	avatar/model	without	a	clear	license	and	Matheus	approval.
+      -	**Desired	look**:	a	faceless	luminous	humanoid	silhouette/contour	in	neon	lines	and	particles,	with	a	smoke/energy	background	and	an	optional	purple/orange	palette	preset,	while	the	Minerva	default	green-cyan	identity	remains	available.	Do	not	copy	a	specific	person's	likeness	or	import	a	sexualized	ready-made	avatar/model	without	a	clear	license	and	Matheus	approval.
       -	**Transition**:	Dust	particles	gather	into	the	humanoid	contour	for	conversation,	dissolve	back	to	Dust	at	rest,	and	can	ascend	to	the	approved	Orb	Ascension	form	for	important	moments.	Transitions	must	be	interruptible	and	reduced-motion	friendly.
       -	**Reference	1**:	https://github.com/aqualang89/shipnotes-components	—	**AI	Face	Flow**:	a	180,000	particle	stream	flows	into	a	talking	face,	turns/looks	and	dissolves	after	the	reply;	API	`beginResponse`/`setLevel`/`endResponse`;	Three.js,	about	8	MB	of	particle	data,	MIT.	Adapt	selectively	with	credit/license	notice;	do	not	import	the	whole	repository.
       -	**Reference	2**:	https://github.com/pixiv/three-vrm/	—	a	VRM	humanoid	avatar	runtime	for	Three.js,	with	expressions,	gaze/look-at	and	spring	bones;	MIT	library.	A	model/VRM	asset	license	is	separate	and	must	be	verified	before	inclusion/redistribution.
@@ -317,17 +317,17 @@ Checked means the code is in this repository with unit tests.
       -	[	]	Switching	form	does	not	change	permissions	or	personality.
       - **Suggested build order**: MVP with one family, the main controls, four presets and local saving; then real states over WebSocket; then new families; optional gestures; monitors and cinema mode; export/import and a local gallery.
 
-- [ ] **Stage 10 — Orb Ascension / deity form**: an advanced visual mode where the spherical Jarvis orb evolves from a compact core into a complete, deity-like presence. This extends Stage 9 Avatar Studio; it is not a realistic human avatar and not a new brain. The local Jarvis core remains the brain/orchestrator, the model remains replaceable, and the allowlist still validates every real action. Ascension is presentation only: it must not change memory, personality, permissions, tools, authentication or confirmation rules.
+- [ ] **Stage 10 — Orb Ascension / deity form**: an advanced visual mode where the spherical Minerva orb evolves from a compact core into a complete, deity-like presence. This extends Stage 9 Avatar Studio; it is not a realistic human avatar and not a new brain. The local Minerva core remains the brain/orchestrator, the model remains replaceable, and the allowlist still validates every real action. Ascension is presentation only: it must not change memory, personality, permissions, tools, authentication or confirmation rules.
   - **Form progression**: design the avatar as a transformation ladder, not a single static model: (1) compact orb/core for Focus Mode; (2) expanded orb with rings, shells, particles and orbiting nodes for Panel Mode; (3) ascended form where the core opens into a luminous upper-body/deity silhouette made of light, particles, wireframe, glass or energy, with the orb remaining visible as the heart/core; (4) full cinematic presence for major moments, filling the screen with halo, wings/rings, orbiting glyphs/nodes and the command graph around it. The user can lock any form, disable auto-ascension, or return instantly to the compact orb.
-  - **When it ascends**: ascension is triggered by explicit user command, selected preset, or clear system states such as activation, deep thinking, executing an approved multi-step scene, presenting a result, alert/error, or entering Cinema Mode. It must not ascend randomly during ordinary chat, and it must never imply that Jarvis gained new permission. A locked/restricted state should look contained or dimmed, not more powerful.
+  - **When it ascends**: ascension is triggered by explicit user command, selected preset, or clear system states such as activation, deep thinking, executing an approved multi-step scene, presenting a result, alert/error, or entering Cinema Mode. It must not ascend randomly during ordinary chat, and it must never imply that Minerva gained new permission. A locked/restricted state should look contained or dimmed, not more powerful.
   - **Visual construction**: build the deity form from procedural layers rather than a photorealistic human mesh: central core, inner sphere, rotating rings/shells, particle field, light rays, translucent torso/head silhouette, shoulder/arm arcs or wing-like structures, halo, orbiting tool/project nodes and shader effects such as bloom, fresnel, noise displacement, chromatic edge glow and voice-reactive pulsing. Keep the silhouette abstract and divine, not a copied character and not an uncanny realistic person.
   - **References to study**: Ultron Orb for layered holographic shells and gestures: https://github.com/SAGAR-TAMANG/ultron-by-sagar-builds ; Samantha UI for state/voice-amplitude integration over WebSocket: https://github.com/desertcache/samantha-ui ; Ship Notes for orb variations: https://github.com/aqualang89/shipnotes-components ; Talking Marble for a lightweight fallback component: https://github.com/imjustinliao/Talking-Marble . Adapt selectively with credit and preserved MIT notices; do not import a whole project without reviewing dependencies, size and maintenance.
   - **Animation contract**: reuse the Stage 9 WebSocket visual contract: state, voice amplitude, transcript, current action and action status. Add only visual fields for ascension: form_level, ascension_progress, emotion/intensity, active_node, gesture_cue and camera_mode. States remain `idle`, `listening`, `thinking`, `speaking`, `executing`, `error` and `locked`. The renderer receives visual events only; it never receives free terminal access and never decides actions.
   - **Transformation sequence**: animate in readable phases: core brightens, rings unlock and expand, particles rise, shells separate, silhouette forms around the core, halo/nodes ignite, then the form settles into idle breathing/pulsing. Reverse the sequence when returning to orb form. Provide instant mode with no long animation for daily use, and cinematic mode for activation/showcase. Interruption by voice must still work during the animation.
   - **Interaction**: mouse/touch can rotate, zoom and inspect the form. Optional webcam/MediaPipe gestures may rotate the form, expand/collapse rings, select graph nodes or trigger visual ascension, but gestures are off by default and never replace Windows PIN/password/biometrics or confirmation for real actions. Clicking a glowing node opens details; it does not execute a dangerous action by itself.
-  - **Performance and fallback**: measure FPS, GPU load and memory on Matheus's RTX 4060 together with Ollama running. Provide quality presets: Focus, Balanced and Cinematic. If FPS drops, particles/bloom reduce automatically. If the renderer freezes or crashes, Jarvis falls back to compact orb or text/voice and keeps working.
-  - **Presets**: ship starter presets for the ascended form, such as Jarvis Ascended, Ultron Deity, Samantha Light, Circuit Godform, Membrane Spirit, Shards Seraph and Minimal Halo. Presets are validated JSON data, not executable code; importing one must never run arbitrary script or grant permission.
-  - **Acceptance test before keeping it**: compact orb, expanded orb and deity form are recognizably the same Jarvis; transformation is smooth and reversible; voice reaction and states are readable; graph nodes remain usable in Panel Mode; no extra permission is granted by the ascended look; FPS/VRAM are measured with Ollama running; fallback to compact orb works; Matheus can disable auto-ascension permanently.
+  - **Performance and fallback**: measure FPS, GPU load and memory on Matheus's RTX 4060 together with Ollama running. Provide quality presets: Focus, Balanced and Cinematic. If FPS drops, particles/bloom reduce automatically. If the renderer freezes or crashes, Minerva falls back to compact orb or text/voice and keeps working.
+  - **Presets**: ship starter presets for the ascended form, such as Minerva Ascended, Ultron Deity, Samantha Light, Circuit Godform, Membrane Spirit, Shards Seraph and Minimal Halo. Presets are validated JSON data, not executable code; importing one must never run arbitrary script or grant permission.
+  - **Acceptance test before keeping it**: compact orb, expanded orb and deity form are recognizably the same Minerva; transformation is smooth and reversible; voice reaction and states are readable; graph nodes remain usable in Panel Mode; no extra permission is granted by the ascended look; FPS/VRAM are measured with Ollama running; fallback to compact orb works; Matheus can disable auto-ascension permanently.
   - **Suggested build order**: compact orb polish; expanded rings/shells; procedural silhouette around the core; transformation timeline; state/voice reactions; presets and quality modes; graph integration in Panel Mode; optional gestures; cinematic activation sequence; performance pass on the RTX 4060.
 
 ### Stage 10 — Approved visual target (Orb Ascension / deity form)
@@ -340,17 +340,17 @@ Matheus approved the included reference image as the exact visual target for the
 
 **Orb Ascension package:**
 
-- [Reference image](https://github.com/MatheusPatricioo/Jarvis-Alexa/blob/main/assets/avatar-studio/orb-ascension/orb-ascension-reference.png)
-- [Transparent PNG](https://github.com/MatheusPatricioo/Jarvis-Alexa/blob/main/assets/avatar-studio/orb-ascension/orb-ascension-transparent.png)
-- [preset.json](https://github.com/MatheusPatricioo/Jarvis-Alexa/blob/main/assets/avatar-studio/orb-ascension/preset.json)
-- [Package README](https://github.com/MatheusPatricioo/Jarvis-Alexa/blob/main/assets/avatar-studio/orb-ascension/README.md)
+- [Reference image](https://github.com/MatheusPatricioo/Minerva-Alexa/blob/main/assets/avatar-studio/orb-ascension/orb-ascension-reference.png)
+- [Transparent PNG](https://github.com/MatheusPatricioo/Minerva-Alexa/blob/main/assets/avatar-studio/orb-ascension/orb-ascension-transparent.png)
+- [preset.json](https://github.com/MatheusPatricioo/Minerva-Alexa/blob/main/assets/avatar-studio/orb-ascension/preset.json)
+- [Package README](https://github.com/MatheusPatricioo/Minerva-Alexa/blob/main/assets/avatar-studio/orb-ascension/README.md)
 
 The preset is data-only: it does not change the brain, memory, permissions, allowlist, Windows authentication, or action confirmation.
 
-- [ ] **Stage 11 — Command center operations**: Make Jarvis operable as a product, not only a cinematic presence. The local core remains the brain and orchestrator, Alexa stays an optional adapter, Ollama is the planned free default model path, and the Claude API is an optional routed tool rather than the brain. As everywhere else in this roadmap, the model only proposes and the core validates every proposal against the allowlist before anything runs.
-  - **Clear presence state**: Show one explicit state at a time — `idle`, `listening`, `thinking`, `speaking`, `executing`, `error`, `locked`, or `muted` — with a readable label and a matching visual change inside the approved Orb Ascension deity form (see the approved visual target above), never by replacing that form with a simpler orb. `muted` must be unmistakable at a glance and privacy-preserving: while muted, Jarvis is visibly not listening and the microphone path stays off until Matheus unmutes it.
+- [ ] **Stage 11 — Command center operations**: Make Minerva operable as a product, not only a cinematic presence. The local core remains the brain and orchestrator, Alexa stays an optional adapter, Ollama is the planned free default model path, and the Claude API is an optional routed tool rather than the brain. As everywhere else in this roadmap, the model only proposes and the core validates every proposal against the allowlist before anything runs.
+  - **Clear presence state**: Show one explicit state at a time — `idle`, `listening`, `thinking`, `speaking`, `executing`, `error`, `locked`, or `muted` — with a readable label and a matching visual change inside the approved Orb Ascension deity form (see the approved visual target above), never by replacing that form with a simpler orb. `muted` must be unmistakable at a glance and privacy-preserving: while muted, Minerva is visibly not listening and the microphone path stays off until Matheus unmutes it.
   - **Command palette**: One search/ask field over a searchable command list generated from the allowlist and the installed adapters. Each command shows its description, required permission, confirmation level, estimated cost and latency when known, and its last result. Running a command from the palette goes through the same core validation, confirmation, and logging as a voice command; there is no free terminal command from the palette.
-  - **Plugin / tool center**: A panel inside Jarvis to enable or disable adapters and plugins, showing health, version, permissions requested, data accessed, cost, last error, and whether an update is available. Installing or updating a third-party plugin or skill requires explicit approval, a pinned version, and a readable diff or changelog, with no remote installer script run without verification. A plugin cannot grant itself permission or bypass the allowlist, and the dashboard stays inside Jarvis instead of scattering across browser pages.
+  - **Plugin / tool center**: A panel inside Minerva to enable or disable adapters and plugins, showing health, version, permissions requested, data accessed, cost, last error, and whether an update is available. Installing or updating a third-party plugin or skill requires explicit approval, a pinned version, and a readable diff or changelog, with no remote installer script run without verification. A plugin cannot grant itself permission or bypass the allowlist, and the dashboard stays inside Minerva instead of scattering across browser pages.
   - **Briefing (optional)**: An optional daily briefing built only from connected sources: agenda, email that requires action, weather or news only if those sources are enabled, goals and reminders, and system alerts. Sources stay off until connected, sensitive content is not dumped on the main screen, and the briefing is summary first with details on click. It never sends or acts on anything without confirmation, and it stays a compact summary rather than competing with the presence.
   - **System and cost monitor**: Show CPU, RAM, GPU and VRAM, network and disk, Ollama and model status, latency by stage (wake, VAD, STT, model, tool, TTS), and tokens and cost by provider, tool, day, and month, with budget alerts. The local/free path is clearly separated from the paid API path, and every metric is measured rather than decorative.
   - **Onboarding and health checklist**: Check microphone, speakers, camera (optional and off by default), local model, wake word, Alexa (optional), API keys in secure storage, allowlist loaded, printer (optional), and backup/export of settings. Each item shows ready, missing, or error, with a fix action. Camera or presence convenience never replaces Windows PIN, password, or biometrics, and never replaces action confirmation.
@@ -378,20 +378,20 @@ The preset is data-only: it does not change the brain, memory, permissions, allo
 | Local core / orchestrator (PC agent) | Python, paho-mqtt, subprocess; Anthropic SDK only for the optional Claude API adapter |
 | Optional Alexa adapter (skill) | Alexa-hosted, Python, ASK SDK, pt-BR |
 | Broker | Managed MQTT with TLS, for example HiveMQ Cloud |
-| Brain / orchestrator + model adapter | The local Jarvis core on the PC: input, state/context, flow, allowlist validation and adapter coordination. Model adapter	(replaceable): Local rules first; a local model via Ollama is the planned free default. Optional Claude API adapter with tool use (fast model first, stronger one on escalation), off with no key by default |
+| Brain / orchestrator + model adapter | The local Minerva core on the PC: input, state/context, flow, allowlist validation and adapter coordination. Model adapter	(replaceable): Local rules first; a local model via Ollama is the planned free default. Optional Claude API adapter with tool use (fast model first, stronger one on escalation), off with no key by default |
 | Voice | SSML with an Amazon Polly pt-BR voice |
 
 
 ###	Local	voice	studio	adapter	reference	(unchecked	—	reference	only,	not	implemented)
--	**Purpose**:	Jarvis	needs	a	real	local	voice	path	so	the	project	is	not	voiceless.	VoiceStudio	is	a	candidate	local	TTS/voice	studio	adapter,	not	the	brain	and	not	a	permission	layer.	The	local	core	remains	the	orchestrator,	Alexa	is	an	optional	adapter,	Ollama	is	the	planned	free	default,	the	Claude	API	is	an	optional	routed	tool,	and	the	allowlist	validates	actions.
+-	**Purpose**:	Minerva	needs	a	real	local	voice	path	so	the	project	is	not	voiceless.	VoiceStudio	is	a	candidate	local	TTS/voice	studio	adapter,	not	the	brain	and	not	a	permission	layer.	The	local	core	remains	the	orchestrator,	Alexa	is	an	optional	adapter,	Ollama	is	the	planned	free	default,	the	Claude	API	is	an	optional	routed	tool,	and	the	allowlist	validates	actions.
 -	**Reference**:	https://github.com/debpalash/VoiceStudio	—	fully	local	voice	cloning,	voice	design,	video	dubbing,	dictation,	transcription	and	audiobook	creation,	a	646-language	catalogue,	multiple	TTS/ASR	engines,	and	Windows/macOS/Linux/Docker	support.	Treat	646	as	a	catalogue/model	claim;	pt-BR	quality	must	be	measured,	not	assumed.
--	**Integration	design**:	the	Jarvis	core	sends	text	+	voice	profile	+	emotion/style	parameters	to	a	local	VoiceStudio/API/MCP	adapter	if	available	and	audited;	it	receives	an	audio	stream/file	plus	amplitude/viseme	timing	for	Dust/humanoid/Orb	lip	sync.	The	adapter	must	be	replaceable	with	Piper/other	local	TTS	and	optional	cloud	TTS.	No	raw	microphone	audio	leaves	the	machine	for	the	visual	effect	or	TTS	unless	the	user	explicitly	enables	a	cloud	provider.
--	**Voice	profile**:	an	original	fictional	Jarvis	voice	designed	from	parameters,	or	cloned	only	from	Matheus's	own	voice	or	a	voice	with	explicit	permission.	Do	not	clone	third-party/celebrity	voices.	Store	reference	clips	locally,	label	provenance/consent,	and	allow	delete/export.
+-	**Integration	design**:	the	Minerva	core	sends	text	+	voice	profile	+	emotion/style	parameters	to	a	local	VoiceStudio/API/MCP	adapter	if	available	and	audited;	it	receives	an	audio	stream/file	plus	amplitude/viseme	timing	for	Dust/humanoid/Orb	lip	sync.	The	adapter	must	be	replaceable	with	Piper/other	local	TTS	and	optional	cloud	TTS.	No	raw	microphone	audio	leaves	the	machine	for	the	visual	effect	or	TTS	unless	the	user	explicitly	enables	a	cloud	provider.
+-	**Voice	profile**:	an	original	fictional	Minerva	voice	designed	from	parameters,	or	cloned	only	from	Matheus's	own	voice	or	a	voice	with	explicit	permission.	Do	not	clone	third-party/celebrity	voices.	Store	reference	clips	locally,	label	provenance/consent,	and	allow	delete/export.
 -	**License	guardrails**:	the	VoiceStudio	app	is	AGPL-3.0;	model	weights	have	separate	licenses	and	the	default	OmniVoice	weights	are	CC-BY-NC	non-commercial.	Before	bundling,	redistributing,	monetizing	or	using	it	in	client/commercial	work,	audit	the	app	license,	each	engine/model	license,	voice	consent	and	output	rights.	Prefer	calling	it	as	an	external	local	adapter	rather	than	vendoring	code	until	the	license	review	and	Matheus	approval.
 -	**Evaluation	before	adoption**:	pt-BR	intelligibility/pronunciation,	first-audio	latency	and	realtime	factor	on	the	RTX	4060,	VRAM/RAM,	streaming/chunking,	interruption/barge-in,	emotion/style	control,	long-form	stability,	install/update	reliability,	offline	operation,	API/MCP	stability,	and	fallback	to	Piper	when	VoiceStudio/model	is	unavailable.
 -	**Safety**:	the	TTS	adapter	cannot	execute	tools,	change	personality	permissions,	or	speak	confirmations	that	bypass	core	validation.	The	muted/locked	state	stops	listening	and	speaking	according	to	the	user	setting.	Generated	voice	must	be	labeled	as	synthetic	where	disclosure	is	required.
 -	**VoiceStudio	acceptance	criteria**:
--	[	]	Local	Jarvis	speaks	pt-BR	offline.
+-	[	]	Local	Minerva	speaks	pt-BR	offline.
 -	[	]	First-audio	latency	is	measured.
 -	[	]	Amplitude/viseme	drives	the	avatar.
 -	[	]	Interruption	works.
@@ -419,7 +419,7 @@ are written here, borrowing ideas where they fit:
   as a base. Ideas credited to it: an instant local path with no model call, confirmation
   before destructive actions, local screen vision, and parts of this README's structure.
   The difference here: it listens through the Echo in any room, not only in front of the
-  PC, and the brain is the local Jarvis core, with any model adapter kept behind its allowlist.
+  PC, and the brain is the local Minerva core, with any model adapter kept behind its allowlist.
 - [CursorTouch/Windows-MCP](https://github.com/CursorTouch/Windows-MCP): MCP server that
   could let an optional Claude tool control Windows. Base for a later phase, always behind the local core's allowlist and with limited tools, because
   its access is total.

@@ -1,10 +1,10 @@
 import unittest
 
-from jarvis_agent.application.model_router import ModelRouter
-from jarvis_agent.domain.complexity_rule import ComplexityRule
-from jarvis_agent.domain.live_question import is_live_question
-from jarvis_agent.infrastructure.duckduckgo_search import DuckDuckGoSearch
-from jarvis_agent.infrastructure.model_action_planner import ModelActionPlanner, PlannerAction
+from minerva_agent.application.model_router import ModelRouter
+from minerva_agent.domain.complexity_rule import ComplexityRule
+from minerva_agent.domain.live_question import is_live_question
+from minerva_agent.infrastructure.duckduckgo_search import DuckDuckGoSearch
+from minerva_agent.infrastructure.model_action_planner import ModelActionPlanner, PlannerAction
 
 PAGE = b"""<table><tr><td class='result-snippet'>O <b>Flamengo</b> empatou &amp; segue.</td></tr>
 <tr><td class="result-snippet">  </td></tr>

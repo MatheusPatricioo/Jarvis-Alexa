@@ -1,6 +1,6 @@
 import unittest
 
-from jarvis_agent.infrastructure.game_watcher import GameWatcher
+from minerva_agent.infrastructure.game_watcher import GameWatcher
 
 
 class GameWatcherTest(unittest.TestCase):

@@ -2,8 +2,8 @@ import json
 import unittest
 import urllib.error
 
-from jarvis_agent.domain.errors import PlannerUnavailableError
-from jarvis_agent.infrastructure.ollama_model import GPU_RELEASED, KEEP_LOADED, OllamaModel
+from minerva_agent.domain.errors import PlannerUnavailableError
+from minerva_agent.infrastructure.ollama_model import GPU_RELEASED, KEEP_LOADED, OllamaModel
 
 
 class FakeSend:

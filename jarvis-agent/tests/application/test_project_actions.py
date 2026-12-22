@@ -2,15 +2,15 @@ import unittest
 from collections.abc import Callable
 from pathlib import Path
 
-from jarvis_agent.application.actions.project_question import (
+from minerva_agent.application.actions.project_question import (
     MODEL_DOWN_REPLY,
     NOTHING_WRITTEN_REPLY,
     ProjectQuestionAction,
 )
-from jarvis_agent.application.actions.project_task import ProjectTaskAction
-from jarvis_agent.domain.action_result import ActionResult
-from jarvis_agent.domain.command import Command
-from jarvis_agent.domain.errors import PlannerUnavailableError
+from minerva_agent.application.actions.project_task import ProjectTaskAction
+from minerva_agent.domain.action_result import ActionResult
+from minerva_agent.domain.command import Command
+from minerva_agent.domain.errors import PlannerUnavailableError
 from tests.fakes import ScriptedModel
 
 ROOT = Path(__file__).resolve().parents[3]  # jarvis-alexa: its folders act as projects
@@ -168,14 +168,14 @@ class ProjectQuestionActionTest(unittest.TestCase):
     def test_answers_from_the_notes_with_the_local_model(self) -> None:
         model = ScriptedModel("local", "Parou no modo piloto.")
         notifier = RecordingNotifier()
-        knowledge = FixedKnowledge(["[jarvis status]\nParei no piloto."])
+        knowledge = FixedKnowledge(["[minerva status]\nParei no piloto."])
 
         result = ProjectQuestionAction(knowledge, model, notifier).execute(
-            Command("project_question", "jarvis", text="onde parei no jarvis")
+            Command("project_question", "minerva", text="onde parei na minerva")
         )
 
         self.assertEqual(ActionResult.done("Parou no modo piloto."), result)
-        self.assertEqual([("onde parei no jarvis", "jarvis")], knowledge.searches)
+        self.assertEqual([("onde parei na minerva", "minerva")], knowledge.searches)
         self.assertIn("Parei no piloto.", model.prompts[0][1])
         self.assertEqual(["Parou no modo piloto."], notifier.messages)
 

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from jarvis_agent.infrastructure.tray_icon import ICON_SIZE, load_icon_image
+from minerva_agent.infrastructure.tray_icon import ICON_SIZE, load_icon_image
 
 
 class LoadIconImageTest(unittest.TestCase):

@@ -1,6 +1,6 @@
 import unittest
 
-from jarvis_agent.domain.complexity_rule import ComplexityRule
+from minerva_agent.domain.complexity_rule import ComplexityRule
 
 
 class ComplexityRuleTest(unittest.TestCase):

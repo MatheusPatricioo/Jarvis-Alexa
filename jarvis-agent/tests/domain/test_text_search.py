@@ -1,6 +1,6 @@
 import unittest
 
-from jarvis_agent.domain.text_search import rank_chunks, search_terms
+from minerva_agent.domain.text_search import rank_chunks, search_terms
 
 
 class TextSearchTest(unittest.TestCase):

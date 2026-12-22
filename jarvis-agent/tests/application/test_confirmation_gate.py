@@ -1,6 +1,6 @@
 import unittest
 
-from jarvis_agent.application.confirmation_gate import (
+from minerva_agent.application.confirmation_gate import (
     ConfirmationGate,
     Policy,
     Risk,

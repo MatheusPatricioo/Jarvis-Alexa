@@ -1,6 +1,6 @@
 import unittest
 
-from jarvis_agent.infrastructure.windows_hotkey import MOD_NOREPEAT, parse_hotkey
+from minerva_agent.infrastructure.windows_hotkey import MOD_NOREPEAT, parse_hotkey
 
 
 class ParseHotkeyTest(unittest.TestCase):

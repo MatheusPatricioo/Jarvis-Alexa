@@ -1,6 +1,6 @@
 import unittest
 
-from jarvis_agent.infrastructure.windows_monitors import Monitor, Rect, pick_monitor, window_rect
+from minerva_agent.infrastructure.windows_monitors import Monitor, Rect, pick_monitor, window_rect
 
 MAIN = Monitor(1, Rect(0, 0, 2560, 1440), Rect(0, 0, 2560, 1392), primary=True)
 SIDE = Monitor(2, Rect(2560, 0, 4480, 1080), Rect(2560, 0, 4480, 1040), primary=False)

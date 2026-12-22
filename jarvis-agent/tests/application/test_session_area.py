@@ -1,8 +1,8 @@
 import threading
 import unittest
 
-from jarvis_agent.areas.session import GOODBYE, SleepAction, sleep_rule
-from jarvis_agent.domain.command import Command
+from minerva_agent.areas.session import GOODBYE, SleepAction, sleep_rule
+from minerva_agent.domain.command import Command
 
 
 class SleepTest(unittest.TestCase):

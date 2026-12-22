@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from jarvis_agent.infrastructure.ollama_server import OllamaServer
+from minerva_agent.infrastructure.ollama_server import OllamaServer
 
 
 class OllamaServerTest(unittest.TestCase):

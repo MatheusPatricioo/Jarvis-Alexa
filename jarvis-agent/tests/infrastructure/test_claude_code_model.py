@@ -2,8 +2,8 @@ import subprocess
 import unittest
 from typing import Any
 
-from jarvis_agent.domain.errors import PlannerUnavailableError
-from jarvis_agent.infrastructure.claude_code_model import ClaudeCodeModel
+from minerva_agent.domain.errors import PlannerUnavailableError
+from minerva_agent.infrastructure.claude_code_model import ClaudeCodeModel
 
 
 class FakeRun:

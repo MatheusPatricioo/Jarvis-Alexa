@@ -3,11 +3,11 @@
 import json
 import unittest
 
-from jarvis_agent.application.actions.free_text import PLANNER_UNAVAILABLE_REPLY
-from jarvis_agent.areas import ActionArea
-from jarvis_agent.areas.complex import build_complex_area
-from jarvis_agent.domain.action_result import ActionResult
-from jarvis_agent.infrastructure.model_action_planner import PlannerAction
+from minerva_agent.application.actions.free_text import PLANNER_UNAVAILABLE_REPLY
+from minerva_agent.areas import ActionArea
+from minerva_agent.areas.complex import build_complex_area
+from minerva_agent.domain.action_result import ActionResult
+from minerva_agent.infrastructure.model_action_planner import PlannerAction
 from tests.battery.harness import assert_not_silent, build_voice_path
 from tests.fakes import FixedResultAction
 

@@ -1,10 +1,10 @@
 import threading
 import unittest
 
-from jarvis_agent.application.avatar_hub import AvatarHub
-from jarvis_agent.domain.action_result import ActionResult
-from jarvis_agent.domain.avatar_state import AvatarState
-from jarvis_agent.domain.command_outcome import CommandOutcome
+from minerva_agent.application.avatar_hub import AvatarHub
+from minerva_agent.domain.action_result import ActionResult
+from minerva_agent.domain.avatar_state import AvatarState
+from minerva_agent.domain.command_outcome import CommandOutcome
 
 
 class FakeClock:
@@ -24,14 +24,14 @@ class AvatarHubTest(unittest.TestCase):
         self.hub.on_outcome(CommandOutcome("voice:pc", action, result))
 
     def test_a_reply_stays_on_screen_then_goes_idle(self) -> None:
-        self.hub.heard("Jarvis, previsão do tempo")
+        self.hub.heard("Minerva, previsão do tempo")
         self.outcome(ActionResult.reply("Agora em BH: 28°C."))
         self.hub.show(AvatarState.IDLE)
 
         frame = self.hub.current()
         self.assertEqual(AvatarState.SPEAKING, frame.state)
         self.assertEqual(("weather", "done", "Agora em BH: 28°C."), (frame.action, frame.action_status, frame.detail))
-        self.assertEqual("Jarvis, previsão do tempo", frame.transcript)
+        self.assertEqual("Minerva, previsão do tempo", frame.transcript)
 
         self.clock.now += 6.1
         self.assertEqual(AvatarState.IDLE, self.hub.current().state)
@@ -50,7 +50,7 @@ class AvatarHubTest(unittest.TestCase):
 
     def test_a_new_phrase_cuts_the_hold_and_clears_the_old_action(self) -> None:
         self.outcome(ActionResult.reply("resposta"))
-        self.hub.heard("Jarvis, abre o chrome")
+        self.hub.heard("Minerva, abre o chrome")
         self.hub.doing("open_app")
 
         frame = self.hub.current()

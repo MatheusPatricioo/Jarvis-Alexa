@@ -11,9 +11,9 @@ jarvis-agent/voiceprint.json
 jarvis-agent/avatar-presets*.json
 jarvis-agent/avatar-exports/
 jarvis-agent/.avatar-browser/
-# The PC's Start menu apps, read by Jarvis
+# The PC's Start menu apps, read by Minerva
 jarvis-agent/installed-apps.json
-# What the owner asked Jarvis to remember, and his reminders
+# What the owner asked Minerva to remember, and his reminders
 jarvis-agent/memories.json
 jarvis-agent/reminders.db
 # Free cloud keys pasted in Chave-nuvem.cmd: only on this PC

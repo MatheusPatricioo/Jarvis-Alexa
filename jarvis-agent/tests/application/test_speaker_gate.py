@@ -1,11 +1,11 @@
 import unittest
 from typing import ClassVar
 
-from jarvis_agent.application.speaker_gate import SpeakerGate
-from jarvis_agent.application.voice_enrollment import enroll
-from jarvis_agent.domain.audio_clip import AudioClip
-from jarvis_agent.domain.errors import SpeakerCheckError
-from jarvis_agent.domain.voiceprint import Voiceprint
+from minerva_agent.application.speaker_gate import SpeakerGate
+from minerva_agent.application.voice_enrollment import enroll
+from minerva_agent.domain.audio_clip import AudioClip
+from minerva_agent.domain.errors import SpeakerCheckError
+from minerva_agent.domain.voiceprint import Voiceprint
 
 OWNER = AudioClip(b"owner", "pc-mic-1")
 VIDEO = AudioClip(b"video", "pc-mic-1")

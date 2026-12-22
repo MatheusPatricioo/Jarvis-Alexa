@@ -1,8 +1,8 @@
 import unittest
 
-from jarvis_agent.application.actions.open_app import OpenAppAction
-from jarvis_agent.domain.action_result import ActionResult
-from jarvis_agent.domain.command import Command
+from minerva_agent.application.actions.open_app import OpenAppAction
+from minerva_agent.domain.action_result import ActionResult
+from minerva_agent.domain.command import Command
 from tests.fakes import DictionaryAppCatalog, FailingAppLauncher, RecordingAppLauncher
 
 

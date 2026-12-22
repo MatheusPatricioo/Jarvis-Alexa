@@ -1,7 +1,7 @@
 import unittest
 
-from jarvis_agent.domain.pilot import PilotStep, PilotStepKind, Screen, ScreenControl
-from jarvis_agent.domain.pilot_safety import PASSWORD_REFUSAL, confirmation_question, refusal
+from minerva_agent.domain.pilot import PilotStep, PilotStepKind, Screen, ScreenControl
+from minerva_agent.domain.pilot_safety import PASSWORD_REFUSAL, confirmation_question, refusal
 
 SCREEN = Screen(
     "Loja",

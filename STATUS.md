@@ -82,11 +82,11 @@ READMEs ainda o citam.
 
 ```powershell
 cd D:\projetos\jarvis-alexa\jarvis-agent
-..\.venv\Scripts\python.exe -m jarvis_agent.main
+..\.venv\Scripts\python.exe -m minerva_agent.main
 ```
 
 Use só uma instância por vez: duas usam o mesmo ID no broker e uma derruba a outra. O log
-fica em `jarvis-agent\logs\jarvis-agent.log`.
+fica em `jarvis-agent\logs\minerva-agent.log`.
 
 ## Por onde retomar
 

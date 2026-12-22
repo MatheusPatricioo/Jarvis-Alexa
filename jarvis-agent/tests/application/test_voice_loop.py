@@ -1,12 +1,12 @@
 import unittest
 
-from jarvis_agent.application.action_registry import ActionRegistry
-from jarvis_agent.application.process_utterance import ProcessUtteranceUseCase
-from jarvis_agent.application.voice_loop import VoiceLoop
-from jarvis_agent.domain.action_result import ActionResult
-from jarvis_agent.domain.audio_clip import AudioClip
-from jarvis_agent.domain.avatar_state import AvatarState
-from jarvis_agent.domain.errors import TranscriptionError
+from minerva_agent.application.action_registry import ActionRegistry
+from minerva_agent.application.process_utterance import ProcessUtteranceUseCase
+from minerva_agent.application.voice_loop import VoiceLoop
+from minerva_agent.domain.action_result import ActionResult
+from minerva_agent.domain.audio_clip import AudioClip
+from minerva_agent.domain.avatar_state import AvatarState
+from minerva_agent.domain.errors import TranscriptionError
 from tests.fakes import FixedResultAction, RecordingAvatar
 
 
@@ -33,10 +33,10 @@ class VoiceLoopTest(unittest.TestCase):
         free_text = FixedResultAction("free_text", ActionResult.done("ok"))
         avatar = RecordingAvatar()
         process = ProcessUtteranceUseCase(
-            "jarvis", NoMatch(), ActionRegistry([free_text]), [], avatar
+            "minerva", NoMatch(), ActionRegistry([free_text]), [], avatar
         )
         clips = [AudioClip(b"\x00\x00", "phone")] * 3
-        speech = ScriptedSpeechToText([None, "", "jarvis que horas sao"])
+        speech = ScriptedSpeechToText([None, "", "minerva que horas sao"])
 
         VoiceLoop(clips, speech, process, avatar).run()
 
@@ -45,18 +45,18 @@ class VoiceLoopTest(unittest.TestCase):
         self.assertEqual([idle, idle, thinking, speaking, idle], avatar.states)
 
     def test_another_voice_saying_the_wake_word_is_ignored(self) -> None:
-        from jarvis_agent.application.speaker_gate import SpeakerGate
-        from jarvis_agent.domain.voiceprint import Voiceprint
+        from minerva_agent.application.speaker_gate import SpeakerGate
+        from minerva_agent.domain.voiceprint import Voiceprint
         from tests.application.test_speaker_gate import FakeEmbedder
 
         free_text = FixedResultAction("free_text", ActionResult.done("ok"))
         avatar = RecordingAvatar()
         process = ProcessUtteranceUseCase(
-            "jarvis", NoMatch(), ActionRegistry([free_text]), [], avatar
+            "minerva", NoMatch(), ActionRegistry([free_text]), [], avatar
         )
         gate = SpeakerGate(FakeEmbedder(), Voiceprint((1.0, 0.0), "speaker.onnx"), 0.8)
         clips = [AudioClip(b"video", "pc-mic-1"), AudioClip(b"owner", "pc-mic-1")]
-        speech = ScriptedSpeechToText(["jarvis apaga tudo", "jarvis abre o chrome"])
+        speech = ScriptedSpeechToText(["minerva apaga tudo", "minerva abre o chrome"])
 
         VoiceLoop(clips, speech, process, avatar, gate).run()
 

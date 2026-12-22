@@ -1,8 +1,8 @@
 import unittest
 
-from jarvis_agent.application.spoken_done_listener import DONE_WORD, SpokenDoneListener
-from jarvis_agent.domain.action_result import ActionResult
-from jarvis_agent.domain.command_outcome import CommandOutcome
+from minerva_agent.application.spoken_done_listener import DONE_WORD, SpokenDoneListener
+from minerva_agent.domain.action_result import ActionResult
+from minerva_agent.domain.command_outcome import CommandOutcome
 
 
 class SpokenDoneListenerTest(unittest.TestCase):

@@ -2,8 +2,8 @@ import unittest
 
 import numpy as np
 
-from jarvis_agent.domain.audio_clip import SAMPLE_RATE, AudioClip
-from jarvis_agent.infrastructure.speech_segmenter import SpeechSegmenter
+from minerva_agent.domain.audio_clip import SAMPLE_RATE, AudioClip
+from minerva_agent.infrastructure.speech_segmenter import SpeechSegmenter
 
 
 def silence(seconds: float) -> bytes:
@@ -66,7 +66,7 @@ class SpeechSegmenterTest(unittest.TestCase):
             return len(checked) == 3  # the owner is heard in the third check
 
         segmenter = SpeechSegmenter(on_partial=on_partial)
-        stream = tone(6.0) + silence(1)  # Jarvis's voice, then the owner, with no pause
+        stream = tone(6.0) + silence(1)  # Minerva's voice, then the owner, with no pause
 
         clips = list(segmenter.clips(in_chunks(stream), "pc-mic"))
 

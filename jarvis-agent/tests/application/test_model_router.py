@@ -1,8 +1,8 @@
 import unittest
 
-from jarvis_agent.application.model_router import ModelRouter
-from jarvis_agent.domain.complexity_rule import ComplexityRule
-from jarvis_agent.domain.errors import PlannerUnavailableError
+from minerva_agent.application.model_router import ModelRouter
+from minerva_agent.domain.complexity_rule import ComplexityRule
+from minerva_agent.domain.errors import PlannerUnavailableError
 from tests.fakes import ScriptedModel
 
 

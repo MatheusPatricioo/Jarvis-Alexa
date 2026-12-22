@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from jarvis_agent.domain.errors import PlannerUnavailableError
-from jarvis_agent.infrastructure.cloud_model import CloudKeys, CloudModel
+from minerva_agent.domain.errors import PlannerUnavailableError
+from minerva_agent.infrastructure.cloud_model import CloudKeys, CloudModel
 
 REPLY = json.dumps({"choices": [{"message": {"content": ' {"action": "answer"} '}}]}).encode()
 

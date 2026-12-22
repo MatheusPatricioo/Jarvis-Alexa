@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from jarvis_agent.domain.errors import ProjectAlreadyExistsError
-from jarvis_agent.infrastructure.directory_project_workspace import DirectoryProjectWorkspace
+from minerva_agent.domain.errors import ProjectAlreadyExistsError
+from minerva_agent.infrastructure.directory_project_workspace import DirectoryProjectWorkspace
 
 
 class DirectoryProjectWorkspaceTest(unittest.TestCase):

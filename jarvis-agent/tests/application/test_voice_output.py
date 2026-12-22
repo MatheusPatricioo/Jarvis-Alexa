@@ -1,11 +1,11 @@
 import unittest
 from collections.abc import Callable
 
-from jarvis_agent.application.echo_guard import EchoGuard
-from jarvis_agent.application.voice_output import VoiceOutput
-from jarvis_agent.domain.avatar_state import AvatarState
-from jarvis_agent.domain.errors import SpeechError
-from jarvis_agent.domain.speech import SpokenAudio
+from minerva_agent.application.echo_guard import EchoGuard
+from minerva_agent.application.voice_output import VoiceOutput
+from minerva_agent.domain.avatar_state import AvatarState
+from minerva_agent.domain.errors import SpeechError
+from minerva_agent.domain.speech import SpokenAudio
 
 
 class Notes:

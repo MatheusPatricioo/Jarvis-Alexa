@@ -1,12 +1,12 @@
 import unittest
 
-from jarvis_agent.application.actions.search_web import (
+from minerva_agent.application.actions.search_web import (
     EditSearchAction,
     SearchHistory,
     SearchWebAction,
 )
-from jarvis_agent.domain.command import Command
-from jarvis_agent.infrastructure.windows_browser_tab import title_shows, typing_inputs
+from minerva_agent.domain.command import Command
+from minerva_agent.infrastructure.windows_browser_tab import title_shows, typing_inputs
 from tests.battery.test_web_weather import FakeBrowserTab
 from tests.fakes import RecordingUrlOpener
 

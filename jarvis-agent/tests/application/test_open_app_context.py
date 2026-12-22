@@ -1,9 +1,9 @@
 import unittest
 from pathlib import Path
 
-from jarvis_agent.application.actions.open_app_context import OpenAppContextAction
-from jarvis_agent.domain.action_result import ActionResult
-from jarvis_agent.domain.command import Command
+from minerva_agent.application.actions.open_app_context import OpenAppContextAction
+from minerva_agent.domain.action_result import ActionResult
+from minerva_agent.domain.command import Command
 from tests.fakes import DictionaryAppCatalog, RecordingAppLauncher
 
 ROOT = Path("D:/projetos")

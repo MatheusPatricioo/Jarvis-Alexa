@@ -1,8 +1,8 @@
 import unittest
 from pathlib import Path
 
-from jarvis_agent.infrastructure.config import ConfigError
-from jarvis_agent.infrastructure.voice_config import load_voice_config
+from minerva_agent.infrastructure.config import ConfigError
+from minerva_agent.infrastructure.voice_config import load_voice_config
 
 
 class LoadVoiceConfigTest(unittest.TestCase):
@@ -19,7 +19,7 @@ class LoadVoiceConfigTest(unittest.TestCase):
         config = load_voice_config(self.environment)
 
         self.assertEqual(Path("D:/dev/models/whisper"), config.whisper_model_directory)
-        self.assertEqual("jarvis", config.wake_word)
+        self.assertEqual("minerva", config.wake_word)
         self.assertEqual(8775, config.phone_port)
         self.assertEqual([], config.microphones)
 

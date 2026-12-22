@@ -1,4 +1,4 @@
-# Avatar do Jarvis
+# Avatar da Minerva
 
 Esta pasta é o visual do avatar. Para trocar o desenho, substitua os arquivos. Não precisa mexer em código.
 
@@ -8,7 +8,7 @@ Um arquivo por estado, com o nome do estado:
 |---|---|
 | `idle.*` | parado, esperando |
 | `listening.*` | alguém começou a falar |
-| `thinking.*` | ouviu "Jarvis" e está decidindo |
+| `thinking.*` | ouviu "Minerva" e está decidindo |
 | `speaking.*` | respondendo |
 
 Formatos aceitos: `.svg`, `.png`, `.apng`, `.gif`, `.webp`, `.jpg`, `.jpeg` (imagem) e `.webm`, `.mp4` (vídeo, toca em loop e sem som).

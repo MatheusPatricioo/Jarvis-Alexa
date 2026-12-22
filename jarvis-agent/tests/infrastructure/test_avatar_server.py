@@ -11,11 +11,11 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from jarvis_agent.application.avatar_hub import AvatarHub
-from jarvis_agent.domain.avatar_state import AvatarState
-from jarvis_agent.infrastructure.avatar_server import AvatarServer
-from jarvis_agent.infrastructure.json_preset_store import JsonPresetStore
-from jarvis_agent.infrastructure.websocket import read_frame
+from minerva_agent.application.avatar_hub import AvatarHub
+from minerva_agent.domain.avatar_state import AvatarState
+from minerva_agent.infrastructure.avatar_server import AvatarServer
+from minerva_agent.infrastructure.json_preset_store import JsonPresetStore
+from minerva_agent.infrastructure.websocket import read_frame
 
 
 class RecordingWindow:
@@ -75,10 +75,10 @@ class AvatarServerTest(unittest.TestCase):
             return error.code, {}
 
     def change(self, path: str, method: str = "POST", body: object = None) -> tuple[int, Any]:
-        return self.request(path, method, body, {"X-Jarvis-Avatar": "1", "Origin": self.origin})
+        return self.request(path, method, body, {"X-Minerva-Avatar": "1", "Origin": self.origin})
 
     def test_serves_the_display_the_studio_and_their_scripts(self) -> None:
-        for path, text in (("/", b"Jarvis Avatar"), ("/studio", b"Avatar Studio"), ("/static/renderer.js", b"OrbRenderer")):
+        for path, text in (("/", b"Minerva Avatar"), ("/studio", b"Avatar Studio"), ("/static/renderer.js", b"OrbRenderer")):
             with self.subTest(path):
                 status, body = self.request(path)
                 self.assertEqual(200, status)
@@ -99,7 +99,7 @@ class AvatarServerTest(unittest.TestCase):
     def test_changes_need_the_avatar_header_and_this_origin(self) -> None:
         body = {"preset": {"name": "x"}}
         self.assertEqual(403, self.request("/api/presets", "POST", body)[0])
-        self.assertEqual(403, self.request("/api/presets", "POST", body, {"X-Jarvis-Avatar": "1", "Origin": "http://evil.example"})[0])
+        self.assertEqual(403, self.request("/api/presets", "POST", body, {"X-Minerva-Avatar": "1", "Origin": "http://evil.example"})[0])
         self.assertEqual(201, self.change("/api/presets", body=body)[0])
 
     def test_a_foreign_host_name_is_refused(self) -> None:

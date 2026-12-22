@@ -3,8 +3,8 @@
 import unittest
 from datetime import datetime
 
-from jarvis_agent.application.confirmation_gate import ConfirmationGate, Policy, Risk
-from jarvis_agent.areas.system import build_system_area
+from minerva_agent.application.confirmation_gate import ConfirmationGate, Policy, Risk
+from minerva_agent.areas.system import build_system_area
 from tests.battery.harness import VoicePath, assert_not_silent, build_voice_path
 from tests.fakes import RecordingUrlOpener
 

@@ -1,9 +1,9 @@
 import json
 import unittest
 
-from jarvis_agent.domain.action_result import ActionResult
-from jarvis_agent.domain.command_outcome import CommandOutcome
-from jarvis_agent.infrastructure.mqtt_event_publisher import MqttEventPublisher
+from minerva_agent.domain.action_result import ActionResult
+from minerva_agent.domain.command_outcome import CommandOutcome
+from minerva_agent.infrastructure.mqtt_event_publisher import MqttEventPublisher
 
 
 class RecordingMessagePublisher:

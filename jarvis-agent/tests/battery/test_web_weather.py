@@ -3,11 +3,11 @@
 import json
 import unittest
 
-from jarvis_agent.areas.avatar import avatar_area
-from jarvis_agent.areas.web_weather import web_weather_area
-from jarvis_agent.domain.errors import WeatherUnavailableError
-from jarvis_agent.domain.weather import DayForecast, Forecast
-from jarvis_agent.infrastructure.open_meteo_weather import OpenMeteoWeather, parse_forecast
+from minerva_agent.areas.avatar import avatar_area
+from minerva_agent.areas.web_weather import web_weather_area
+from minerva_agent.domain.errors import WeatherUnavailableError
+from minerva_agent.domain.weather import DayForecast, Forecast
+from minerva_agent.infrastructure.open_meteo_weather import OpenMeteoWeather, parse_forecast
 from tests.battery.harness import VoicePath, assert_not_silent, build_voice_path
 from tests.battery.test_avatar import FakeAvatarControl
 from tests.fakes import RecordingUrlOpener
@@ -205,7 +205,7 @@ class WebWeatherBatteryTest(unittest.TestCase):
         kpop = "https://www.youtube.com/results?search_query=k+pop"
 
         path.say("agora eu quero que você abra o YouTube")
-        # The follow-up needs no "Jarvis" and lands on the site just opened.
+        # The follow-up needs no "Minerva" and lands on the site just opened.
         path.use_case.execute("Agora faça uma pesquisa sobre K-pop.", "pc-mic-1")
         path.say("abre o YouTube e pesquisa sobre K-pop")
 
@@ -246,7 +246,7 @@ class WebWeatherBatteryTest(unittest.TestCase):
         edited = "https://www.youtube.com/results?search_query=cfg+no+cs2+em+2025"
 
         path.say("abre um vídeo no YouTube sobre CFG no CS2 em 2026")
-        # Said without "Jarvis", right after: an adjustment of the search just opened.
+        # Said without "Minerva", right after: an adjustment of the search just opened.
         path.model.prompts.clear()
         outcome = path.use_case.execute(
             "agora edita essa mesma pesquisa para trocar para 2025", "pc-mic-1"
@@ -268,9 +268,9 @@ class WebWeatherBatteryTest(unittest.TestCase):
         before = "cfg no cs2 em 2026"
         for phrase, query in (
             ("troca cfg por config", "config no cs2 em 2026"),
-            ("Jarvis, adiciona pro players", "config no cs2 em 2026 pro players"),
+            ("Minerva, adiciona pro players", "config no cs2 em 2026 pro players"),
             ("coloca também sensibilidade", "config no cs2 em 2026 pro players sensibilidade"),
-            ("Jarvis, tira sensibilidade", "config no cs2 em 2026 pro players"),
+            ("Minerva, tira sensibilidade", "config no cs2 em 2026 pro players"),
             ("muda pra 2024", "config no cs2 em 2024 pro players"),
         ):
             with self.subTest(phrase):

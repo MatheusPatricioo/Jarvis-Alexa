@@ -2,8 +2,8 @@ import unittest
 
 import numpy as np
 
-from jarvis_agent.domain.speech import SpokenAudio
-from jarvis_agent.infrastructure.voice_effect import ECHO_TAPS, VoiceEffect
+from minerva_agent.domain.speech import SpokenAudio
+from minerva_agent.infrastructure.voice_effect import ECHO_TAPS, VoiceEffect
 
 RATE = 24000
 

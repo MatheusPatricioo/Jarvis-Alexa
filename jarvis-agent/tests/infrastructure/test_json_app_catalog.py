@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from jarvis_agent.infrastructure.config import ConfigError
-from jarvis_agent.infrastructure.json_app_catalog import JsonAppCatalog
+from minerva_agent.infrastructure.config import ConfigError
+from minerva_agent.infrastructure.json_app_catalog import JsonAppCatalog
 
 
 class JsonAppCatalogTest(unittest.TestCase):

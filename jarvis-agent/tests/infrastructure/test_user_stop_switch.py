@@ -1,6 +1,6 @@
 import unittest
 
-from jarvis_agent.infrastructure.user_stop_switch import UserStopSwitch
+from minerva_agent.infrastructure.user_stop_switch import UserStopSwitch
 
 
 class FakeInput:

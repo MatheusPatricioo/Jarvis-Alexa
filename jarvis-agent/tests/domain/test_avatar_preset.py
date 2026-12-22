@@ -1,6 +1,6 @@
 import unittest
 
-from jarvis_agent.domain.avatar_preset import (
+from minerva_agent.domain.avatar_preset import (
     BODY_LIMITS,
     BODY_REGIONS,
     BUILTIN_PRESETS,
@@ -8,7 +8,7 @@ from jarvis_agent.domain.avatar_preset import (
     PresetError,
     validate_preset,
 )
-from jarvis_agent.domain.avatar_state import AvatarState
+from minerva_agent.domain.avatar_state import AvatarState
 
 
 class ValidatePresetTest(unittest.TestCase):
@@ -58,7 +58,7 @@ class ValidatePresetTest(unittest.TestCase):
 
     def test_builtins_cover_the_readme_starters_and_every_family_is_known(self) -> None:
         names = {str(preset["name"]) for preset in BUILTIN_PRESETS}
-        starters = {"Jarvis Classic", "Ultron", "Samantha", "Circuit", "Membrane", "Shards"}
+        starters = {"Minerva Classic", "Ultron", "Samantha", "Circuit", "Membrane", "Shards"}
 
         self.assertTrue(starters | {"Focus Mode", "Cinema Mode"} <= names)
         self.assertTrue(all(preset["family"] in FAMILIES for preset in BUILTIN_PRESETS))
@@ -83,7 +83,7 @@ class ValidatePresetTest(unittest.TestCase):
     def test_builtins_cover_the_ascended_starters(self) -> None:
         names = {str(preset["name"]) for preset in BUILTIN_PRESETS}
         ascended = {
-            "Jarvis Ascended", "Ultron Deity", "Samantha Light", "Circuit Godform",
+            "Minerva Ascended", "Ultron Deity", "Samantha Light", "Circuit Godform",
             "Membrane Spirit", "Shards Seraph", "Minimal Halo",
         }  # fmt: skip
 

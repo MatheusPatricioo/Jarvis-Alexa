@@ -1,15 +1,15 @@
 import unittest
 
-from jarvis_agent.application.action_registry import ActionRegistry
-from jarvis_agent.application.actions.free_text import (
+from minerva_agent.application.action_registry import ActionRegistry
+from minerva_agent.application.actions.free_text import (
     NO_MATCHING_ACTION_REPLY,
     PLANNER_UNAVAILABLE_REPLY,
     FreeTextAction,
 )
-from jarvis_agent.application.confirmation_gate import ConfirmationGate
-from jarvis_agent.domain.action_plan import ActionPlan
-from jarvis_agent.domain.action_result import ActionResult
-from jarvis_agent.domain.command import Command
+from minerva_agent.application.confirmation_gate import ConfirmationGate
+from minerva_agent.domain.action_plan import ActionPlan
+from minerva_agent.domain.action_result import ActionResult
+from minerva_agent.domain.command import Command
 from tests.application.test_confirmation_gate import FixedConfirmer
 from tests.fakes import FixedPlanner, FixedResultAction, UnavailablePlanner
 

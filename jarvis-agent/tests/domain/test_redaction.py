@@ -1,6 +1,6 @@
 import unittest
 
-from jarvis_agent.domain.redaction import HIDDEN, redact
+from minerva_agent.domain.redaction import HIDDEN, redact
 
 
 class RedactTest(unittest.TestCase):

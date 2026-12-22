@@ -3,15 +3,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from jarvis_agent.infrastructure.folder_arguments import folder_arguments
-from jarvis_agent.infrastructure.installed_apps import (
+from minerva_agent.infrastructure.folder_arguments import folder_arguments
+from minerva_agent.infrastructure.installed_apps import (
     InstalledAppCatalog,
     keep_app,
     load_installed_apps,
     program_path,
 )
-from jarvis_agent.infrastructure.subprocess_app_launcher import EXPLORER, SubprocessAppLauncher
-from jarvis_agent.infrastructure.taskkill_app_closer import image_name
+from minerva_agent.infrastructure.subprocess_app_launcher import EXPLORER, SubprocessAppLauncher
+from minerva_agent.infrastructure.taskkill_app_closer import image_name
 
 
 class InstalledAppsTest(unittest.TestCase):

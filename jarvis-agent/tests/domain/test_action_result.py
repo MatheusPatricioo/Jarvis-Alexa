@@ -1,6 +1,6 @@
 import unittest
 
-from jarvis_agent.domain.action_result import ActionResult
+from minerva_agent.domain.action_result import ActionResult
 
 
 class ActionResultTest(unittest.TestCase):
