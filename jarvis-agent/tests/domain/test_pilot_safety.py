@@ -1,7 +1,7 @@
 import unittest
 
 from jarvis_agent.domain.pilot import PilotStep, PilotStepKind, Screen, ScreenControl
-from jarvis_agent.domain.pilot_safety import confirmation_question
+from jarvis_agent.domain.pilot_safety import PASSWORD_REFUSAL, confirmation_question, refusal
 
 SCREEN = Screen(
     "Loja",
@@ -13,6 +13,8 @@ SCREEN = Screen(
         ScreenControl(5, "Pesquisar", "Edit"),
         ScreenControl(6, "Número do cartão", "Edit"),
         ScreenControl(7, "Esvaziar Lixeira", "MenuItem"),
+        ScreenControl(8, "Enviar", "Button"),
+        ScreenControl(9, "Instalar agora", "Button"),
     ),
 )
 
@@ -37,9 +39,16 @@ class PilotSafetyTest(unittest.TestCase):
             PilotStep(PilotStepKind.TYPE, 6, "1234"),
             PilotStep(PilotStepKind.TYPE, 5, "4111 1111 1111 1111"),
             PilotStep(PilotStepKind.PRESS, text="Shift + Delete"),
+            PilotStep(PilotStepKind.CLICK, 8),
+            PilotStep(PilotStepKind.CLICK, 9),
+            PilotStep(PilotStepKind.PRESS, text="Alt+F4"),
         ):
             with self.subTest(step=step):
                 self.assertIsNotNone(confirmation_question(step, SCREEN))
+
+    def test_never_types_a_password(self) -> None:
+        self.assertEqual(PASSWORD_REFUSAL, refusal(PilotStep(PilotStepKind.TYPE, 4, "abc"), SCREEN))
+        self.assertIsNone(refusal(PilotStep(PilotStepKind.TYPE, 5, "abc"), SCREEN))
 
     def test_asks_when_the_control_is_not_on_screen(self) -> None:
         self.assertEqual(

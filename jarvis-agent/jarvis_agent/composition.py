@@ -12,6 +12,7 @@ from jarvis_agent.application.actions.lock_computer import LockComputerAction
 from jarvis_agent.application.actions.open_app import OpenAppAction
 from jarvis_agent.application.actions.open_url import OpenUrlAction
 from jarvis_agent.application.actions.run_routine import RunRoutineAction
+from jarvis_agent.application.confirmation_gate import ConfirmationGate
 from jarvis_agent.application.conversation import Conversation
 from jarvis_agent.application.model_router import ModelRouter
 from jarvis_agent.application.ports import TextModel
@@ -49,6 +50,8 @@ class ActionSettings(Protocol):
 # Measured warm 0.7 s, cold 3.9 s on the 4060; past 12 s the GPU is busy (CS2 took it past
 # 20 s), so Claude answers instead.
 LOCAL_TIMEOUT_S = 12.0
+# What every action did, secrets hidden; next to the main log.
+ACTION_LOG_FILE = "actions.log"
 # Enough for a web search and a short answer; past it the voice gets "a IA não respondeu".
 CLAUDE_TIMEOUT_S = 90.0
 
@@ -63,6 +66,9 @@ def configure_logging(log_directory: Path, file_name: str) -> None:
             logging.FileHandler(log_directory / file_name, encoding="utf-8"),
         ],
     )
+    actions = logging.FileHandler(log_directory / ACTION_LOG_FILE, encoding="utf-8")
+    actions.setFormatter(logging.Formatter("%(asctime)s %(message)s"))
+    logging.getLogger("jarvis_agent.actions").addHandler(actions)
 
 
 def start_local_model(ai: AiSettings) -> None:
@@ -98,6 +104,7 @@ def build_action_registry(
     channel_actions: Sequence[Action] = (),
     areas: Sequence[ActionArea] = (),
     conversation: Conversation | None = None,
+    gate: ConfirmationGate | None = None,
 ) -> tuple[ActionRegistry, InstalledAppCatalog, list[str]]:
     """The allowlist, the app catalog and the routine names (the voice matcher needs them).
 
@@ -114,11 +121,11 @@ def build_action_registry(
     ]
     routine_actions = build_routine_actions(settings, allowed_actions)
     planner_actions = [
-        *default_planner_actions(app_catalog.app_names()),
+        *default_planner_actions(app_catalog.app_names),
         *(action for area in areas for action in area.planner_actions),
     ]
     # `conversation` gives the planner the last exchanges, for follow-ups.
     planner = ModelActionPlanner(build_model_router(settings.ai), planner_actions, conversation)
-    free_text = FreeTextAction(planner, ActionRegistry(allowed_actions))
+    free_text = FreeTextAction(planner, ActionRegistry(allowed_actions), gate)
     registry = ActionRegistry([*allowed_actions, *routine_actions, free_text, *channel_actions])
     return registry, app_catalog, [routine.name for routine in routine_actions]

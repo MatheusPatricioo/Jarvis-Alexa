@@ -24,3 +24,14 @@ class ActionRegistryTest(unittest.TestCase):
 
         self.assertEqual(ActionResult.failed("action 'delete_files' is not allowed"), result)
         self.assertEqual([], self.say_hello.received_commands)
+
+
+class ActionLogTest(unittest.TestCase):
+    def test_logs_each_action_without_secrets(self) -> None:
+        registry = ActionRegistry([FixedResultAction("type_text", ActionResult.done("ok"))])
+
+        with self.assertLogs("jarvis_agent.actions", "INFO") as logs:
+            registry.execute(Command("type_text", target="senha: Segredo123"))
+
+        self.assertIn("type_text", logs.output[0])
+        self.assertNotIn("Segredo123", logs.output[0])

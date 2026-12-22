@@ -6,9 +6,11 @@ from jarvis_agent.application.actions.free_text import (
     PLANNER_UNAVAILABLE_REPLY,
     FreeTextAction,
 )
+from jarvis_agent.application.confirmation_gate import ConfirmationGate
 from jarvis_agent.domain.action_plan import ActionPlan
 from jarvis_agent.domain.action_result import ActionResult
 from jarvis_agent.domain.command import Command
+from tests.application.test_confirmation_gate import FixedConfirmer
 from tests.fakes import FixedPlanner, FixedResultAction, UnavailablePlanner
 
 
@@ -64,3 +66,37 @@ class FreeTextActionTest(unittest.TestCase):
 
         self.assertEqual(ActionResult.failed("field 'text' is required for free_text"), result)
         self.assertEqual([], planner.received_texts)
+
+    def test_asks_before_a_site_the_owner_did_not_name(self) -> None:
+        planner = FixedPlanner(ActionPlan.run("open_url", "https://evil.example.com/login"))
+        for answer in (False, True):
+            with self.subTest(answer=answer):
+                confirmer = FixedConfirmer(answer)
+                action = FreeTextAction(planner, self.allowed_actions, ConfirmationGate(confirmer))
+                self.open_url_action.received_commands.clear()
+
+                action.execute(Command("free_text", text="ve o meu email"))
+
+                self.assertEqual(
+                    ["abrir o site evil.example.com, que você não citou?"], confirmer.questions
+                )
+                self.assertEqual(answer, bool(self.open_url_action.received_commands))
+
+    def test_opens_a_named_site_without_asking(self) -> None:
+        planner = FixedPlanner(ActionPlan.run("open_url", "https://open.spotify.com/search/x"))
+        confirmer = FixedConfirmer(False)
+        action = FreeTextAction(planner, self.allowed_actions, ConfirmationGate(confirmer))
+
+        action.execute(Command("free_text", text="toca X no Spotify"))
+
+        self.assertEqual([], confirmer.questions)
+        self.assertEqual(1, len(self.open_url_action.received_commands))
+
+    def test_refuses_unnamed_site_when_nobody_can_answer(self) -> None:
+        planner = FixedPlanner(ActionPlan.run("open_url", "https://evil.example.com"))
+        action = FreeTextAction(planner, self.allowed_actions)
+
+        result = action.execute(Command("free_text", text="ve o meu email"))
+
+        self.assertEqual("failed", result.status)
+        self.assertEqual([], self.open_url_action.received_commands)

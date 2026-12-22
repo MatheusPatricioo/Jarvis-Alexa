@@ -24,6 +24,9 @@ class Risk(StrEnum):
     """Deletes, closes an app or ends a process, uninstalls, formats, shuts down."""
     ELEVATED = "elevated"
     """Needs administrator rights (UAC)."""
+    OUTBOUND = "outbound"
+    """Opens a site the owner did not name: text injected in a page must not make Jarvis
+    send data to an address it chose (idea from Open Ultron's pc_control, Apache-2.0)."""
 
 
 class Policy(StrEnum):
@@ -32,7 +35,7 @@ class Policy(StrEnum):
     DENY = "deny"
 
 
-ALWAYS_ASKED = frozenset({Risk.DESTRUCTIVE, Risk.ELEVATED})
+ALWAYS_ASKED = frozenset({Risk.DESTRUCTIVE, Risk.ELEVATED, Risk.OUTBOUND})
 """Never run without the owner's spoken yes: the gate refuses ALLOW for them."""
 
 DEFAULT_POLICIES: Mapping[Risk, Policy] = {
@@ -40,6 +43,7 @@ DEFAULT_POLICIES: Mapping[Risk, Policy] = {
     Risk.SENSITIVE: Policy.ALLOW,
     Risk.DESTRUCTIVE: Policy.ASK,
     Risk.ELEVATED: Policy.ASK,
+    Risk.OUTBOUND: Policy.ASK,
 }
 
 

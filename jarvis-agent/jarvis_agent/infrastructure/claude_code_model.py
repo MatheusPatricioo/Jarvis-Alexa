@@ -12,6 +12,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from jarvis_agent.domain.errors import PlannerUnavailableError
+from jarvis_agent.domain.redaction import redact
 
 # No console window flashing up from the tray app.
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
@@ -59,7 +60,8 @@ class ClaudeCodeModel:
         return command
 
     def complete(self, system: str, prompt: str) -> str:
-        return self.run_command(self.command(system), prompt)
+        # The prompt leaves the PC: secrets said out loud or read from a screen stay here.
+        return self.run_command(self.command(redact(system)), redact(prompt))
 
     def run_command(self, command: Sequence[str], prompt: str, **options: Any) -> str:
         """The prompt goes on stdin, so its length and quotes never touch the command line."""

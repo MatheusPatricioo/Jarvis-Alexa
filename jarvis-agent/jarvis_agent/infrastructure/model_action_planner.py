@@ -6,12 +6,13 @@ prompt lists them, and a reply naming anything else is passed on to the next mod
 
 import json
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
 from jarvis_agent.application.conversation import Conversation, Turn
 from jarvis_agent.application.model_router import ModelRouter
 from jarvis_agent.domain.action_plan import MAX_PLAN_STEPS, ActionPlan, PlannedStep
+from jarvis_agent.domain.app_names import LiveSpokenIndex
 
 TASK = "free_text"
 JSON_OBJECT = re.compile(r"\{.*\}", re.DOTALL)
@@ -29,6 +30,16 @@ class PlannerAction:
     accepts: Callable[[str], bool] = _any_text
     """Checks the model's target before the action ever sees it."""
     needs_target: bool = True
+    resolve: Callable[[str], str | None] | None = None
+    """Turns the model's target into the exact one ("spotify" -> "Spotify"), or None."""
+
+
+def app_target(
+    app_names: Iterable[str] | Callable[[], Iterable[str]],
+) -> Callable[[str], str | None]:
+    """The installed app a model named. The list stays out of the prompt: with ~200 apps it
+    was half of it, and reading it took seconds on a GPU shared with a game."""
+    return LiveSpokenIndex(app_names).find
 
 
 SYSTEM_PROMPT = """You are Jarvis, the voice assistant of one Windows PC. The user speaks
@@ -43,18 +54,21 @@ ACTIONS
 - none: nothing above fits. target is ""
 - escalate: you are not sure what the phrase means. target is ""
 
-Never invent a program name, folder or URL the user did not ask for.
+Never invent a program name, folder or URL the user did not ask for. An installed
+program (Spotify, Discord, WhatsApp...) opens as the program, never as its website.
 The recent conversation, when given, is context only: use it to understand a follow-up
 ("e para amanhã?", "abre ele", "explica melhor") and act only on the current phrase."""
 
 
-def default_planner_actions(app_names: Sequence[str]) -> list[PlannerAction]:
-    apps = list(app_names)
+def default_planner_actions(
+    app_names: Iterable[str] | Callable[[], Iterable[str]],
+) -> list[PlannerAction]:
     return [
         PlannerAction(
             "open_app",
-            f"open a program. target is exactly one of: {', '.join(apps) or '(none)'}",
-            lambda target: target in apps,
+            "open an installed program. target is its name as the user said it (Spotify, "
+            "Chrome, Discord...)",
+            resolve=app_target(app_names),
         ),
         PlannerAction(
             "open_url",
@@ -80,7 +94,8 @@ def _parse_step(data: object, actions: Sequence[PlannerAction]) -> PlannedStep |
         return PlannedStep(action.name, target or None)
     if not target or not action.accepts(target):
         return None
-    return PlannedStep(action.name, target)
+    resolved = action.resolve(target) if action.resolve else target
+    return PlannedStep(action.name, resolved) if resolved else None
 
 
 def parse_action_reply(reply: str, actions: Sequence[PlannerAction]) -> ActionPlan | None:

@@ -41,7 +41,7 @@ class ParseActionReplyTest(unittest.TestCase):
 
 
 class ModelActionPlannerTest(unittest.TestCase):
-    def test_lists_the_apps_and_escalates_to_the_next_model(self) -> None:
+    def test_keeps_the_app_list_out_and_escalates_to_the_next_model(self) -> None:
         local = ScriptedModel("local", '{"action": "escalate", "target": ""}')
         cloud = ScriptedModel("claude_code", '{"action": "open_url", "target": "https://g1.com"}')
         router = ModelRouter(
@@ -55,7 +55,7 @@ class ModelActionPlannerTest(unittest.TestCase):
 
         self.assertEqual(ActionPlan.run("open_url", "https://g1.com"), plan)
         system, prompt = local.prompts[0]
-        self.assertIn("chrome, spotify", system)
+        self.assertNotIn("chrome, spotify", system)
         self.assertEqual("abre o g1", prompt)
 
     def test_claude_is_asked_whenever_the_local_model_has_nothing(self) -> None:

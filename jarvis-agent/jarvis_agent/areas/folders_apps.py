@@ -16,7 +16,7 @@ from jarvis_agent.domain.app_names import LiveSpokenIndex
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.known_folders import KNOWN_FOLDERS, known_folder
 from jarvis_agent.infrastructure.installed_apps import build_app_catalog
-from jarvis_agent.infrastructure.model_action_planner import PlannerAction
+from jarvis_agent.infrastructure.model_action_planner import PlannerAction, app_target
 from jarvis_agent.infrastructure.portuguese_command_matcher import (
     ARTICLE,
     PhraseRule,
@@ -90,8 +90,8 @@ def folders_apps_area(
             ),
             PlannerAction(
                 "close_app",
-                f"close a running program. target is exactly one of: {', '.join(apps)}",
-                lambda target: target in apps,
+                "close a running program. target is its name as the user said it",
+                resolve=app_target(app_names),
             ),
         ),
     )

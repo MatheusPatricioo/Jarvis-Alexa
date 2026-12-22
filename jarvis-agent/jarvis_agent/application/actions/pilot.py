@@ -14,7 +14,7 @@ from jarvis_agent.domain.action_result import ActionResult
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.errors import PlannerUnavailableError
 from jarvis_agent.domain.pilot import PilotStep, PilotStepKind, Screen
-from jarvis_agent.domain.pilot_safety import confirmation_question
+from jarvis_agent.domain.pilot_safety import confirmation_question, refusal
 
 STOPPED_REPLY = "parei o piloto"
 DECLINED_REPLY = "não fiz: você não autorizou"
@@ -77,6 +77,8 @@ class PilotAction:
                     return ActionResult.failed(STOPPED_REPLY)
                 if step.kind is PilotStepKind.DONE:
                     return ActionResult.done(step.text or "pronto")
+                if (refused := refusal(step, screen)) is not None:
+                    return ActionResult.failed(refused)
                 question = confirmation_question(step, screen)
                 if question is not None:
                     with self._stop_switch.paused():

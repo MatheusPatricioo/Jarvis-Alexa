@@ -299,8 +299,9 @@ def build_voice_channel(
         clips, transcriber, notifier, speaker_gate, confirm_timeout_s(os.environ)
     )
     project_actions, project_names = build_project_actions(config, notifier)
+    gate = ConfirmationGate(confirmer, confirm_policies(os.environ))
     areas = [
-        *build_areas(os.environ, ConfirmationGate(confirmer, confirm_policies(os.environ))),
+        *build_areas(os.environ, gate),
         avatar_area(AvatarRemote(server)),
         reminders_area(notifier.notify),
         *([session_area(quit_app)] if quit_app else []),
@@ -321,6 +322,7 @@ def build_voice_channel(
         [*build_pilot_actions(config), *project_actions, open_in_context],
         areas,
         conversation,
+        gate,
     )
     registry.append(action_registry)
     rules = [rule for area in areas for rule in area.phrase_rules]
