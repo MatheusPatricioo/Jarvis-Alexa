@@ -17,6 +17,7 @@ from jarvis_agent.application.conversation import Conversation
 from jarvis_agent.application.model_router import ModelRouter
 from jarvis_agent.application.ports import TextModel
 from jarvis_agent.areas import ActionArea
+from jarvis_agent.areas.spotify import APP_SCHEMES, AppFirstUrlOpener, spotify_installed
 from jarvis_agent.domain.action import Action
 from jarvis_agent.infrastructure.claude_code_model import ClaudeCodeModel
 from jarvis_agent.infrastructure.config import AiSettings
@@ -30,7 +31,8 @@ from jarvis_agent.infrastructure.model_action_planner import (
 from jarvis_agent.infrastructure.ollama_model import OllamaModel
 from jarvis_agent.infrastructure.ollama_server import OllamaServer
 from jarvis_agent.infrastructure.subprocess_app_launcher import SubprocessAppLauncher
-from jarvis_agent.infrastructure.webbrowser_url_opener import WebbrowserUrlOpener
+from jarvis_agent.infrastructure.webbrowser_url_opener import AppUriOpener, WebbrowserUrlOpener
+from jarvis_agent.infrastructure.windows_focus import FocusFirstAppLauncher
 from jarvis_agent.infrastructure.windows_screen_locker import WindowsScreenLocker
 
 
@@ -114,8 +116,14 @@ def build_action_registry(
     """
     app_catalog = build_app_catalog(settings.apps_file)
     allowed_actions: list[Action] = [
-        OpenAppAction(app_catalog, SubprocessAppLauncher()),
-        OpenUrlAction(WebbrowserUrlOpener()),
+        OpenAppAction(app_catalog, FocusFirstAppLauncher(SubprocessAppLauncher())),
+        OpenUrlAction(
+            AppFirstUrlOpener(
+                spotify_installed(app_catalog.app_names),
+                AppUriOpener(APP_SCHEMES),
+                WebbrowserUrlOpener(),
+            )
+        ),
         CreateProjectAction(DirectoryProjectWorkspace(settings.projects_root)),
         LockComputerAction(WindowsScreenLocker()),
         *(action for area in areas for action in area.actions),
