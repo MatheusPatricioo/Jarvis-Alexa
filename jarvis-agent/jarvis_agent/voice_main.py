@@ -21,6 +21,7 @@ from jarvis_agent.application.confirmation_gate import (
 )
 from jarvis_agent.application.conversation import Conversation
 from jarvis_agent.application.echo_guard import EchoGuard
+from jarvis_agent.application.fallback_speech import FallbackSpeech
 from jarvis_agent.application.manual_activation import ManualActivation
 from jarvis_agent.application.notifying_outcome_listener import NotifyingOutcomeListener
 from jarvis_agent.application.ports import Notifier, TextToSpeech
@@ -78,6 +79,7 @@ from jarvis_agent.infrastructure.voice_config import (
     VoiceConfig,
     load_voice_config,
 )
+from jarvis_agent.infrastructure.voicestudio_tts import VoiceStudioTextToSpeech
 from jarvis_agent.infrastructure.windows_hotkey import GlobalHotkey
 from jarvis_agent.infrastructure.windows_monitors import list_monitors
 from jarvis_agent.infrastructure.windows_session import watch_session_lock
@@ -151,7 +153,7 @@ def build_voice_output(
     if not settings.enabled:
         return notifier
     speech: TextToSpeech = SapiTextToSpeech(settings.voice_name, sapi_rate(settings.speed))
-    if settings.engine == "piper" and settings.model_directory is not None:
+    if settings.engine in ("piper", "voicestudio") and settings.model_directory is not None:
         try:
             piper = PiperTextToSpeech(settings.model_directory, settings.speed)
         except SpeechError:
@@ -161,6 +163,15 @@ def build_voice_output(
             # Loading the voice takes a second or two; the first reply must not wait for it.
             threading.Thread(target=piper.warm_up, daemon=True).start()
             speech = piper
+    if settings.engine == "voicestudio":
+        # VoiceStudio runs as its own app; when it is closed or slow, Piper (or SAPI) speaks.
+        studio = VoiceStudioTextToSpeech(
+            settings.voicestudio_url,
+            settings.voicestudio_voice,
+            settings.voicestudio_model,
+            settings.speed,
+        )
+        speech = FallbackSpeech(studio, speech)
     player = SoundDevicePlayer(settings.volume)
     return VoiceOutput(notifier, speech, player, guard, avatar, settings.max_chars)
 

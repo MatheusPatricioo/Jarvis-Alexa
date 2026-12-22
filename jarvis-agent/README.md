@@ -155,6 +155,14 @@ para o Whisper):
 - Ele não se ouve: enquanto fala, o que os microfones captam é descartado, e mais
   `TTS_ECHO_TAIL_MS` depois (eco da sala). Um "sim" dito depois da pergunta vale.
 - A bolinha pulsa com a própria voz dele enquanto fala.
+- Voz melhor com o [VoiceStudio](https://github.com/debpalash/VoiceStudio) (app local, na
+  GPU): `TTS_ENGINE=voicestudio`. O Jarvis só chama a API local dele
+  (`TTS_VOICESTUDIO_URL`, padrão `http://127.0.0.1:3900`, só aceita endereço deste PC);
+  `TTS_VOICESTUDIO_VOICE` é o perfil de voz criado no app (original ou clonado da sua voz,
+  nunca de outra pessoa) e `TTS_VOICESTUDIO_MODEL` o motor (`omnivoice`). Com o app fechado
+  ou lento (mais de 8 s), a Piper fala e o VoiceStudio é tentado de novo depois de 60 s.
+  Licença: o app é AGPL-3.0 e os pesos padrão do OmniVoice são CC-BY-NC (uso pessoal,
+  não comercial); nenhum código dele está neste repositório.
 
 Para acordar: "Jarvis, acorda", "acorda, Jarvis" ou "Jarvis, tá aí?" deixam ele ouvindo a
 próxima frase sem precisar repetir "Jarvis". Fechar app, apagar, encerrar processo ou

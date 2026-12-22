@@ -8,6 +8,7 @@ from jarvis_agent.infrastructure.config import (
     ConfigError,
     load_ai_settings,
 )
+from jarvis_agent.infrastructure.voicestudio_tts import DEFAULT_URL, check_local_url
 from jarvis_agent.infrastructure.windows_hotkey import parse_hotkey
 
 MIN_PHONE_TOKEN_LENGTH = 16
@@ -56,7 +57,7 @@ def load_speaker_settings(environment: Mapping[str, str]) -> SpeakerSettings:
     )
 
 
-TTS_ENGINES = ("piper", "sapi")
+TTS_ENGINES = ("piper", "sapi", "voicestudio")
 # Long answers stay on screen; the voice reads the first sentences.
 DEFAULT_TTS_MAX_CHARS = "400"
 # Echo of the speakers in the room after Jarvis stops; not measured, a safe margin.
@@ -67,13 +68,17 @@ DEFAULT_TTS_ECHO_TAIL_MS = "400"
 class TtsSettings:
     enabled: bool
     engine: str
-    """piper (TTS_MODEL_DIR, better voice) or sapi (a Windows voice, nothing to download)."""
+    """piper (TTS_MODEL_DIR, better voice), sapi (a Windows voice, nothing to download) or
+    voicestudio (a local VoiceStudio app; Piper, or else the Windows voice, when it fails)."""
     model_directory: Path | None
     voice_name: str
     speed: float
     volume: float
     max_chars: int
     echo_tail_ms: int
+    voicestudio_url: str = DEFAULT_URL
+    voicestudio_voice: str = "default"
+    voicestudio_model: str = "omnivoice"
 
 
 def _number(
@@ -90,7 +95,7 @@ def _number(
 
 
 def load_tts_settings(environment: Mapping[str, str]) -> TtsSettings:
-    """TTS=on|off (on); TTS_ENGINE=piper|sapi (piper when TTS_MODEL_DIR is set)."""
+    """TTS=on|off (on); TTS_ENGINE=piper|sapi|voicestudio (piper when TTS_MODEL_DIR is set)."""
     enabled = (environment.get("TTS") or "on").strip().lower()
     if enabled not in ("on", "off"):
         raise ConfigError("TTS must be on or off")
@@ -100,6 +105,10 @@ def load_tts_settings(environment: Mapping[str, str]) -> TtsSettings:
         raise ConfigError(f"TTS_ENGINE takes {', '.join(TTS_ENGINES)}")
     if enabled == "on" and engine == "piper" and model is None:
         raise ConfigError("TTS_ENGINE=piper needs TTS_MODEL_DIR (the Piper voice folder)")
+    try:
+        voicestudio_url = check_local_url(environment.get("TTS_VOICESTUDIO_URL") or DEFAULT_URL)
+    except ValueError as error:
+        raise ConfigError(f"TTS_VOICESTUDIO_URL: {error}") from error
     return TtsSettings(
         enabled=enabled == "on",
         engine=engine,
@@ -111,6 +120,9 @@ def load_tts_settings(environment: Mapping[str, str]) -> TtsSettings:
         echo_tail_ms=int(
             _number(environment, "TTS_ECHO_TAIL_MS", DEFAULT_TTS_ECHO_TAIL_MS, 0, 3000)
         ),
+        voicestudio_url=voicestudio_url,
+        voicestudio_voice=environment.get("TTS_VOICESTUDIO_VOICE") or "default",
+        voicestudio_model=environment.get("TTS_VOICESTUDIO_MODEL") or "omnivoice",
     )
 
 
