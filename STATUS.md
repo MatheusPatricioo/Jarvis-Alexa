@@ -81,7 +81,7 @@ READMEs ainda o citam.
 ## Como ligar o agente
 
 ```powershell
-cd D:\projetos\jarvis-alexa\jarvis-agent
+cd D:\projetos\minerva\jarvis-agent
 ..\.venv\Scripts\python.exe -m minerva_agent.main
 ```
 

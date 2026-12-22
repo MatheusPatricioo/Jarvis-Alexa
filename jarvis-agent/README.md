@@ -107,7 +107,7 @@ microfones do PC ───────────────┼─> corte por 
 Instalação, tudo no D:
 
 ```powershell
-cd D:\projetos\jarvis-alexa\jarvis-agent
+cd D:\projetos\minerva\jarvis-agent
 uv venv --python 3.13 .venv
 uv pip install --python .venv\Scripts\python.exe -r requirements-gpu.txt
 # .env: WHISPER_MODEL_DIRECTORY, VOICE_PHONE_TOKEN e/ou VOICE_MICROPHONES (veja .env.example)
@@ -408,15 +408,15 @@ Nada desta seção existe ainda; são ideias guardadas para depois.
 
 ```powershell
 cd D:\dev
-git clone https://github.com/MatheusPatricioo/jarvis-alexa.git
-cd D:\dev\jarvis-alexa\jarvis-agent
+git clone https://github.com/MatheusPatricioo/minerva.git
+cd D:\dev\minerva\jarvis-agent
 ```
 
 ### 2. Criar o ambiente virtual no D:
 
 ```powershell
-py -m venv D:\dev\jarvis-alexa\.venv
-D:\dev\jarvis-alexa\.venv\Scripts\Activate.ps1
+py -m venv D:\dev\minerva\.venv
+D:\dev\minerva\.venv\Scripts\Activate.ps1
 ```
 
 ### 3. Instalar as dependências sem cache no C:
@@ -475,7 +475,7 @@ usuário do PC no broker. O `.env` fica fora do Git.
 py -m minerva_agent.main
 ```
 
-O log aparece no terminal e em `D:\dev\jarvis-alexa\jarvis-agent\logs\minerva-agent.log`.
+O log aparece no terminal e em `D:\dev\minerva\jarvis-agent\logs\minerva-agent.log`.
 
 ### 8. Testar pelo MQTT Explorer
 
