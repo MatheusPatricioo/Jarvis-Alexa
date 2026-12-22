@@ -13,3 +13,6 @@ jarvis-agent/avatar-exports/
 jarvis-agent/.avatar-browser/
 # The PC's Start menu apps, read by Jarvis
 jarvis-agent/installed-apps.json
+# What the owner asked Jarvis to remember, and his reminders
+jarvis-agent/memories.json
+jarvis-agent/reminders.db

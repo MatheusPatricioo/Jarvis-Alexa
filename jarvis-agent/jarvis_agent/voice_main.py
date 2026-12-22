@@ -12,6 +12,7 @@ from jarvis_agent.application.actions.open_app_context import OpenAppContextActi
 from jarvis_agent.application.actions.pilot import PilotAction
 from jarvis_agent.application.actions.project_question import ProjectQuestionAction
 from jarvis_agent.application.actions.project_task import ProjectTaskAction
+from jarvis_agent.application.actions.set_reminder import ReminderClock
 from jarvis_agent.application.avatar_hub import AvatarHub
 from jarvis_agent.application.confirmation_gate import (
     ConfirmationGate,
@@ -33,6 +34,7 @@ from jarvis_agent.application.voice_loop import VoiceLoop
 from jarvis_agent.application.voice_output import VoiceOutput
 from jarvis_agent.areas import build_areas
 from jarvis_agent.areas.avatar import avatar_area
+from jarvis_agent.areas.memory import memory_area
 from jarvis_agent.areas.reminders import reminders_area
 from jarvis_agent.areas.session import session_area
 from jarvis_agent.composition import (
@@ -57,6 +59,7 @@ from jarvis_agent.infrastructure.game_watcher import (
     game_detector,
 )
 from jarvis_agent.infrastructure.installed_apps import build_app_catalog
+from jarvis_agent.infrastructure.json_memory_store import JsonMemoryStore
 from jarvis_agent.infrastructure.json_preset_store import JsonPresetStore
 from jarvis_agent.infrastructure.json_voiceprint_store import JsonVoiceprintStore
 from jarvis_agent.infrastructure.logging_notifier import LoggingNotifier
@@ -74,6 +77,7 @@ from jarvis_agent.infrastructure.sapi_tts import SapiTextToSpeech, sapi_rate
 from jarvis_agent.infrastructure.sherpa_voice_embedder import SherpaVoiceEmbedder
 from jarvis_agent.infrastructure.sounddevice_player import SoundDevicePlayer
 from jarvis_agent.infrastructure.speech_segmenter import PRE_ROLL_MS, SpeechSegmenter
+from jarvis_agent.infrastructure.sqlite_reminders import SqliteReminders
 from jarvis_agent.infrastructure.status_file import StatusFile
 from jarvis_agent.infrastructure.subprocess_app_launcher import SubprocessAppLauncher
 from jarvis_agent.infrastructure.uia_desktop import UiaDesktop
@@ -228,6 +232,9 @@ def build_project_actions(
     return actions, projects
 
 
+MEMORY_FILE = "memories.json"
+REMINDERS_FILE = "reminders.db"
+
 # Names Whisper mangles in Portuguese ("tubo", "Spotif"); a hint, not a filter.
 WHISPER_HOTWORDS = "YouTube Spotify Google Chrome"
 
@@ -324,10 +331,15 @@ def build_voice_channel(
     )
     project_actions, project_names = build_project_actions(config, notifier)
     gate = ConfirmationGate(confirmer, confirm_policies(os.environ))
+    # Memories and reminders sit next to apps.json, on drive D and out of git.
+    data = config.apps_file.parent
+    reminders = SqliteReminders(data / REMINDERS_FILE)
+    ReminderClock(reminders, notifier.notify).start()
     areas = [
         *build_areas(os.environ, gate),
         avatar_area(AvatarRemote(server)),
-        reminders_area(notifier.notify),
+        reminders_area(reminders, gate),
+        memory_area(JsonMemoryStore(data / MEMORY_FILE), gate),
         *([session_area(quit_app)] if quit_app else []),
     ]
     # The registry is built with this action in it, so the action reaches it later.

@@ -1,12 +1,20 @@
-"""Reminders and timers: "me lembra de tirar a pizza daqui a 10 minutos", "timer de 5 minutos".
+"""Reminders and timers: "me lembra de tirar a pizza daqui a 10 minutos", "timer de 5 minutos",
+"quais são meus lembretes", "cancela o lembrete da pizza".
 
 Built by the voice channel, which knows how to speak when the time runs out.
 """
 
 import re
-from collections.abc import Callable
 
-from jarvis_agent.application.actions.set_reminder import SetReminderAction, parse_reminder
+from jarvis_agent.application.actions.set_reminder import (
+    ALL,
+    CancelReminderAction,
+    ListRemindersAction,
+    SetReminderAction,
+    parse_reminder,
+)
+from jarvis_agent.application.confirmation_gate import ConfirmationGate
+from jarvis_agent.application.ports import ReminderStore
 from jarvis_agent.areas import ActionArea
 from jarvis_agent.domain.command import Command
 from jarvis_agent.infrastructure.model_action_planner import PlannerAction
@@ -30,8 +38,25 @@ TIMER = re.compile(
     rf"(?:timer|temporizador|cronometro) (?:de|para|pra|com|em) {AMOUNT}$"
 )
 
+LIST = re.compile(
+    r"^(?:(?:quais|que) (?:sao )?(?:os )?(?:meus )?lembretes(?: eu tenho)?"
+    r"|(?:lista|listar|mostra|fala) (?:os )?(?:meus )?lembretes"
+    r"|tenho (?:algum )?lembretes?)$"
+)
+CANCEL_VERB = r"(?:cancela|cancelar|cancele|apaga|apagar|apague|remove|remover|tira|tirar)"
+CANCEL_ALL = re.compile(rf"^{CANCEL_VERB} (?:todos )?(?:os )?(?:meus )?lembretes$")
+CANCEL = re.compile(
+    rf"^{CANCEL_VERB} o lembrete (?:de |da |do |dos |das |pra |para )?(?P<what>.+)$"
+)
+
 
 def reminder_rule(phrase: str) -> Command | None:
+    if LIST.match(phrase):
+        return Command("list_reminders")
+    if CANCEL_ALL.match(phrase):
+        return Command("cancel_reminder", target=ALL)
+    if cancel := CANCEL.match(phrase):
+        return Command("cancel_reminder", target=cancel["what"])
     found = REMIND_AFTER.match(phrase) or REMIND_BEFORE.match(phrase) or TIMER.match(phrase)
     if not found:
         return None
@@ -51,9 +76,13 @@ PLANNER_ACTION = PlannerAction(
 )
 
 
-def reminders_area(notify: Callable[[str], None]) -> ActionArea:
+def reminders_area(store: ReminderStore, gate: ConfirmationGate) -> ActionArea:
     return ActionArea(
-        actions=(SetReminderAction(notify),),
+        actions=(
+            SetReminderAction(store),
+            ListRemindersAction(store),
+            CancelReminderAction(store, gate),
+        ),
         phrase_rules=(reminder_rule,),
         planner_actions=(PLANNER_ACTION,),
     )

@@ -9,6 +9,7 @@ from jarvis_agent.domain.avatar_state import AvatarState
 from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.command_outcome import CommandOutcome
 from jarvis_agent.domain.pilot import PilotStep, Screen, ScreenControl
+from jarvis_agent.domain.reminder import Reminder
 from jarvis_agent.domain.speech import SpokenAudio
 from jarvis_agent.domain.weather import Forecast
 
@@ -237,3 +238,20 @@ class ClipChannel(Protocol):
 class Confirmer(Protocol):
     def confirm(self, question: str) -> bool:
         """Asks the user; anything but a clear yes is no."""
+
+
+class ReminderStore(Protocol):
+    def add(self, due: float, what: str, message: str) -> None: ...
+    def take_due(self, now: float) -> list[str]:
+        """The messages due by `now`; each is returned once."""
+
+    def pending(self) -> list[Reminder]: ...
+    def cancel(self, ids: list[int]) -> None: ...
+
+
+class MemoryStore(Protocol):
+    """What the owner asked Jarvis to remember. Stays on this PC."""
+
+    def add(self, fact: str) -> None: ...
+    def facts(self) -> list[str]: ...
+    def replace(self, facts: list[str]) -> None: ...
