@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from jarvis_agent.domain.audio_clip import SAMPLE_RATE
+from jarvis_agent.domain.audio_clip import SAMPLE_RATE, AudioClip
 from jarvis_agent.infrastructure.speech_segmenter import SpeechSegmenter
 
 
@@ -57,3 +57,21 @@ class SpeechSegmenterTest(unittest.TestCase):
 
         self.assertEqual(1, len(clips))
         self.assertEqual(["start", "dropped", "start"], events)
+
+    def test_an_open_clip_is_checked_each_second_and_trimmed_when_cut(self) -> None:
+        checked: list[float] = []
+
+        def on_partial(clip: AudioClip) -> bool:
+            checked.append(len(clip.pcm) / 2 / SAMPLE_RATE)
+            return len(checked) == 3  # the owner is heard in the third check
+
+        segmenter = SpeechSegmenter(on_partial=on_partial)
+        stream = tone(6.0) + silence(1)  # Jarvis's voice, then the owner, with no pause
+
+        clips = list(segmenter.clips(in_chunks(stream), "pc-mic"))
+
+        self.assertGreaterEqual(len(checked), 5)  # every second, not only at the end
+        self.assertEqual(1, len(clips))
+        # The clip starts at the cut window (2 s before the third second), not at 0 s.
+        self.assertLess(len(clips[0].pcm) / 2 / SAMPLE_RATE, 6.0)
+        self.assertGreater(len(clips[0].pcm) / 2 / SAMPLE_RATE, 4.0)

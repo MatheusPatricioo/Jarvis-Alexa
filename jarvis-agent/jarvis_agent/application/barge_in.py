@@ -1,4 +1,5 @@
 import logging
+import threading
 from collections.abc import Callable
 from typing import Protocol
 
@@ -22,7 +23,8 @@ class BargeIn:
     """A clip recorded while Jarvis speaks is usually his own voice and is dropped. It is
     kept, and his speech cut off, when it says "Jarvis" or is the owner talking over him
     (mostly words he did not just say). Same rule as Open Ultron's barge-in (Apache-2.0,
-    see third_party/open-ultron)."""
+    see third_party/open-ultron). Changed: `interrupt` runs it on the clip while it is still
+    being recorded, so Jarvis stops as soon as the owner starts, not when he finishes."""
 
     def __init__(
         self,
@@ -38,9 +40,30 @@ class BargeIn:
         self._wake_words = wake_words
         self._speaker_gate = speaker_gate
 
+        # Sources whose open clip already cut Jarvis off: that clip is the owner's request.
+        self._cut: set[str] = set()
+        self._lock = threading.Lock()
+
     def keep(self, clip: AudioClip) -> bool:
-        if self._guard.keep(clip):
-            return True
+        with self._lock:
+            if clip.source in self._cut:
+                self._cut.discard(clip.source)
+                return True
+        return self._guard.keep(clip) or self._talks_over(clip)
+
+    def interrupt(self, partial: AudioClip) -> bool:
+        """Checked while a clip is still open: True cuts Jarvis off now, without waiting
+        for the owner to finish; that clip is then kept whole."""
+        with self._lock:
+            if partial.source in self._cut:
+                return False
+        if not self._guard.speaking or not self._talks_over(partial):
+            return False
+        with self._lock:
+            self._cut.add(partial.source)
+        return True
+
+    def _talks_over(self, clip: AudioClip) -> bool:
         try:
             heard = self._speech_to_text.transcribe(clip)
         except TranscriptionError:

@@ -19,6 +19,10 @@ class SpeechSegmenter:
     that clip turns out too short to keep, so the avatar can show it is listening;
     `on_level` gets the loudness of every frame inside a clip (and 0 when it ends), so the
     avatar can move with the voice and not with every noise in the room.
+    While a clip is still open, `on_partial` gets its last `partial_window_ms` every
+    `partial_every_ms`; it answers True when that is the owner talking over Jarvis (who is
+    then cut off at once), and the clip is trimmed to start there: the part before was
+    Jarvis's own voice. The clip still ends at the owner's closing silence.
     shortcut: a loudness threshold, not a VAD model; move to Silero VAD if the room is noisy.
     """
 
@@ -32,7 +36,13 @@ class SpeechSegmenter:
         on_speech_start: Callable[[], None] = lambda: None,
         on_speech_dropped: Callable[[], None] = lambda: None,
         on_level: Callable[[float], None] = lambda rms: None,
+        on_partial: Callable[[AudioClip], bool] = lambda clip: False,
+        partial_every_ms: int = 1000,
+        partial_window_ms: int = 2000,
     ) -> None:
+        self._on_partial = on_partial
+        self._partial_every = partial_every_ms // FRAME_MS
+        self._partial_window = partial_window_ms // FRAME_MS
         self._threshold = threshold
         self._silence_frames = silence_ms // FRAME_MS
         self._min_speech_frames = min_speech_ms // FRAME_MS
@@ -59,6 +69,10 @@ class SpeechSegmenter:
 
             speech.append(frame)
             self._on_level(rms)
+            if len(speech) % self._partial_every == 0:
+                window = speech[-self._partial_window :]
+                if self._on_partial(AudioClip(b"".join(window), source)):
+                    speech = window
             loud_frames += loud
             quiet_run = 0 if loud else quiet_run + 1
             if quiet_run >= self._silence_frames or len(speech) >= self._max_frames:

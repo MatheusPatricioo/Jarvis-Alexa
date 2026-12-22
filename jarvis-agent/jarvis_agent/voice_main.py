@@ -108,10 +108,14 @@ def voice_level(rms: float) -> float:
 
 
 def build_audio_streams(
-    config: VoiceConfig, avatar: AvatarHub, guard: EchoGuard
+    config: VoiceConfig,
+    avatar: AvatarHub,
+    guard: EchoGuard,
+    interrupt: Callable[[AudioClip], bool] = lambda clip: False,
 ) -> list[ClipStream]:
     """The phone (if paired) and every PC microphone, each named for the logs. While Jarvis
-    speaks the mics hear him, so they do not move the orb then (his voice does)."""
+    speaks the mics hear him, so they do not move the orb then (his voice does); `interrupt`
+    sees the speech still being recorded, to cut him off when the owner talks over him."""
 
     def listening() -> None:
         if not guard.speaking:
@@ -131,6 +135,7 @@ def build_audio_streams(
             on_speech_start=listening,
             on_speech_dropped=dropped,
             on_level=heard_level,
+            on_partial=interrupt,
         )
 
     streams: list[ClipStream] = []
@@ -352,14 +357,19 @@ def build_voice_channel(
             says_jarvis,
         )
     keep_spoken = guard.keep
+    interrupt_spoken: Callable[[AudioClip], bool] = lambda clip: False
     if isinstance(notifier, VoiceOutput):
-        keep_spoken = BargeIn(guard, light, notifier, says_jarvis, speaker_gate).keep
+        barge_in = BargeIn(guard, light, notifier, says_jarvis, speaker_gate)
+        keep_spoken, interrupt_spoken = barge_in.keep, barge_in.interrupt
     muted = muted or threading.Event()
 
     def keep(clip: AudioClip) -> bool:
         return not muted.is_set() and keep_spoken(clip)
 
-    clips = merge_audio_sources(build_audio_streams(config, avatar, guard), keep)
+    def interrupt(clip: AudioClip) -> bool:
+        return not muted.is_set() and interrupt_spoken(clip)
+
+    clips = merge_audio_sources(build_audio_streams(config, avatar, guard, interrupt), keep)
     confirmer = VoiceConfirmer(
         clips, transcriber, notifier, speaker_gate, confirm_timeout_s(os.environ)
     )

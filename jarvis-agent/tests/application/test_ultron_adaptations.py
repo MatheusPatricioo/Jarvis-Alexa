@@ -82,6 +82,26 @@ class BargeInTest(unittest.TestCase):
         self.assertTrue(BargeIn(self.guard, heard, self.voice, says_jarvis).keep(CLIP))
         self.assertEqual(0, heard.calls)
 
+    def test_talking_over_him_stops_him_mid_phrase_and_keeps_that_phrase(self) -> None:
+        barge_in = self.barge_in("espera abre o spotify")
+
+        self.assertTrue(barge_in.interrupt(CLIP))
+        self.assertTrue(self.voice.stopped)
+        self.assertFalse(barge_in.interrupt(CLIP))  # once per phrase: the clip is not cut again
+        self.assertTrue(barge_in.keep(CLIP))  # the whole phrase is answered, though it overlaps him
+
+    def test_his_own_voice_does_not_interrupt(self) -> None:
+        self.assertFalse(self.barge_in("agora são dez horas").interrupt(CLIP))
+        self.assertFalse(self.voice.stopped)
+
+    def test_nothing_to_interrupt_while_silent(self) -> None:
+        self.guard.stop()
+        self.now = 60.0
+        heard = Heard("espera abre o spotify")
+
+        self.assertFalse(BargeIn(self.guard, heard, self.voice, says_jarvis).interrupt(CLIP))
+        self.assertEqual(0, heard.calls)
+
 
 class WakeGateTest(unittest.TestCase):
     def test_the_big_model_runs_only_for_jarvis(self) -> None:
