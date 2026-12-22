@@ -1,4 +1,5 @@
 import unittest
+import urllib.request
 from collections.abc import Sequence
 
 from jarvis_agent.areas.spotify import (
@@ -14,6 +15,7 @@ from jarvis_agent.areas.spotify import (
 from jarvis_agent.domain.command import Command
 from jarvis_agent.infrastructure.bing_search import BingSearch
 from jarvis_agent.infrastructure.duckduckgo_search import DuckDuckGoSearch
+from jarvis_agent.infrastructure.spotify_catalog import SpotifyCatalog
 from jarvis_agent.infrastructure.windows_focus import FocusFirstAppLauncher, _same_program
 
 
@@ -108,7 +110,7 @@ class FindTrackTest(unittest.TestCase):
         track = find_track("nightmare do avenged sevenfold", links)
 
         self.assertEqual(Track("0CrPaz2NxNJBa12tnJ0Tia", "Nightmare", "Avenged Sevenfold"), track)
-        self.assertEqual(["site:open.spotify.com/track nightmare avenged sevenfold"], searched)
+        self.assertEqual(["nightmare avenged sevenfold"], searched)
 
     def test_a_de_inside_the_song_name_still_finds_it(self) -> None:
         ipanema = ("https://open.spotify.com/track/3333333333333333333333", "Garota de Ipanema - song by Tom Jobim | Spotify")
@@ -183,6 +185,39 @@ class SearchPagesTest(unittest.TestCase):
 
         self.assertEqual([], BingSearch(fetch=broken).links("q"))
         self.assertEqual([], DuckDuckGoSearch(fetch=broken).links("q"))
+
+
+class Keys:
+    def __init__(self, **values: str) -> None:
+        self.values = values
+
+    def get(self, name: str) -> str | None:
+        return self.values.get(name)
+
+
+class SpotifyCatalogTest(unittest.TestCase):
+    def test_tracks_come_back_like_web_results_with_one_token(self) -> None:
+        sent: list[str] = []
+
+        def request(req: urllib.request.Request) -> object:
+            sent.append(req.full_url)
+            if req.full_url.startswith("https://accounts.spotify.com"):
+                return {"access_token": "t", "expires_in": 3600}
+            item = {"id": "0CrPaz2NxNJBa12tnJ0Tia", "name": "Nightmare", "artists": [{"name": "Avenged Sevenfold"}]}
+            return {"tracks": {"items": [item]}}
+
+        keys = Keys(SPOTIFY_CLIENT_ID="id", SPOTIFY_CLIENT_SECRET="secret")  # noqa: S106 - a fake key
+        catalog = SpotifyCatalog(keys, request)  # type: ignore[arg-type]
+
+        self.assertEqual([(NIGHTMARE, "Nightmare - song by Avenged Sevenfold")], catalog.links("nightmare"))
+        catalog.links("numb")
+        self.assertEqual(1, sum(url.startswith("https://accounts") for url in sent))
+
+    def test_without_keys_nothing_is_sent(self) -> None:
+        def request(req: urllib.request.Request) -> object:
+            raise AssertionError("nothing may be sent without keys")
+
+        self.assertEqual([], SpotifyCatalog(Keys(), request).links("x"))  # type: ignore[arg-type]
 
 
 class FocusFirstTest(unittest.TestCase):

@@ -1,7 +1,8 @@
 """Spotify: "abre o Spotify e toca Nightmare do Avenged Sevenfold", "toca Nightwish no
 Spotify".
 
-A named song plays itself: a free web search finds its own Spotify page (the song and the
+A named song plays itself: Spotify's own search (with the free app keys from
+Chave-spotify.cmd), or else a free web search, finds its own Spotify page (the song and the
 artist must match what was asked, never just the first result), the app opens on it, and
 Spotify's window title ("Artist - Song") says whether it is playing. Without a match the
 app opens on its search. Only without the app does the web player open. A Spotify web link
@@ -22,9 +23,11 @@ from jarvis_agent.domain.command import Command
 from jarvis_agent.domain.errors import UrlOpenError
 from jarvis_agent.domain.phrase import normalize_phrase
 from jarvis_agent.infrastructure.bing_search import BingSearch
+from jarvis_agent.infrastructure.cloud_model import CloudKeys
 from jarvis_agent.infrastructure.duckduckgo_search import DuckDuckGoSearch
 from jarvis_agent.infrastructure.installed_apps import build_app_catalog
 from jarvis_agent.infrastructure.model_action_planner import PlannerAction
+from jarvis_agent.infrastructure.spotify_catalog import SpotifyCatalog
 from jarvis_agent.infrastructure.webbrowser_url_opener import AppUriOpener, WebbrowserUrlOpener
 from jarvis_agent.infrastructure.windows_focus import window_title
 
@@ -59,6 +62,11 @@ def _words(text: str) -> list[str]:
     return normalize_phrase(text).split()
 
 
+def track_pages(search: Links) -> Links:
+    """A web search kept to Spotify's song pages."""
+    return lambda query: search(f"site:open.spotify.com/track {query}")
+
+
 def first_found(*searches: Links) -> Links:
     """Asks each search in turn until one answers (DuckDuckGo blocks after many queries)."""
     return lambda query: next((found for search in searches if (found := search(query))), [])
@@ -70,7 +78,7 @@ def find_track(query: str, links: Links) -> Track | None:
     asks = [(found["song"], found["artist"]) for found in [SONG_BY.match(query)] if found]
     asks.append((query, ""))
     for song, artist in asks:
-        for address, title in links(f"site:open.spotify.com/track {song} {artist}".strip()):
+        for address, title in links(f"{song} {artist}".strip()):
             track = TRACK_ADDRESS.match(address)
             named = TRACK_TITLE.match(TITLE_END.sub("", title))
             if not (track and named):
@@ -192,12 +200,21 @@ def spotify_area(
     )
 
 
+def keys_file(environment: Mapping[str, str]) -> Path:
+    """The same keys file on D as the free cloud keys (Chave-spotify.cmd writes it)."""
+    return Path(environment.get("CLOUD_KEYS_FILE") or Path(environment["APPS_FILE"]).with_name("cloud-keys.json"))
+
+
 def build_spotify_area(environment: Mapping[str, str]) -> ActionArea:
     catalog = build_app_catalog(Path(environment["APPS_FILE"]))
     return spotify_area(
         spotify_installed(catalog.app_names),
         AppUriOpener(APP_SCHEMES),
         WebbrowserUrlOpener(),
-        first_found(DuckDuckGoSearch().links, BingSearch().links),
+        first_found(
+            SpotifyCatalog(CloudKeys(keys_file(environment))).links,
+            track_pages(DuckDuckGoSearch().links),
+            track_pages(BingSearch().links),
+        ),
         lambda: window_title("spotify.exe"),
     )

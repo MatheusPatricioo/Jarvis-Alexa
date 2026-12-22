@@ -194,6 +194,13 @@ só `ask` ou `deny`.
   curta, feita para ser falada. Nunca diz que fez algo no PC sem ter uma ação para isso.
 - Mídia: "pausa a música", "continua", "próxima música", "música anterior" (teclas de mídia
   do Windows, valem para Spotify, YouTube etc.).
+- Spotify: "abre o Spotify e toca Nightmare do Avenged Sevenfold" abre o app nessa música
+  exata (nome e artista têm que bater, nunca o primeiro resultado qualquer) e confere pelo
+  título da janela se começou. A música é procurada no catálogo do próprio Spotify quando as
+  chaves grátis estão salvas (crie um app em developer.spotify.com, dê dois cliques em
+  `Chave-spotify.cmd` e cole Client ID e Client secret: ficam só em `cloud-keys.json` no D);
+  sem elas, numa busca na web (DuckDuckGo, depois Bing), que às vezes bloqueia ou não acha.
+  Sem a música exata, o app abre na busca.
 - Lembrete e timer: "me lembra de tirar a pizza daqui a 10 minutos", "timer de 5 minutos"
   (até 24 h). Ficam em `reminders.db` (SQLite) na pasta de dados no D e sobrevivem a fechar o
   Jarvis. "Quais são meus lembretes?" lista; "cancela o lembrete da pizza" e "cancela todos
