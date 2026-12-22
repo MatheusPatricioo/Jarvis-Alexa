@@ -20,6 +20,7 @@ from jarvis_agent.areas import ActionArea
 from jarvis_agent.areas.spotify import APP_SCHEMES, AppFirstUrlOpener, spotify_installed
 from jarvis_agent.domain.action import Action
 from jarvis_agent.infrastructure.claude_code_model import ClaudeCodeModel
+from jarvis_agent.infrastructure.cloud_model import CloudKeys, CloudModel
 from jarvis_agent.infrastructure.config import AiSettings
 from jarvis_agent.infrastructure.directory_project_workspace import DirectoryProjectWorkspace
 from jarvis_agent.infrastructure.duckduckgo_search import DuckDuckGoSearch
@@ -81,7 +82,8 @@ def start_local_model(ai: AiSettings) -> None:
 
 
 def build_model_router(ai: AiSettings) -> ModelRouter:
-    """Local model on the GPU and Claude Code, in the orders set in .env."""
+    """Free cloud, local models on the GPU and Claude Code, in the orders set in .env.
+    A model that is not set up (no cloud key file, no fast model) is left out."""
     models: dict[str, TextModel] = {
         # A local model slower than this (a busy GPU: 77 s in a demo with CS2 open) hands the
         # request to Claude instead of leaving the owner waiting.
@@ -90,7 +92,18 @@ def build_model_router(ai: AiSettings) -> ModelRouter:
             ai.claude_code_executable, ai.claude_code_model, timeout_s=CLAUDE_TIMEOUT_S, web=True
         ),
     }
-    return ModelRouter(models, ai.simple_order, ai.complex_order, ai.complexity)
+    if ai.cloud_keys_file is not None:
+        keys = CloudKeys(ai.cloud_keys_file)
+        models["cloud"] = CloudModel(ai.cloud_provider, keys, ai.cloud_model)
+    if ai.local_fast_model:
+        models["local_fast"] = OllamaModel(
+            ai.ollama_url, ai.local_fast_model, timeout_s=LOCAL_TIMEOUT_S
+        )
+
+    def known(order: tuple[str, ...]) -> list[str]:
+        return [name for name in order if name in models]
+
+    return ModelRouter(models, known(ai.simple_order), known(ai.complex_order), ai.complexity)
 
 
 def build_routine_actions(

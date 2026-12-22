@@ -42,11 +42,11 @@ class LoadConfigTest(unittest.TestCase):
         self.assertEqual("jarvis/pc/commands", config.commands_topic)
         self.assertEqual("jarvis/pc/events", config.events_topic)
 
-    def test_routes_local_model_first_and_claude_code_for_complex_by_default(self) -> None:
+    def test_routes_free_models_first_and_claude_code_for_complex_by_default(self) -> None:
         ai = load_config(self.environment).ai
 
-        self.assertEqual(("local", "claude_code"), ai.simple_order)
-        self.assertEqual(("claude_code", "local"), ai.complex_order)
+        self.assertEqual(("cloud", "local_fast", "local", "claude_code"), ai.simple_order)
+        self.assertEqual(("claude_code", "cloud", "local"), ai.complex_order)
         self.assertEqual("qwen3:8b", ai.local_model)
         self.assertEqual("http://127.0.0.1:11434", ai.ollama_url)
         self.assertIsNone(ai.ollama_executable)

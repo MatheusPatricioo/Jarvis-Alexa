@@ -27,8 +27,11 @@ class FasterWhisperTranscriber:
         model_directory: Path,
         language: str = "pt",
         hotwords: str | None = None,
+        on_cpu: bool = False,
     ) -> None:
+        """`on_cpu`: a small model for the wake check, leaving the GPU to games."""
         self._model_size = model_size
+        self._on_cpu = on_cpu
         # The wake word is not Portuguese: without a hint Whisper writes "Já revisa", "Javis".
         self._hotwords = hotwords
         self._model_directory = model_directory
@@ -45,6 +48,8 @@ class FasterWhisperTranscriber:
                 beam_size=5,
                 condition_on_previous_text=False,
                 hotwords=self._hotwords,
+                # Silence and noise cut out before decoding: fewer invented words.
+                vad_filter=not self._on_cpu,
             )
             return " ".join(segment.text.strip() for segment in segments).strip()
         except Exception as error:
@@ -68,6 +73,14 @@ class FasterWhisperTranscriber:
 
         _add_nvidia_dll_directories()
         root = str(self._model_directory)
+        if self._on_cpu:
+            return WhisperModel(
+                self._model_size,
+                device="cpu",
+                compute_type="int8",
+                cpu_threads=2,
+                download_root=root,
+            )
         try:
             model = WhisperModel(
                 self._model_size, device="cuda", compute_type="float16", download_root=root

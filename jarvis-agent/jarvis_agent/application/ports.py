@@ -187,6 +187,9 @@ class AudioPlayer(Protocol):
         SpeechError when there is no output device."""
         ...
 
+    def stop(self) -> None:
+        """Ends the audio playing now (play returns at once); nothing when none plays."""
+
 
 class ScreenReader(Protocol):
     def read(self) -> Screen:

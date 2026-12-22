@@ -7,6 +7,7 @@ from jarvis_agent.application.speaker_gate import SpeakerGate
 from jarvis_agent.domain.audio_clip import AudioClip
 from jarvis_agent.domain.avatar_state import AvatarState
 from jarvis_agent.domain.errors import TranscriptionError
+from jarvis_agent.domain.heard_text import is_hallucination
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +48,7 @@ class VoiceLoop:
             logger.warning("could not transcribe a clip from %s", clip.source, exc_info=True)
             return
         logger.info("heard on %s: %r", clip.source, text)
-        if not text.strip():
+        if not text.strip() or is_hallucination(text):
             return
         gate = self._speaker_gate
         self._process_utterance.execute(

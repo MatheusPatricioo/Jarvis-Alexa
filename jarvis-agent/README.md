@@ -56,8 +56,20 @@ uma IA, que só escolhe uma ação da allowlist: `open_app`, `open_url` (só `ht
   `OLLAMA_DATA_DIRECTORY` no `.env`, o Jarvis liga o Ollama sozinho se ele não estiver no ar.
 - **Claude Code:** o `claude -p` já logado no PC (plano do Matheus), sem ferramentas: só
   responde texto, quem executa é o Jarvis.
-- **Ordem configurável:** `AI_SIMPLE_ORDER=local,claude_code` e
-  `AI_COMPLEX_ORDER=claude_code,local`. Se um modelo falha (fora do ar, timeout) ou dá
+- **Sempre aquecido:** o modelo local fica carregado na placa e é aquecido ao ligar. Quando
+  um jogo abre (`GAME_PROCESSES`, padrão `cs2.exe`, ou o Windows em tela cheia de jogo), o
+  Jarvis tira o modelo da placa; quando o jogo fecha, carrega e aquece de novo.
+- **Nuvem grátis (desligada até ter chave):** Gemini ou OpenRouter. Para ligar, crie a conta
+  no site do provedor, dê dois cliques em `Chave-nuvem.cmd` e cole a chave na janela: ela
+  fica só em `cloud-keys.json` na pasta de dados no D (fora do git). Sem chave, a nuvem é
+  pulada. Texto com segredo é escondido antes de sair, e o modo piloto nunca usa a nuvem.
+  `CLOUD_PROVIDER` (`gemini` ou `openrouter`) e `CLOUD_MODEL` trocam provedor e modelo.
+- **Modelo local menor (opcional):** `LOCAL_FAST_MODEL` (por exemplo `qwen3:4b`, baixado no
+  Ollama do D) entra antes do modelo grande no papo simples.
+- **Busca grátis:** pergunta de agora (cotação, placar, notícia, "hoje") busca no
+  DuckDuckGo antes de responder; pergunta pessoal nunca vai para a busca.
+- **Ordem configurável:** padrão `AI_SIMPLE_ORDER=cloud,local_fast,local,claude_code` e
+  `AI_COMPLEX_ORDER=claude_code,cloud,local` (modelo sem configuração é pulado). Se um modelo falha (fora do ar, timeout) ou dá
   resposta que não serve, o próximo da lista responde (`ModelRouter`).
 - **O que é "complexo":** basta um destes: a tarefa está em `AI_COMPLEX_TASKS` (`free_text`,
   `pilot`), a frase tem `AI_COMPLEX_MIN_WORDS` palavras ou mais (padrão 20, um ponto de
@@ -154,6 +166,9 @@ para o Whisper):
   (resposta longa: a voz lê as frases inteiras até esse tamanho, a tela mostra tudo).
 - Ele não se ouve: enquanto fala, o que os microfones captam é descartado, e mais
   `TTS_ECHO_TAIL_MS` depois (eco da sala). Um "sim" dito depois da pergunta vale.
+- Fala frase por frase: a próxima frase é preparada enquanto a atual toca. Dizer "Jarvis", ou
+  uma frase sua de três palavras ou mais que não seja eco dele, interrompe a fala (só na voz
+  do dono).
 - A bolinha pulsa com a própria voz dele enquanto fala.
 - Voz melhor com o [VoiceStudio](https://github.com/debpalash/VoiceStudio) (app local, na
   GPU): `TTS_ENGINE=voicestudio`. O Jarvis só chama a API local dele
@@ -180,7 +195,17 @@ só `ask` ou `deny`.
 - Mídia: "pausa a música", "continua", "próxima música", "música anterior" (teclas de mídia
   do Windows, valem para Spotify, YouTube etc.).
 - Lembrete e timer: "me lembra de tirar a pizza daqui a 10 minutos", "timer de 5 minutos"
-  (até 24 h). Fica na memória: fechar o Jarvis cancela os lembretes pendentes.
+  (até 24 h). Ficam em `reminders.db` (SQLite) na pasta de dados no D e sobrevivem a fechar o
+  Jarvis. "Quais são meus lembretes?" lista; "cancela o lembrete da pizza" e "cancela todos
+  os lembretes" perguntam "confirma?" antes.
+- Memória: "lembra que a senha do wifi fica na gaveta", "o que você lembra sobre wifi?",
+  "esquece o wifi" (pergunta antes). Fica em `memories.json` na pasta de dados no D.
+- Ouvido leve: um Whisper pequeno (`WAKE_WHISPER_MODEL`, padrão `tiny`) no processador só
+  confere se a frase chama o Jarvis; o Whisper grande da placa só roda depois disso, ou
+  durante uma conversa já aberta. `WAKE_GATE=off` volta ao jeito antigo. Frases que o
+  Whisper inventa no silêncio ("obrigado por assistir", "legendas por...") são ignoradas.
+- Bandeja: a bolinha do ícone muda de cor com o estado, e "Microfone mudo" no menu faz ele
+  parar de ouvir até desmarcar.
 
 ## Avatar na tela
 
@@ -207,6 +232,14 @@ navegador e troca de estado a cada 3 s:
 .venv\Scripts\python.exe -m jarvis_agent.avatar_preview            # pasta avatar/
 .venv\Scripts\python.exe -m jarvis_agent.avatar_preview D:\meu-avatar
 ```
+
+Família "Poeira" (no Avatar Studio): o orbe de poeira do Open Ultron (WebGL2, cerca de
+100 mil grãos e uma rede de sinapses), pintado com a cor principal do preset e desenhado só no
+quadrado do orbe. Parado e em silêncio, todos os orbes caem para 15 quadros por segundo.
+Se o computador não roda o orbe de poeira, o orbe clássico aparece no lugar.
+
+Modo jogo: com um jogo aberto, a página troca qualquer orbe por uma esfera leve em Canvas 2D
+(sem WebGL), a 15 quadros por segundo, e volta sozinha quando o jogo fecha.
 
 No código, o avatar é a porta `AvatarDisplay`. O pipeline de voz só diz o estado; quem
 desenha é o adaptador (`HeldAvatarState` + `AvatarServer`). A ideia do avatar com estados

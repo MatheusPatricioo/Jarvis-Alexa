@@ -86,6 +86,10 @@ class AvatarHub:
                 self._hold_until = 0.0
                 self._set(state=AvatarState.LOCKED if locked else AvatarState.IDLE)
 
+    def set_game_mode(self, gaming: bool) -> None:
+        with self._changed:
+            self._set(game_mode=gaming)
+
     def set_form(self, level: int) -> None:
         """A form asked for by voice, 1 to 4; 0 hands the choice back to the preset."""
         with self._changed:

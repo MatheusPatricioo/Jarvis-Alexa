@@ -23,6 +23,8 @@ class AvatarFrame:
     form_level: int = 0
     """The form asked for by voice (1 compact orb .. 4 full presence); 0 lets the preset
     decide. Presentation only: no form grants any action."""
+    game_mode: bool = False
+    """A game is running: the page swaps WebGL for a light Canvas 2D sphere."""
 
     def to_json(self) -> dict[str, object]:
         return {"type": "frame", **asdict(self), "state": self.state.value}

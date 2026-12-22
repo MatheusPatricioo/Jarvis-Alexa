@@ -48,6 +48,18 @@ FOLLOW_UP_S = 60.0
 JARVIS_SPELLINGS = frozenset(
     {"javis", "jarvas", "jarves", "jervis", "jarbis", "jarbas", "garvis", "arvores", "arvore"}
 )
+# Starts of misspellings not seen yet ("jarvi", "jervas"): enough for the light wake check.
+JARVIS_STARTS = ("jarv", "jarb", "jerv", "garv", "javi")
+
+
+def says_jarvis(phrase: str) -> bool:
+    """Whether a normalized phrase has "Jarvis" in it, however Whisper spelled it."""
+    return any(
+        word == "jarvis" or word in JARVIS_SPELLINGS or word.startswith(JARVIS_STARTS)
+        for word in phrase.split()
+    )
+
+
 # After an answer, the next phrase within ManualActivation's window needs no "Jarvis":
 # "qual a previsão do tempo?" ... "e para amanhã?".
 YOUTUBE = "youtube.com"
@@ -91,6 +103,13 @@ class ProcessUtteranceUseCase:
         self._listeners = listeners
         self._avatar = avatar
         self._manual_activation = manual_activation or ManualActivation()
+
+    def takes_phrases_without_wake_word(self) -> bool:
+        """Right after the hotkey or an answer, or while a correction may still come, a
+        phrase needs no "Jarvis": the light wake check must let it through."""
+        last = self._last
+        recent = last is not None and self._clock() - last.at <= FOLLOW_UP_S
+        return self._manual_activation.is_armed or recent
 
     def execute(
         self, text: str, source: str, is_owner: Callable[[], bool] | None = None

@@ -1,3 +1,4 @@
+import threading
 from collections.abc import Callable
 
 import numpy as np
@@ -22,6 +23,10 @@ class SoundDevicePlayer:
     def __init__(self, volume: float = 1.0, device: str | int | None = None) -> None:
         self._volume = volume
         self._device = device
+        self._stopped = threading.Event()
+
+    def stop(self) -> None:
+        self._stopped.set()
 
     def play(self, audio: SpokenAudio, on_level: Callable[[float], None]) -> None:
         import sounddevice as sd
@@ -30,11 +35,15 @@ class SoundDevicePlayer:
         if self._volume != 1.0:
             samples = np.clip(samples * self._volume, -32768, 32767).astype("<i2")
         block = max(int(audio.sample_rate * BLOCK_S), 1)
+        self._stopped.clear()
         try:
             with sd.OutputStream(
                 samplerate=audio.sample_rate, channels=1, dtype="int16", device=self._device
             ) as stream:
                 for start in range(0, len(samples), block):
+                    if self._stopped.is_set():
+                        stream.abort()
+                        return
                     chunk = samples[start : start + block]
                     on_level(block_level(chunk))
                     stream.write(np.ascontiguousarray(chunk))

@@ -74,15 +74,17 @@ def main() -> None:
         window.close_all()
         channel.avatar_server.close()
 
+    muted = threading.Event()
     tray = TrayIcon(
         config.avatar_directory / "icon.png",
         on_open=lambda: window.show(),
         on_quit=quit_jarvis,
         on_hide=lambda: window.hide(),
         on_studio=lambda: window.open_studio(),
+        muted=muted,
     )
     try:
-        channel = build_voice_channel(config, notifier=tray, quit_app=tray.quit)
+        channel = build_voice_channel(config, notifier=tray, quit_app=tray.quit, muted=muted)
     except ConfigError as error:
         show_error(f"Jarvis não abriu: {error}.")
         raise SystemExit(1) from error
@@ -104,6 +106,14 @@ def main() -> None:
             logger.exception("the voice channel stopped")
 
     threading.Thread(target=listen, daemon=True, name="jarvis-voice").start()
+
+    def color_tray() -> None:
+        version = -1
+        while True:
+            version, frame = server.hub.wait_change(version, timeout_s=2.0)
+            tray.show_state(str(frame.state))
+
+    threading.Thread(target=color_tray, daemon=True, name="jarvis-tray-color").start()
 
     threading.Thread(target=window.show, daemon=True, name="jarvis-avatar-window").start()
     # The listening thread is a daemon: leaving the tray ends the whole app.

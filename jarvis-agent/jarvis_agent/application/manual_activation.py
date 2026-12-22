@@ -34,6 +34,12 @@ class ManualActivation:
             return True
 
     @property
+    def is_armed(self) -> bool:
+        """Whether a phrase now needs no wake word; unlike consume, changes nothing."""
+        with self._lock:
+            return self._armed_at is not None and not self._expired(self._armed_at)
+
+    @property
     def window_s(self) -> float:
         return self._window_s
 

@@ -9,7 +9,7 @@ class ConfigError(ValueError):
     pass
 
 
-MODEL_NAMES = ("local", "claude_code")
+MODEL_NAMES = ("cloud", "local_fast", "local", "claude_code")
 
 
 @dataclass(frozen=True)
@@ -26,6 +26,13 @@ class AiSettings:
     simple_order: tuple[str, ...]
     complex_order: tuple[str, ...]
     complexity: ComplexityRule
+    cloud_provider: str = "gemini"
+    cloud_model: str | None = None
+    """None: the provider's free default."""
+    cloud_keys_file: Path | None = None
+    """No file, or no key in it: the cloud is skipped."""
+    local_fast_model: str | None = None
+    """A smaller local model for short chat; None leaves it out."""
 
 
 @dataclass(frozen=True)
@@ -43,11 +50,14 @@ class AgentConfig:
     ai: AiSettings
 
 
+CLOUD_PROVIDERS = ("gemini", "openrouter")
+CLOUD_KEYS_FILE = "cloud-keys.json"
 DEFAULT_PROJECTS_ROOT = "D:/dev/jarvis-projects"
 DEFAULT_LOCAL_MODEL = "qwen3:8b"
-# Local GPU first; Claude Code (the owner's subscription) first only for complex requests.
-DEFAULT_SIMPLE_ORDER = "local,claude_code"
-DEFAULT_COMPLEX_ORDER = "claude_code,local"
+# Free cloud first (skipped until a key is pasted), the local GPU as backup, Claude Code
+# (the owner's subscription) first only for complex requests.
+DEFAULT_SIMPLE_ORDER = "cloud,local_fast,local,claude_code"
+DEFAULT_COMPLEX_ORDER = "claude_code,cloud,local"
 # Starting point, not a measured value: tune it in .env after a few days of use.
 DEFAULT_COMPLEX_MIN_WORDS = "20"
 # Facts and math go to the stronger model first: the local 8B model invents facts.
@@ -82,6 +92,14 @@ def load_ai_settings(environment: Mapping[str, str]) -> AiSettings:
     min_words = environment.get("AI_COMPLEX_MIN_WORDS") or DEFAULT_COMPLEX_MIN_WORDS
     if not min_words.isdigit():
         raise ConfigError("AI_COMPLEX_MIN_WORDS must be a whole number (0 turns it off)")
+    provider = (environment.get("CLOUD_PROVIDER") or "gemini").strip().lower()
+    if provider not in CLOUD_PROVIDERS:
+        raise ConfigError(f"CLOUD_PROVIDER takes {' or '.join(CLOUD_PROVIDERS)}")
+    keys_file = environment.get("CLOUD_KEYS_FILE") or (
+        str(Path(environment["APPS_FILE"]).with_name(CLOUD_KEYS_FILE))
+        if environment.get("APPS_FILE")
+        else ""
+    )
     ollama_executable = environment.get("OLLAMA_EXECUTABLE")
     ollama_data = environment.get("OLLAMA_DATA_DIRECTORY")
     return AiSettings(
@@ -98,6 +116,10 @@ def load_ai_settings(environment: Mapping[str, str]) -> AiSettings:
             min_words=int(min_words),
             keywords=_names(environment.get("AI_COMPLEX_KEYWORDS", DEFAULT_COMPLEX_KEYWORDS)),
         ),
+        cloud_provider=provider,
+        cloud_model=environment.get("CLOUD_MODEL") or None,
+        cloud_keys_file=Path(keys_file) if keys_file else None,
+        local_fast_model=environment.get("LOCAL_FAST_MODEL") or None,
     )
 
 

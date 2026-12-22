@@ -17,6 +17,11 @@ PERSONAL = re.compile(
 )
 
 
+def is_personal(text: str) -> bool:
+    """Talks about the owner or his PC: such text never leaves this PC."""
+    return bool(PERSONAL.search(normalize_phrase(text)))
+
+
 def is_live_question(phrase: str) -> bool:
     text = normalize_phrase(phrase)
     return len(text.split()) >= 2 and bool(LIVE.search(text)) and not PERSONAL.search(text)

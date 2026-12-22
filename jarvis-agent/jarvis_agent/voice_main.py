@@ -3,7 +3,7 @@ import os
 import sys
 import threading
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from dotenv import load_dotenv
 
@@ -14,6 +14,7 @@ from jarvis_agent.application.actions.project_question import ProjectQuestionAct
 from jarvis_agent.application.actions.project_task import ProjectTaskAction
 from jarvis_agent.application.actions.set_reminder import ReminderClock
 from jarvis_agent.application.avatar_hub import AvatarHub
+from jarvis_agent.application.barge_in import BargeIn
 from jarvis_agent.application.confirmation_gate import (
     ConfirmationGate,
     Policy,
@@ -25,8 +26,8 @@ from jarvis_agent.application.echo_guard import EchoGuard
 from jarvis_agent.application.fallback_speech import FallbackSpeech
 from jarvis_agent.application.manual_activation import ManualActivation
 from jarvis_agent.application.notifying_outcome_listener import NotifyingOutcomeListener
-from jarvis_agent.application.ports import Notifier, TextToSpeech
-from jarvis_agent.application.process_utterance import ProcessUtteranceUseCase
+from jarvis_agent.application.ports import Notifier, SpeechToText, TextToSpeech
+from jarvis_agent.application.process_utterance import ProcessUtteranceUseCase, says_jarvis
 from jarvis_agent.application.speaker_gate import SpeakerGate
 from jarvis_agent.application.spoken_done_listener import SpokenDoneListener
 from jarvis_agent.application.voice_confirmer import VoiceConfirmer
@@ -44,6 +45,7 @@ from jarvis_agent.composition import (
     start_local_model,
 )
 from jarvis_agent.domain.action import Action
+from jarvis_agent.domain.audio_clip import AudioClip
 from jarvis_agent.domain.avatar_state import AvatarState
 from jarvis_agent.domain.errors import SpeechError
 from jarvis_agent.infrastructure.avatar_remote import AvatarRemote
@@ -89,6 +91,7 @@ from jarvis_agent.infrastructure.voice_config import (
     load_voice_config,
 )
 from jarvis_agent.infrastructure.voicestudio_tts import VoiceStudioTextToSpeech
+from jarvis_agent.infrastructure.wake_gated_transcriber import WakeGatedTranscriber
 from jarvis_agent.infrastructure.windows_hotkey import GlobalHotkey
 from jarvis_agent.infrastructure.windows_monitors import list_monitors
 from jarvis_agent.infrastructure.windows_session import watch_session_lock
@@ -145,17 +148,19 @@ def build_audio_streams(
     return streams
 
 
-def watch_games(ai: AiSettings, planner_system: str) -> None:
+def watch_games(ai: AiSettings, planner_system: str, avatar: AvatarHub) -> None:
     """The local model stays loaded and warm, except while a game runs: then it lets the
     GPU go and Claude answers until the game closes (idea from Open Ultron, Apache-2.0)."""
     local = OllamaModel(ai.ollama_url, ai.local_model)
 
     def game_opened() -> None:
         GPU_RELEASED.set()
+        avatar.set_game_mode(True)
         local.unload()
 
     def game_closed() -> None:
         GPU_RELEASED.clear()
+        avatar.set_game_mode(False)
         local.warm(planner_system)
 
     games = os.environ.get("GAME_PROCESSES", "")
@@ -170,7 +175,8 @@ def build_pilot_actions(config: VoiceConfig) -> list[Action]:
     if sys.platform != "win32":
         return []
     desktop = UiaDesktop()
-    planner = ModelPilotPlanner(build_model_router(config.ai))
+    # The screen's text never goes to the free cloud: Pilot uses the local model and Claude.
+    planner = ModelPilotPlanner(build_model_router(replace(config.ai, cloud_keys_file=None)))
     return [PilotAction(desktop, desktop, planner, UserStopSwitch(), MessageBoxConfirmer())]
 
 
@@ -283,6 +289,8 @@ class VoiceChannel:
     voice_loop: VoiceLoop
     avatar_server: AvatarServer
     hotkey: GlobalHotkey | None
+    muted: threading.Event
+    """Set: every clip is dropped (the tray's "Microfone mudo")."""
 
     def start_background(self) -> None:
         """The avatar page, the lock watcher and the activation hotkey; none blocks."""
@@ -300,6 +308,7 @@ def build_voice_channel(
     config: VoiceConfig,
     notifier: Notifier | None = None,
     quit_app: Callable[[], None] | None = None,
+    muted: threading.Event | None = None,
 ) -> VoiceChannel:
     """Phone and PC mics -> Whisper -> actions, with the avatar page showing each step and
     the hotkey as a stand-in for the wake word. Nothing runs until it is started.
@@ -324,8 +333,33 @@ def build_voice_channel(
         hotwords=f"{config.wake_word.title()} {WHISPER_HOTWORDS}",
     )
     threading.Thread(target=transcriber.warm_up, daemon=True, name="whisper-load").start()
-    clips = merge_audio_sources(build_audio_streams(config, avatar, guard), guard.keep)
     speaker_gate = build_speaker_gate(config.speaker)
+    light = FasterWhisperTranscriber(
+        os.environ.get("WAKE_WHISPER_MODEL", "tiny"),
+        config.whisper_model_directory,
+        hotwords=config.wake_word.title(),
+        on_cpu=True,
+    )
+    threading.Thread(target=light.warm_up, daemon=True, name="whisper-wake-load").start()
+    # The use case is built below; the wake check asks it whether "Jarvis" is needed now.
+    use_case: list[ProcessUtteranceUseCase] = []
+    heard: SpeechToText = transcriber
+    if os.environ.get("WAKE_GATE", "on") != "off" and config.wake_word.lower() == "jarvis":
+        heard = WakeGatedTranscriber(
+            light,
+            transcriber,
+            lambda: not use_case or use_case[0].takes_phrases_without_wake_word(),
+            says_jarvis,
+        )
+    keep_spoken = guard.keep
+    if isinstance(notifier, VoiceOutput):
+        keep_spoken = BargeIn(guard, light, notifier, says_jarvis, speaker_gate).keep
+    muted = muted or threading.Event()
+
+    def keep(clip: AudioClip) -> bool:
+        return not muted.is_set() and keep_spoken(clip)
+
+    clips = merge_audio_sources(build_audio_streams(config, avatar, guard), keep)
     confirmer = VoiceConfirmer(
         clips, transcriber, notifier, speaker_gate, confirm_timeout_s(os.environ)
     )
@@ -361,7 +395,7 @@ def build_voice_channel(
         gate,
     )
     registry.append(action_registry)
-    watch_games(config.ai, planner_system)
+    watch_games(config.ai, planner_system, avatar)
     rules = [rule for area in areas for rule in area.phrase_rules]
     process_utterance = ProcessUtteranceUseCase(
         wake_word=config.wake_word,
@@ -401,8 +435,9 @@ def build_voice_channel(
             avatar.show(AvatarState.IDLE)
 
     hotkey = GlobalHotkey(config.hotkey, on_hotkey) if config.hotkey else None
-    voice_loop = VoiceLoop(clips, transcriber, process_utterance, avatar, speaker_gate)
-    return VoiceChannel(voice_loop, server, hotkey)
+    use_case.append(process_utterance)
+    voice_loop = VoiceLoop(clips, heard, process_utterance, avatar, speaker_gate)
+    return VoiceChannel(voice_loop, server, hotkey, muted)
 
 
 def main() -> None:

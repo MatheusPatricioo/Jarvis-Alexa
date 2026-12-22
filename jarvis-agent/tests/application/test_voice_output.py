@@ -32,10 +32,16 @@ class Player:
     def __init__(self, guard: EchoGuard) -> None:
         self.guard = guard
         self.speaking_while_playing: list[bool] = []
+        self.stops = 0
+        self.on_play: Callable[[], None] = lambda: None
 
     def play(self, audio: SpokenAudio, on_level: Callable[[float], None]) -> None:
         self.speaking_while_playing.append(self.guard.speaking)
         on_level(0.7)
+        self.on_play()
+
+    def stop(self) -> None:
+        self.stops += 1
 
 
 class Avatar:
@@ -66,8 +72,20 @@ class VoiceOutputTest(unittest.TestCase):
         self.output().notify("**confirma?** fechar o chrome")
 
         self.assertEqual(["**confirma?** fechar o chrome"], self.notes.messages)
-        self.assertEqual(["confirma? fechar o chrome"], self.speech.texts)
-        self.assertEqual([AvatarState.SPEAKING, 0.7, 0.0], self.avatar.events)
+        self.assertEqual(
+            ["confirma?", "fechar o chrome"], self.speech.texts
+        )  # sentence by sentence
+        self.assertEqual([AvatarState.SPEAKING, 0.7, 0.0] * 2, self.avatar.events)
+
+    def test_stop_drops_the_rest_of_the_reply(self) -> None:
+        output = self.output()
+        self.player.on_play = output.stop  # the owner talks over the first sentence
+
+        output.say("Primeira frase. Segunda frase. Terceira.")
+
+        self.assertEqual(1, len(self.player.speaking_while_playing))
+        self.assertEqual(1, self.player.stops)
+        self.assertEqual(["Primeira frase."], output.recently_said())
 
     def test_the_microphones_are_ignored_only_while_he_speaks(self) -> None:
         self.output().say("oi")
