@@ -176,6 +176,13 @@ para o Whisper):
   `TTS_VOICESTUDIO_VOICE` é o perfil de voz criado no app (original ou clonado da sua voz,
   nunca de outra pessoa) e `TTS_VOICESTUDIO_MODEL` o motor (`omnivoice`). Com o app fechado
   ou lento (mais de 8 s), a Piper fala e o VoiceStudio é tentado de novo depois de 60 s.
+  A voz em uso ("Jarvis Baritono moderate s314") foi desenhada no próprio VoiceStudio só
+  por etiquetas do OmniVoice (homem, meia-idade, tom moderado, sotaque britânico, semente
+  314), sem amostra de ator nem de pessoa real. Foi escolhida entre seis candidatas medindo
+  arquivos gerados, sem tocar som: tom de barítono (103–123 Hz) e o Whisper entendendo as
+  frases em pt-BR, inclusive "apagar" numa confirmação. Leva de 1,4 a 2,0 s por frase numa
+  RTX 4060. Ritmo, calma e ironia não são etiquetas do OmniVoice: vêm do texto e de
+  `TTS_SPEED`. O VoiceStudio fica em `D:\apps` e abre pelo atalho, que guarda tudo no D.
   Licença: o app é AGPL-3.0 e os pesos padrão do OmniVoice são CC-BY-NC (uso pessoal,
   não comercial); nenhum código dele está neste repositório.
 
