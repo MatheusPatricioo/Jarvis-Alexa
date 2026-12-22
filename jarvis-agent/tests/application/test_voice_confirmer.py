@@ -121,6 +121,21 @@ class SpokenYesTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertFalse(is_spoken_yes(text))
 
+    def test_answers_heard_live_when_closing_cs2(self) -> None:
+        # From the log: each of these came back "cancelado" and CS2 stayed open.
+        question = "Fechar o Counter-Strike 2? Confirma?"
+        for text in ("Confirma", "Fecha o CS2", "Eu confirmo que você fecha o CS2",
+                     "Pode fechar o Counter-Strike", "Confirmado", "Ok"):  # fmt: skip
+            with self.subTest(text=text):
+                self.assertTrue(is_spoken_yes(text, question))
+
+    def test_a_no_stays_a_no_even_inside_the_question(self) -> None:
+        question = "Não está salvo. Fechar mesmo assim? Confirma?"
+        for text in ("não", "não fecha", "pode não", "espera, não fecha o CS2",
+                     "toca uma música", "pode ser depois"):  # fmt: skip
+            with self.subTest(text=text):
+                self.assertFalse(is_spoken_yes(text, question))
+
 
 class MergedClipsTest(unittest.TestCase):
     def test_next_clip_reads_the_microphones_and_times_out(self) -> None:
