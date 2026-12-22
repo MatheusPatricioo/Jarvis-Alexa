@@ -21,6 +21,8 @@ jobs:
       python-version: "3.13"
       working-directory: jarvis-agent
       install-command: pip install -r requirements.txt --group dev
+      # Pillow 13.0.0 (latest) ImageMath crash, no fix released; Jarvis only draws the tray icon.
+      pip-audit-ignore: GHSA-rr9w-vmjp-9cg9
   jarvis-skill:
     uses: MatheusPatricioo/ci-templates/.github/workflows/python.yml@v1
     with:

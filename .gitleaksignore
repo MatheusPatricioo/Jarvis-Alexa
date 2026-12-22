@@ -1,0 +1,2 @@
+# Fake key in a redaction test (abcdef123456), not a secret.
+ce5ddf7e20199053c51b4b73ac5c4f0f76528218:jarvis-agent/tests/domain/test_redaction.py:generic-api-key:21

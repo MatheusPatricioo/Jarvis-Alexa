@@ -18,6 +18,8 @@ line-length = 100
 [tool.mypy]
 files = ["."]
 strict = true
+# Jarvis runs only on Windows; CI checks on Linux against the Windows APIs.
+platform = "win32"
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

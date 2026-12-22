@@ -7,6 +7,9 @@ that page right now. That window comes to the front, the address bar is selected
 The clipboard is not touched.
 """
 
+# Annotations name ctypes.WinDLL, which Linux lacks: tests import this module there.
+from __future__ import annotations
+
 import ctypes
 import logging
 import re

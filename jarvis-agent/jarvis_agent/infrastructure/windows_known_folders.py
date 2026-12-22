@@ -35,7 +35,8 @@ class WindowsFolderOpener:
     def __init__(
         self,
         resolve: Callable[[str], str] = known_folder_path,
-        start: Callable[[str], object] = os.startfile,
+        # A lambda: os.startfile exists only on Windows, and tests import this on Linux.
+        start: Callable[[str], object] = lambda path: os.startfile(path),  # noqa: S606 - a known folder's path
     ) -> None:
         self._resolve = resolve
         self._start = start
