@@ -15,6 +15,7 @@ from jarvis_agent.domain.avatar_state import AvatarState
 
 FAMILIES = (
     "holographic",
+    "dust",
     "liquid_glass",
     "particles",
     "circuit",

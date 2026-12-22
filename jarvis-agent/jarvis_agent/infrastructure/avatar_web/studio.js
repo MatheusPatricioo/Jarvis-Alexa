@@ -5,7 +5,7 @@ import { STATE_LABELS, api, connect } from "/static/link.js";
 
 const $ = (id) => document.getElementById(id);
 const FAMILY_LABELS = {
-  holographic: "Holográfico", liquid_glass: "Vidro líquido", particles: "Partículas",
+  holographic: "Holográfico", dust: "Poeira", liquid_glass: "Vidro líquido", particles: "Partículas",
   circuit: "Circuito", membrane: "Membrana", shards: "Estilhaços", iris: "Íris", cat_iris: "Íris de gato",
   marble: "Mármore", custom: "Minha arte",
 };
@@ -74,7 +74,7 @@ function bodyOf(preset) {
 // --- gallery ---------------------------------------------------------------------
 function thumbnail(preset) {
   const key = JSON.stringify(bodyOf(preset));
-  if (!thumbs.has(key)) thumbs.set(key, preset.family === "custom" ? null : snapshot(preset, 104));
+  if (!thumbs.has(key)) thumbs.set(key, preset.family === "custom" || preset.family === "dust" ? null : snapshot(preset, 104));
   return thumbs.get(key);
 }
 

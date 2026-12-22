@@ -678,9 +678,12 @@ function rotation(yaw, pitch) {
   return new Float32Array([cy, sp * sy, -cp * sy, 0, cp, sp, sy, -sp * cy, cp * cy]);
 }
 
+export const IDLE_FPS = 15;
+
 export class OrbRenderer {
-  constructor(canvas, { onFailure } = {}) {
+  constructor(canvas, { onFailure, keepPixels = false } = {}) {
     this.canvas = canvas;
+    this.keepPixels = keepPixels;  // only a snapshot reads the pixels back
     this.onFailure = onFailure || (() => {});
     this.preset = null;
     this.state = "idle";
@@ -710,7 +713,7 @@ export class OrbRenderer {
   }
 
   init() {
-    const gl = this.canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: true });
+    const gl = this.canvas.getContext("webgl2", { antialias: false, alpha: false, preserveDrawingBuffer: this.keepPixels });
     if (!gl) {
       this.onFailure("WebGL2 indisponível");
       return;
@@ -830,7 +833,9 @@ export class OrbRenderer {
     const loop = (now) => {
       if (!this.running) return;
       requestAnimationFrame(loop);
-      const fps = this.preset ? this.preset.performance.fps : 60;
+      const wanted = this.preset ? this.preset.performance.fps : 60;
+      // Idle and silent, nothing moves fast: a lower rate spares the GPU.
+      const fps = this.state === "idle" && !this.amplitude ? Math.min(wanted || 60, IDLE_FPS) : wanted;
       if (fps && now - this.lastDraw < 1000 / fps - 2) return;
       this.lastDraw = now;
       this.frame(now / 1000);
@@ -1015,7 +1020,7 @@ export function snapshot(preset, size = 180, seconds = 2.5) {
   canvas.width = canvas.height = size;
   Object.defineProperty(canvas, "clientWidth", { value: size });
   Object.defineProperty(canvas, "clientHeight", { value: size });
-  const renderer = new OrbRenderer(canvas);
+  const renderer = new OrbRenderer(canvas, { keepPixels: true });
   if (!renderer.ok) return null;
   renderer.setPreset({ ...preset, performance: { quality: "medium", fps: 0, autoReduce: false } });
   renderer.form = renderer.formTarget() - 1;  // the gallery shows the form itself, not its rise
