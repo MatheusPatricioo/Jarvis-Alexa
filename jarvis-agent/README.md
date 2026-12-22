@@ -176,13 +176,15 @@ para o Whisper):
   `TTS_VOICESTUDIO_VOICE` é o perfil de voz criado no app (original ou clonado da sua voz,
   nunca de outra pessoa) e `TTS_VOICESTUDIO_MODEL` o motor (`omnivoice`). Com o app fechado
   ou lento (mais de 8 s), a Piper fala e o VoiceStudio é tentado de novo depois de 60 s.
-  A voz em uso ("Jarvis Baritono moderate s314") foi desenhada no próprio VoiceStudio só
-  por etiquetas do OmniVoice (homem, meia-idade, tom moderado, sotaque britânico, semente
-  314), sem amostra de ator nem de pessoa real. Foi escolhida entre seis candidatas medindo
-  arquivos gerados, sem tocar som: tom de barítono (103–123 Hz) e o Whisper entendendo as
-  frases em pt-BR, inclusive "apagar" numa confirmação. Leva de 1,4 a 2,0 s por frase numa
-  RTX 4060. Ritmo, calma e ironia não são etiquetas do OmniVoice: vêm do texto e de
-  `TTS_SPEED`. O VoiceStudio fica em `D:\apps` e abre pelo atalho, que guarda tudo no D.
+  A voz em uso ("Jarvis low 5 (s777)") foi desenhada no próprio VoiceStudio só pela
+  descrição do OmniVoice "male, middle-aged, low pitch" (semente 777), sem amostra de ator
+  nem de pessoa real e sem "british accent", que só soa bem em texto em inglês. Ela fala
+  em pt-BR com `TTS_SPEED=0.95`.
+  Foi escolhida entre cinco gerações da mesma descrição medindo arquivos, sem tocar som: é
+  a mais grave (148–163 Hz) e o Whisper entendeu todas as palavras das frases de teste,
+  inclusive "apagar" numa confirmação. Leva de 1,4 a 2,4 s por frase numa RTX 4060.
+  A anterior ("Jarvis Baritono moderate s314") continua no VoiceStudio. Ritmo, calma e
+  ironia não são etiquetas do OmniVoice: vêm do texto e de `TTS_SPEED`. O VoiceStudio fica em `D:\apps` e abre pelo atalho, que guarda tudo no D.
 - Efeito de "IA mordomo" em qualquer voz (VoiceStudio, Piper ou Windows):
   - `TTS_EFFECT=on` liga um eco curto (reflexos de 45 a 230 ms, como num salão pequeno) e um
     toque metálico (atrasos de 1 a 4 ms e uma modulação lenta e rasa).
