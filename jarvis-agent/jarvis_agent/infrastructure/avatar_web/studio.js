@@ -2,10 +2,11 @@
 // Saving is automatic; the server validates every preset (it is data, never code).
 import { BODY_GROUPS, BODY_REGIONS, OrbRenderer, REGION_FIELDS, snapshot } from "/static/renderer.js";
 import { STATE_LABELS, api, connect } from "/static/link.js";
+import { ULTRON_FAMILIES, UltronView, ultronSnapshot } from "/static/ultron_view.js";
 
 const $ = (id) => document.getElementById(id);
 const FAMILY_LABELS = {
-  holographic: "Holográfico", dust: "Poeira", liquid_glass: "Vidro líquido", particles: "Partículas",
+  holographic: "Holográfico", dust: "Poeira", sphere: "Esfera neural", liquid_glass: "Vidro líquido", particles: "Partículas",
   circuit: "Circuito", membrane: "Membrana", shards: "Estilhaços", iris: "Íris", cat_iris: "Íris de gato",
   marble: "Mármore", custom: "Minha arte",
 };
@@ -54,6 +55,21 @@ const thumbs = new Map();
 const renderer = new OrbRenderer($("preview"), {
   onFailure: (why) => toast(`A prévia não abriu (${why}). O avatar continua funcionando.`, true),
 });
+const ultron = new UltronView($("preview-dust"), $("preview-sphere"), { fitParent: true });
+ultron.onLost = () => showPreview();
+
+/** The dust orb and the neural sphere have their own renderer; every other family, the orb's. */
+function showPreview() {
+  const kind = ULTRON_FAMILIES.has(selected.family) ? selected.family : null;
+  const square = ultron.show(kind, selected);
+  $("preview").hidden = square;
+  if (square) {
+    renderer.stop();
+  } else {
+    renderer.setPreset(selected);
+    renderer.start();
+  }
+}
 
 function toast(message, bad = false) {
   const box = $("toast");
@@ -74,7 +90,8 @@ function bodyOf(preset) {
 // --- gallery ---------------------------------------------------------------------
 function thumbnail(preset) {
   const key = JSON.stringify(bodyOf(preset));
-  if (!thumbs.has(key)) thumbs.set(key, preset.family === "custom" || preset.family === "dust" ? null : snapshot(preset, 104));
+  if (!thumbs.has(key)) thumbs.set(key, preset.family === "custom" ? null
+      : ULTRON_FAMILIES.has(preset.family) ? ultronSnapshot(preset, 104) : snapshot(preset, 104));
   return thumbs.get(key);
 }
 
@@ -126,7 +143,7 @@ function select(id) {
   if (!found) return;
   selected = withBody(clone(found));
   $("builtin-note").hidden = editable(selected);
-  renderer.setPreset(selected);
+  showPreview();
   renderGallery();
   renderControls();
 }
@@ -342,7 +359,7 @@ async function change(edit, rerender = false) {
     copying = null;
   }
   edit(selected);
-  renderer.setPreset(selected);
+  showPreview();
   if (rerender) renderControls();
   setStatus("Salvando…");
   clearTimeout(saveTimer);
@@ -472,7 +489,8 @@ for (const state of STATES) {
 setPreviewState("idle");
 renderer.enablePointer();
 setInterval(() => {
-  $("fps").textContent = renderer.fps ? `${renderer.fps} FPS${renderer.reduce ? " · efeitos reduzidos" : ""}` : "";
+  const fps = ultron.kind ? ultron.fps : renderer.fps;
+  $("fps").textContent = fps ? `${fps} FPS${!ultron.kind && renderer.reduce ? " · efeitos reduzidos" : ""}` : "";
 }, 1000);
 let voiceClock = 0;
 setInterval(() => {
@@ -480,7 +498,9 @@ setInterval(() => {
   const talking = $("simulate-voice").checked;
   // A made-up speech envelope: syllables (fast) inside phrases (slow), for the preview only.
   const amplitude = talking ? Math.max(0, Math.sin(voiceClock * 9) * 0.5 + 0.5) * (0.4 + 0.6 * Math.abs(Math.sin(voiceClock * 1.3))) : 0;
-  renderer.setFrame({ state: previewState, amplitude, form_level: bodyPreview ? 4 : 0 });
+  const frame = { state: previewState, amplitude, form_level: bodyPreview ? 4 : 0 };
+  renderer.setFrame(frame);
+  ultron.setFrame(frame);
 }, 50);
 
 // --- start -----------------------------------------------------------------------
@@ -490,7 +510,6 @@ async function load() {
   activeId = data.active;
   monitors = (await api("/api/monitors")).monitors;
   select(activeId);
-  renderer.start();
 }
 connect({
   onPreset: (preset) => { activeId = preset.id; renderGallery(); },

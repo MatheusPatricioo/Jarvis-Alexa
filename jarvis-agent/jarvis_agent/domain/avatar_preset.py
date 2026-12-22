@@ -16,6 +16,7 @@ from jarvis_agent.domain.avatar_state import AvatarState
 FAMILIES = (
     "holographic",
     "dust",
+    "sphere",
     "liquid_glass",
     "particles",
     "circuit",
@@ -245,6 +246,9 @@ ASCENSION_COLORS = {
 }
 BUILTIN_PRESETS: tuple[dict[str, object], ...] = (
     _builtin("jarvis-classic", "Jarvis Classic"),
+    # From Open Ultron (Apache-2.0, third_party/open-ultron), in Jarvis's colours; not the default.
+    _builtin("dust-orb", "Orbe de poeira", family="dust"),
+    _builtin("neural-sphere", "Esfera neural", family="sphere"),
     _builtin(
         "ultron",
         "Ultron",

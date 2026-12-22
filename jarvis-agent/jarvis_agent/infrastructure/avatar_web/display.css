@@ -23,7 +23,10 @@ canvas, .fallback, .art { position: fixed; inset: 0; width: 100%; height: 100%; 
 [hidden] { display: none !important; }
 /* The dust orb and the game-mode sphere draw only the orb's square, not the whole screen. */
 canvas.square { inset: auto; left: 50%; top: 50%; width: min(100vmin, 900px); height: min(100vmin, 900px);
-  transform: translate(-50%, -50%); }
+  transform: translate(-50%, -50%);
+  /* The glow never quite reaches zero: fade it out before the square's edge shows. */
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 82%, transparent 100%);
+  mask-image: radial-gradient(circle closest-side, #000 82%, transparent 100%); }
 .fallback { display: grid; place-items: center; background: radial-gradient(circle, #0b1626, #000 70%); }
 .css-orb {
   width: 38vmin; aspect-ratio: 1; border-radius: 50%;

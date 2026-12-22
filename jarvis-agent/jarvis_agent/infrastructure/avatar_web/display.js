@@ -1,8 +1,7 @@
 // The avatar on screen: the orb, plus what Jarvis heard, the state and the action.
-import { IDLE_FPS, OrbRenderer } from "/static/renderer.js";
+import { OrbRenderer } from "/static/renderer.js";
 import { STATE_LABELS, actionLabel, api, connect } from "/static/link.js";
-import { DONE_MS, DustOrb, OrbParams, orbState } from "/static/dust_orb.js";
-import { drawSphere, makeMesh } from "/static/neural_sphere.js";
+import { ULTRON_FAMILIES, UltronView } from "/static/ultron_view.js";
 
 const TRANSCRIPT_S = 9;
 const $ = (id) => document.getElementById(id);
@@ -11,15 +10,10 @@ let preset = null;
 let lastState = "idle";
 let transcriptTimer = 0;
 let art = null;
-// The dust family and game mode draw on their own square canvases.
-const MAX_PIXEL_RATIO = 1.25;
-const dustCanvas = $("dust");
-const sphereCanvas = $("sphere");
-let dust = null;  // the DustOrb once made; false when this browser can't run it
+// The Ultron families (dust orb, neural sphere) and game mode draw on square canvases.
+const ultron = new UltronView($("dust"), $("sphere"));
+ultron.onLost = () => show();
 let gaming = false;
-let mesh = null;
-let squareLoop = false;
-const look = { state: "idle", amplitude: 0, since: 0, wakeAt: -Infinity, doneAt: -Infinity };
 
 const renderer = new OrbRenderer(canvas, {
   onFailure: () => {
@@ -57,75 +51,21 @@ function showArt(state) {
   for (const [name, layer] of Object.entries(art)) layer.classList.toggle("on", name === chosen);
 }
 
-function dustReady() {
-  if (dust === null) dust = DustOrb.create(dustCanvas) || false;
-  return Boolean(dust) && !dust.contextLost;
-}
-
 /** Shows the one drawing this preset and game mode call for; the others stop. */
 function show() {
   const custom = preset.family === "custom";
-  const useDust = !gaming && preset.family === "dust" && dustReady();
-  sphereCanvas.hidden = !gaming;
-  dustCanvas.hidden = !useDust;
+  // While a game runs every family gives way to the light Canvas 2D sphere.
+  const kind = gaming ? "sphere" : ULTRON_FAMILIES.has(preset.family) ? preset.family : null;
+  const square = ultron.show(kind, preset);
   $("art").hidden = gaming || !custom;
-  canvas.hidden = gaming || custom || useDust || !renderer.ok;
-  if (gaming || custom || useDust) {
+  canvas.hidden = custom || square || !renderer.ok;
+  if (custom || square) {
     renderer.stop();
   } else if (renderer.ok) {
     renderer.setPreset(preset);
     renderer.start();
   }
   if (custom && !gaming) loadArt().then(() => showArt(lastState));
-  if ((gaming || useDust) && !squareLoop) {
-    squareLoop = true;
-    requestAnimationFrame(drawSquare);
-  }
-}
-
-function fitSquare(square) {
-  const ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
-  const side = Math.max(1, Math.round(square.clientWidth * ratio));
-  if (square.width !== side) square.width = square.height = side;
-  return side;
-}
-
-const params = new OrbParams();
-let lastTick = 0;
-let lastDraw = 0;
-function drawSquare(now) {
-  if (!preset || (!gaming && dustCanvas.hidden)) {
-    squareLoop = false;
-    lastTick = 0;
-    return;
-  }
-  requestAnimationFrame(drawSquare);
-  const calm = look.state === "idle" && !look.amplitude && now - look.doneAt > DONE_MS;
-  const fps = gaming || calm ? IDLE_FPS : preset.performance.fps || 60;
-  if (now - lastDraw < 1000 / fps - 2) return;
-  lastDraw = now;
-  const dt = lastTick ? (now - lastTick) / 1000 : 0;
-  lastTick = now;
-  const accent = preset.colors.primary;
-  if (gaming) {
-    const side = fitSquare(sphereCanvas);
-    const g = sphereCanvas.getContext("2d");
-    g.clearRect(0, 0, side, side);
-    drawSphere(g, mesh || (mesh = makeMesh()), side / 2, side * 0.3, now, look.amplitude, accent);
-    return;
-  }
-  if (dust.contextLost) {
-    show();  // the GPU dropped the context: fall back to the classic orb
-    return;
-  }
-  fitSquare(dustCanvas);
-  const state = orbState(look.state, now, look.wakeAt, look.doneAt);
-  dust.render({
-    t: now / 1000, dt, params: params.step(state, dt), stateAge: (now - look.since) / 1000,
-    amp: look.state === "speaking" ? look.amplitude : 0,
-    listen: look.state === "listening" ? look.amplitude : 0,
-    sinceWake: (now - look.wakeAt) / 1000, sinceDone: (now - look.doneAt) / 1000, accent,
-  });
 }
 
 function applyPreset(next) {
@@ -145,12 +85,7 @@ function applyFrame(frame) {
   const woke = (lastState === "locked" && frame.state !== "locked") ||
                (lastState === "idle" && frame.state === "listening");
   if (woke && preset.screen.mode !== "focus") renderer.kick();
-  const now = performance.now();
-  if (woke) look.wakeAt = now;
-  if (lastState === "speaking" && frame.state === "idle") look.doneAt = now;
-  if (frame.state !== look.state) look.since = now;
-  look.state = frame.state;
-  look.amplitude = frame.amplitude || 0;
+  ultron.setFrame(frame);
   lastState = frame.state;
   if (Boolean(frame.game_mode) !== gaming) {
     gaming = Boolean(frame.game_mode);
