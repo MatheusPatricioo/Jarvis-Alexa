@@ -7,6 +7,7 @@ from minerva_agent.areas.spotify import (
     PlayOnSpotifyAction,
     Track,
     app_uri,
+    find_artist_track,
     find_track,
     spotify_installed,
     spotify_rule,
@@ -151,6 +152,27 @@ class PlayTrackTest(unittest.TestCase):
         result = action.execute(Command("play_on_spotify", target="nightmare do avenged sevenfold"))
 
         self.assertIn("é só dar play", result.detail)
+
+    def test_an_artist_or_a_playlist_of_one_plays_a_song_by_that_artist(self) -> None:
+        # Heard live: both opened only the search, which never starts playing.
+        for target in ("playlist do avenged sevenfold", "Avenged Sevenfold"):
+            with self.subTest(target=target):
+                app = RecordingOpener()
+                searched: list[str] = []
+
+                def links(query: str, seen: list[str] = searched) -> list[tuple[str, str]]:
+                    seen.append(query)
+                    return RESULTS
+
+                action = PlayOnSpotifyAction(lambda: True, app, self.web, links, lambda: "", lambda s: None)
+
+                action.execute(Command("play_on_spotify", target=target))
+
+                self.assertEqual(["spotify:track:2222222222222222222222"], app.opened)
+                self.assertEqual("avenged sevenfold", searched[-1])
+
+    def test_a_song_by_someone_else_is_not_a_song_by_that_artist(self) -> None:
+        self.assertIsNone(find_artist_track("metallica", lambda query: RESULTS))
 
     def test_nothing_exact_falls_back_to_the_search(self) -> None:
         action = PlayOnSpotifyAction(lambda: True, self.app, self.web, lambda query: [])

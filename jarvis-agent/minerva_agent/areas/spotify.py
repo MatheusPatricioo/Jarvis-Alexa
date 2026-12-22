@@ -44,6 +44,11 @@ SONG_BY = re.compile(r"^(?P<song>.+) (?:do|da|dos|das|de) (?P<artist>.+)$")
 # A search result's title: "Nightmare - song and lyrics by Avenged Sevenfold | Spotify".
 TRACK_TITLE = re.compile(r"^(?P<song>.+?) - (?:song|musica)(?: and lyrics| e letra)? (?:by|de) (?P<artist>.+)$")
 TRACK_ADDRESS = re.compile(r"^https://open\.spotify\.com/(?:intl-[a-z-]+/)?track/(?P<id>[A-Za-z0-9]{22})")
+# "playlist do", "as músicas da", "um som do": what kind of thing, not who.
+KIND = re.compile(
+    r"^(?:(?:uma?|o|a|os|as) )?(?:playlist|album|musicas?|som|sons|banda|cantora?|artista)"
+    r"(?: (?:do|da|de|dos|das))? "
+)
 TITLE_END = re.compile(r"\s*(?:\||-)\s*spotify\s*$|\s*\.\.\.\s*$", re.IGNORECASE)
 # Spotify takes a moment to start a song and show it in its title.
 PLAY_WAIT_S = 6.0
@@ -85,6 +90,20 @@ def find_track(query: str, links: Links) -> Track | None:
     return None
 
 
+def find_artist_track(query: str, links: Links) -> Track | None:
+    """A song by the artist asked ("playlist do avenged sevenfold", "avenged sevenfold"):
+    only a page or search opens otherwise, and that never starts playing."""
+    artist = _words(KIND.sub("", normalize_phrase(query)))
+    if not artist:
+        return None
+    for address, title in links(" ".join(artist)):
+        track = TRACK_ADDRESS.match(address)
+        named = TRACK_TITLE.match(TITLE_END.sub("", title))
+        if track and named and set(artist) <= set(_words(named["artist"])):
+            return Track(track["id"], named["song"], named["artist"])
+    return None
+
+
 def spotify_rule(phrase: str) -> Command | None:
     found = OPEN_AND_PLAY.match(phrase) or PLAY_ON.match(phrase)
     return Command("play_on_spotify", target=found["query"]) if found else None
@@ -122,8 +141,8 @@ class AppFirstUrlOpener:
 
 
 class PlayOnSpotifyAction:
-    """target: what to play. A song found exactly plays in the app; otherwise the app opens
-    on the search."""
+    """target: what to play. A song found exactly plays in the app; for an artist or a
+    playlist of one, a song by that artist plays; otherwise the app opens on the search."""
 
     name = "play_on_spotify"
 
@@ -147,7 +166,9 @@ class PlayOnSpotifyAction:
         query = (command.target or "").strip()
         if not query:
             return ActionResult.failed("diga o que tocar no Spotify")
-        track = find_track(query, self._links) if self._links else None
+        track = None
+        if self._links:
+            track = find_track(query, self._links) or find_artist_track(query, self._links)
         try:
             if track is not None:
                 return self._play(track)
