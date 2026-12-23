@@ -99,6 +99,14 @@ class GuardedModel:
         self._check_classifier("output", prompt, reply)
         return reply
 
+    def screen(self, text: str) -> None:
+        """The same filters on text that did not come from the model (a repository to
+        install): rules for both directions, then the classifier. Raises
+        GuardrailBlockedError, or PlannerUnavailableError when the classifier cannot run."""
+        self._check_rules("input", text)
+        self._check_rules("output", text)
+        self._check_classifier("input", text, None)
+
     def _check_rules(self, direction: Direction, text: str) -> None:
         for rule in self._rules:
             if rule.matches(direction, text):

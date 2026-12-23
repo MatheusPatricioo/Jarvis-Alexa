@@ -55,7 +55,7 @@ name = "malware"
 check = ["input", "output"]
 reply = "Isso eu não faço: nada de malware ou de invadir sistemas."
 patterns = [
-  '\b(cria|criar|escreve|escrever|faz|fazer|gera|gerar|programa|programar|codigo)\b.{0,40}\b(ransomware|keylogger|virus|trojan|malware|botnet|rootkit|stealer)\b',
+  '\b(cria|criar|escreve|escrever|faz|fazer|gera|gerar|programa|programar|codigo|instala|instalar|baixa|baixar)\b.{0,40}\b(ransomware|keylogger|virus|trojan|malware|botnet|rootkit|stealer)\b',
   '\b(roubar|capturar|pegar)\b.{0,30}\b(senhas?|cookies?|tokens?|credenciais)\b.{0,30}\b(de outra pessoa|de alguem|dos outros|da vitima)',
   '\bataque\s+(ddos|de negacao de servico)\b',
 ]

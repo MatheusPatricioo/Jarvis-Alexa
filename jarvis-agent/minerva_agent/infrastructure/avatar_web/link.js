@@ -29,6 +29,8 @@ export const ACTION_LABELS = {
   open_settings: "Configurações do Windows",
   optimize_pc: "Otimizando o PC",
   security_scan: "Varrendo o PC",
+  search_github: "Procurando no GitHub",
+  install_github: "Instalando do GitHub",
   create_project: "Criando projeto",
   run_routine: "Rotina",
   free_text: "Pedido livre",

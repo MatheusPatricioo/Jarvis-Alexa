@@ -49,5 +49,9 @@ class WeatherUnavailableError(RuntimeError):
     """The forecast could not be fetched (city not found, network down)."""
 
 
+class GitHubUnavailableError(RuntimeError):
+    """GitHub could not be searched, or a repository could not be cloned."""
+
+
 class SpeechError(RuntimeError):
     """Minerva could not say something out loud (no voice model, no audio device)."""

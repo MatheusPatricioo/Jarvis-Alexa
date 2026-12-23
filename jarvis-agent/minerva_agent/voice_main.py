@@ -10,6 +10,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from minerva_agent.application.action_registry import ActionRegistry
+from minerva_agent.application.actions.github import Screen
 from minerva_agent.application.actions.open_app_context import OpenAppContextAction
 from minerva_agent.application.actions.pilot import PilotAction
 from minerva_agent.application.actions.project_question import ProjectQuestionAction
@@ -27,6 +28,7 @@ from minerva_agent.application.confirmation_gate import (
 from minerva_agent.application.conversation import Conversation
 from minerva_agent.application.echo_guard import EchoGuard
 from minerva_agent.application.fallback_speech import FallbackSpeech
+from minerva_agent.application.guardrails import GuardedModel
 from minerva_agent.application.manual_activation import ManualActivation
 from minerva_agent.application.notifying_outcome_listener import NotifyingOutcomeListener
 from minerva_agent.application.ports import Notifier, SpeechToText, TextToSpeech
@@ -38,6 +40,7 @@ from minerva_agent.application.voice_loop import VoiceLoop
 from minerva_agent.application.voice_output import VoiceOutput
 from minerva_agent.areas import build_areas
 from minerva_agent.areas.avatar import avatar_area
+from minerva_agent.areas.github import github_area
 from minerva_agent.areas.memory import memory_area
 from minerva_agent.areas.reminders import reminders_area
 from minerva_agent.areas.security import security_area
@@ -169,6 +172,13 @@ def build_audio_streams(
         microphone = MicrophoneAudioSource(selected, segmenter(), f"pc-mic-{index + 1}")
         streams.append(microphone.clips)
     return streams
+
+
+def guardrails_screen(ai: AiSettings) -> Screen:
+    """The guardrails' filters for text that is not a model's (a repository to install).
+    With the guardrails turned off in guardrails.toml, nothing is filtered."""
+    guarded = guard(OllamaModel(ai.ollama_url, ai.local_model), ai.guardrails_file, ai.ollama_url, ai.guardrails_log)[0]
+    return guarded.screen if isinstance(guarded, GuardedModel) else lambda text: None
 
 
 def watch_games(ai: AiSettings, planner_system: str, avatar: AvatarHub, data: Path) -> None:
@@ -443,6 +453,7 @@ def build_voice_channel(
         reminders_area(reminders, gate),
         memory_area(JsonMemoryStore(data / MEMORY_FILE), gate),
         security_area(scan, WindowsPcCleaner(), gate),
+        github_area(os.environ, gate, guardrails_screen(config.ai)),
         *([session_area(quit_app)] if quit_app else []),
     ]
     # The registry is built with this action in it, so the action reaches it later.
