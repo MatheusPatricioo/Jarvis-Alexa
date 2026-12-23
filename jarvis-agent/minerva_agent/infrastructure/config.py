@@ -62,7 +62,7 @@ class AgentConfig:
 CLOUD_PROVIDERS = ("gemini", "openrouter")
 CLOUD_KEYS_FILE = "cloud-keys.json"
 DEFAULT_PROJECTS_ROOT = "D:/dev/jarvis-projects"
-DEFAULT_LOCAL_MODEL = "qwen3:8b"
+DEFAULT_LOCAL_MODEL = "huihui_ai/qwen3-abliterated:4b"
 # Free cloud first (skipped until a key is pasted), the local GPU as backup, Claude Code
 # (the owner's subscription) first only for complex requests.
 DEFAULT_SIMPLE_ORDER = "cloud,local_fast,local,claude_code"

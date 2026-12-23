@@ -47,7 +47,7 @@ class LoadConfigTest(unittest.TestCase):
 
         self.assertEqual(("cloud", "local_fast", "local", "claude_code"), ai.simple_order)
         self.assertEqual(("claude_code", "cloud", "local"), ai.complex_order)
-        self.assertEqual("qwen3:8b", ai.local_model)
+        self.assertEqual("huihui_ai/qwen3-abliterated:4b", ai.local_model)
         self.assertEqual("http://127.0.0.1:11434", ai.ollama_url)
         self.assertIsNone(ai.ollama_executable)
 
