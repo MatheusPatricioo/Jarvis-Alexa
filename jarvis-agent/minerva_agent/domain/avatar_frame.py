@@ -25,6 +25,9 @@ class AvatarFrame:
     decide. Presentation only: no form grants any action."""
     game_mode: bool = False
     """A game is running: the page swaps WebGL for a light Canvas 2D sphere."""
+    loading: float = 1.0
+    """Start-up progress, 0 to 1: the page draws Minerva gray until it reaches 1 (ready to
+    listen)."""
 
     def to_json(self) -> dict[str, object]:
         return {"type": "frame", **asdict(self), "state": self.state.value}

@@ -2,6 +2,7 @@ import logging
 import os
 import sys
 import threading
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -339,6 +340,16 @@ class VoiceChannel:
         self.voice_loop.run()
 
 
+def warm_up(model: FasterWhisperTranscriber, loaded: Callable[[], None]) -> None:
+    started = time.monotonic()
+    try:
+        model.warm_up()
+    finally:
+        # A failed load is retried on the first clip; the gray must not stay forever.
+        logger.info("%s ready in %.1fs", threading.current_thread().name, time.monotonic() - started)
+        loaded()
+
+
 def build_voice_channel(
     config: VoiceConfig,
     notifier: Notifier | None = None,
@@ -367,7 +378,6 @@ def build_voice_channel(
         config.whisper_model_directory,
         hotwords=f"{config.wake_word.title()} {WHISPER_HOTWORDS}",
     )
-    threading.Thread(target=transcriber.warm_up, daemon=True, name="whisper-load").start()
     speaker_gate = build_speaker_gate(config.speaker)
     light = FasterWhisperTranscriber(
         os.environ.get("WAKE_WHISPER_MODEL", "tiny"),
@@ -375,7 +385,10 @@ def build_voice_channel(
         hotwords=config.wake_word.title(),
         on_cpu=True,
     )
-    threading.Thread(target=light.warm_up, daemon=True, name="whisper-wake-load").start()
+    # Gray on screen until both Whisper models are in memory: she cannot hear before that.
+    loaded = avatar.track_loading(2)
+    for name, model in (("whisper-load", transcriber), ("whisper-wake-load", light)):
+        threading.Thread(target=warm_up, args=(model, loaded), daemon=True, name=name).start()
     # The use case is built below; the wake check asks it whether "Minerva" is needed now.
     use_case: list[ProcessUtteranceUseCase] = []
     heard: SpeechToText = transcriber

@@ -78,6 +78,45 @@ function applyPreset(next) {
   if (!preset.screen.showAction) $("action").hidden = true;
 }
 
+// Start-up colour: the server reports whole loads done (0, 0.5, 1); the page eases toward
+// that and creeps slowly in between, so the gray never looks frozen.
+const CREEP_S = 25;
+let loadTarget = 1;
+let loadShown = 1;
+let loadClock = 0;
+function setLoading(target) {
+  if (target === loadTarget) return;
+  if (target < loadTarget) loadShown = target;
+  loadTarget = target;
+  if (loadShown < 1 && !loadClock) loadClock = requestAnimationFrame(stepLoading);
+}
+let loadLast = 0;
+function stepLoading(now) {
+  const dt = loadLast ? Math.min((now - loadLast) / 1000, 0.1) : 0;
+  loadLast = now;
+  const creep = loadTarget < 1 ? loadTarget + (1 - loadTarget) * 0.9 : 1;
+  loadShown = Math.max(loadShown + (loadTarget - loadShown) * Math.min(dt * 4, 1),
+                       loadShown + (creep - loadShown) * dt / CREEP_S);
+  if (loadTarget >= 1 && loadShown > 0.995) loadShown = 1;
+  document.documentElement.style.setProperty("--gray", (1 - loadShown).toFixed(3));
+  document.body.classList.toggle("loading", loadShown < 1);
+  const state = $("state");
+  if (loadShown < 1) {
+    const percent = Math.floor(loadShown * 100);
+    state.textContent = `carregando ${percent}%`;
+    // The label fills with the preset's colour at the same pace as the orb.
+    state.style.transition = "none";
+    state.style.color = `color-mix(in srgb, var(--accent) ${percent}%, var(--muted))`;
+    loadClock = requestAnimationFrame(stepLoading);
+  } else {
+    state.style.color = "";
+    state.style.transition = "";
+    state.textContent = STATE_LABELS[lastState] || lastState;
+    loadClock = 0;
+    loadLast = 0;
+  }
+}
+
 let lastTranscript = "";
 let lastActionKey = "";
 function applyFrame(frame) {
@@ -94,8 +133,9 @@ function applyFrame(frame) {
   renderer.setFrame(frame);
   showArt(frame.state);
 
+  setLoading(frame.loading ?? 1);
   const state = $("state");
-  state.textContent = STATE_LABELS[frame.state] || frame.state;
+  if (loadShown >= 1) state.textContent = STATE_LABELS[frame.state] || frame.state;
   state.className = `state ${frame.state}`;
 
   if (preset.screen.showTranscript && frame.transcript && frame.transcript !== lastTranscript) {

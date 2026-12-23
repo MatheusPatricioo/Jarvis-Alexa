@@ -90,3 +90,13 @@ class AvatarHubTest(unittest.TestCase):
         self.assertEqual(4, self.hub.current().form_level)
         self.hub.set_form(-1)
         self.assertEqual(0, self.hub.current().form_level)
+
+    def test_start_up_is_gray_until_every_load_is_done(self) -> None:
+        self.assertEqual(1.0, self.hub.current().loading)
+
+        loaded = self.hub.track_loading(2)
+        self.assertEqual(0.0, self.hub.current().to_json()["loading"])
+        loaded()
+        self.assertEqual(0.5, self.hub.current().loading)
+        loaded()
+        self.assertEqual(1.0, self.hub.current().loading)

@@ -80,6 +80,11 @@ canvas.square { inset: auto; left: 50%; top: 50%; width: min(100vmin, 900px); he
 .hint { position: fixed; top: 2.5vh; right: 2.5vw; margin: 0; font-size: 13px; color: var(--muted);
   opacity: 0; transition: opacity 800ms ease; }
 .hint.show { opacity: 0.8; }
+/* Start-up: gray that fills with color as the voice models load (--gray 1 to 0). */
+/* Only while loading: once ready the page carries no filter at all. */
+body.loading canvas:not([hidden]), body.loading .fallback, body.loading .art {
+  filter: grayscale(var(--gray, 1)); animation: waking 2.4s ease-in-out infinite; }
+@keyframes waking { 50% { opacity: 0.72; } }
 @keyframes rise { from { transform: translateY(10px); opacity: 0; } }
 @keyframes pulse { 50% { transform: scale(0.6); opacity: 0.5; } }
 
@@ -93,5 +98,5 @@ body.focus .action-detail { font-size: 13px; }
 body.focus .transcript, body.focus .hint { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .css-orb, .action, .action.running .action-icon { animation: none; }
+  .css-orb, .action, .action.running .action-icon, body.loading * { animation: none !important; }
 }

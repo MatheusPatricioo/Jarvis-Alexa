@@ -90,6 +90,20 @@ class AvatarHub:
         with self._changed:
             self._set(game_mode=gaming)
 
+    def track_loading(self, steps: int) -> Callable[[], None]:
+        """Starts the gray start-up picture; each call of the returned function marks one
+        of `steps` loads done, and the last one gives Minerva her colors back."""
+        done = [0]
+
+        def step_done() -> None:
+            with self._changed:
+                done[0] += 1
+                self._set(loading=round(min(done[0] / steps, 1.0), 3))
+
+        with self._changed:
+            self._set(loading=0.0)
+        return step_done
+
     def set_form(self, level: int) -> None:
         """A form asked for by voice, 1 to 4; 0 hands the choice back to the preset."""
         with self._changed:
