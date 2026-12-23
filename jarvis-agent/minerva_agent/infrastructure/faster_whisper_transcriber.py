@@ -70,29 +70,25 @@ class FasterWhisperTranscriber:
 
     def _load(self) -> Any:
         from faster_whisper import WhisperModel
+        from faster_whisper.utils import download_model
 
         _add_nvidia_dll_directories()
         root = str(self._model_directory)
-        if self._on_cpu:
-            return WhisperModel(
-                self._model_size,
-                device="cpu",
-                compute_type="int8",
-                cpu_threads=2,
-                download_root=root,
-            )
         try:
-            model = WhisperModel(
-                self._model_size, device="cuda", compute_type="float16", download_root=root
-            )
+            # Already on drive D: skips the seconds-long version check on Hugging Face.
+            source = download_model(self._model_size, local_files_only=True, cache_dir=root)
+        except OSError:  # not downloaded yet
+            source = download_model(self._model_size, cache_dir=root)
+        if self._on_cpu:
+            return WhisperModel(source, device="cpu", compute_type="int8", cpu_threads=2)
+        try:
+            model = WhisperModel(source, device="cuda", compute_type="float16")
             # CUDA libraries load lazily: a missing cuBLAS/cuDNN only shows on the first encode.
             list(model.transcribe(np.zeros(16_000, dtype=np.float32), language=self._language)[0])
             return model
         except (RuntimeError, ValueError):
             logger.warning("GPU unavailable for Whisper, using the CPU", exc_info=True)
-            return WhisperModel(
-                self._model_size, device="cpu", compute_type="int8", download_root=root
-            )
+            return WhisperModel(source, device="cpu", compute_type="int8")
 
 
 def _add_nvidia_dll_directories() -> None:

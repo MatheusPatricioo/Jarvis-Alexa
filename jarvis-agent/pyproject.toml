@@ -27,5 +27,5 @@ testpaths = ["tests"]
 
 [[tool.mypy.overrides]]
 # None ships type hints; each is only used behind one adapter (speech, microphone, tray, Pilot).
-module = ["faster_whisper", "sounddevice", "pystray", "uiautomation", "sherpa_onnx"]
+module = ["faster_whisper", "faster_whisper.*", "sounddevice", "pystray", "uiautomation", "sherpa_onnx"]
 ignore_missing_imports = true
