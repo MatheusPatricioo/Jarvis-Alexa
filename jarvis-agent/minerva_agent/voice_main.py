@@ -4,6 +4,7 @@ import sys
 import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
+from pathlib import Path
 
 from dotenv import load_dotenv
 
@@ -12,6 +13,7 @@ from minerva_agent.application.actions.open_app_context import OpenAppContextAct
 from minerva_agent.application.actions.pilot import PilotAction
 from minerva_agent.application.actions.project_question import ProjectQuestionAction
 from minerva_agent.application.actions.project_task import ProjectTaskAction
+from minerva_agent.application.actions.security_scan import SecurityScanAction
 from minerva_agent.application.actions.set_reminder import ReminderClock
 from minerva_agent.application.avatar_hub import AvatarHub
 from minerva_agent.application.barge_in import BargeIn
@@ -37,6 +39,7 @@ from minerva_agent.areas import build_areas
 from minerva_agent.areas.avatar import avatar_area
 from minerva_agent.areas.memory import memory_area
 from minerva_agent.areas.reminders import reminders_area
+from minerva_agent.areas.security import security_area
 from minerva_agent.areas.session import session_area
 from minerva_agent.composition import (
     build_action_registry,
@@ -59,6 +62,8 @@ from minerva_agent.infrastructure.game_watcher import (
     DEFAULT_GAME_PROCESSES,
     GameWatcher,
     game_detector,
+    process_ids,
+    running_process_names,
 )
 from minerva_agent.infrastructure.installed_apps import build_app_catalog
 from minerva_agent.infrastructure.json_memory_store import JsonMemoryStore
@@ -93,8 +98,17 @@ from minerva_agent.infrastructure.voice_config import (
 from minerva_agent.infrastructure.voice_effect import VoiceEffect
 from minerva_agent.infrastructure.voicestudio_tts import VoiceStudioTextToSpeech
 from minerva_agent.infrastructure.wake_gated_transcriber import WakeGatedTranscriber
+from minerva_agent.infrastructure.weekly_cleanup import WEEKLY_CLEANUP_FILE, WeeklyCleanup
+from minerva_agent.infrastructure.windows_game_boost import GAME, GameBoost
 from minerva_agent.infrastructure.windows_hotkey import GlobalHotkey
 from minerva_agent.infrastructure.windows_monitors import list_monitors
+from minerva_agent.infrastructure.windows_pc_cleaner import WindowsPcCleaner
+from minerva_agent.infrastructure.windows_security_scan import (
+    ConsoleWatcher,
+    TextScanReport,
+    WindowsRemedies,
+    WindowsSecurityScanner,
+)
 from minerva_agent.infrastructure.windows_session import watch_session_lock
 
 logger = logging.getLogger(__name__)
@@ -154,9 +168,10 @@ def build_audio_streams(
     return streams
 
 
-def watch_games(ai: AiSettings, planner_system: str, avatar: AvatarHub) -> None:
+def watch_games(ai: AiSettings, planner_system: str, avatar: AvatarHub, data: Path) -> None:
     """The local model stays loaded and warm, except while a game runs: then it lets the
-    GPU go and Claude answers until the game closes (idea from Open Ultron, Apache-2.0)."""
+    GPU go and Claude answers until the game closes (idea from Open Ultron, Apache-2.0).
+    While cs2.exe runs, the owner's rule also tunes the PC for it (GameBoost)."""
     local = OllamaModel(ai.ollama_url, ai.local_model)
 
     def game_opened() -> None:
@@ -167,12 +182,20 @@ def watch_games(ai: AiSettings, planner_system: str, avatar: AvatarHub) -> None:
     def game_closed() -> None:
         GPU_RELEASED.clear()
         avatar.set_game_mode(False)
+        # Game mode closes Ollama during a match: it is started again first.
+        start_local_model(ai)
         local.warm(planner_system)
 
     games = os.environ.get("GAME_PROCESSES", "")
     names = [name.strip() for name in games.split(",") if name.strip()]
     detector = game_detector(names or DEFAULT_GAME_PROCESSES)
     GameWatcher(game_opened, game_closed, detector).start()
+    if sys.platform == "win32":
+        boost = GameBoost(data / GAME_BOOST_FILE, running_process_names, lambda: process_ids(GAME))
+        # Only cs2.exe itself: a full-screen video is not a match.
+        GameWatcher(
+            boost.start, boost.stop, lambda: GAME in running_process_names(), while_gaming=boost.keep
+        ).start()
 
 
 def build_pilot_actions(config: VoiceConfig) -> list[Action]:
@@ -248,6 +271,10 @@ def build_project_actions(
 
 MEMORY_FILE = "memories.json"
 REMINDERS_FILE = "reminders.db"
+# The power plan to put back after a match, kept across a Minerva restart.
+GAME_BOOST_FILE = "game-boost.json"
+# Scan reports and the quarantine, next to apps.json on drive D.
+SCAN_FOLDER = "varredura"
 
 # Names Whisper mangles in Portuguese ("tubo", "Spotif"); a hint, not a filter.
 WHISPER_HOTWORDS = "YouTube Spotify Google Chrome"
@@ -382,11 +409,19 @@ def build_voice_channel(
     data = config.apps_file.parent
     reminders = SqliteReminders(data / REMINDERS_FILE)
     ReminderClock(reminders, notifier.notify).start()
+    # Watches from the start, so a scan can say who opened a console that flashed earlier.
+    consoles = ConsoleWatcher()
+    consoles.start()
+    scans = data / SCAN_FOLDER
+    scan = SecurityScanAction(
+        WindowsSecurityScanner(consoles), WindowsRemedies(scans / "quarentena"), TextScanReport(scans), gate
+    )
     areas = [
         *build_areas(os.environ, gate),
         avatar_area(AvatarRemote(server)),
         reminders_area(reminders, gate),
         memory_area(JsonMemoryStore(data / MEMORY_FILE), gate),
+        security_area(scan, WindowsPcCleaner(), gate),
         *([session_area(quit_app)] if quit_app else []),
     ]
     # The registry is built with this action in it, so the action reaches it later.
@@ -408,7 +443,8 @@ def build_voice_channel(
         gate,
     )
     registry.append(action_registry)
-    watch_games(config.ai, planner_system, avatar)
+    watch_games(config.ai, planner_system, avatar, data)
+    WeeklyCleanup(WindowsPcCleaner(), data / WEEKLY_CLEANUP_FILE, scan=scan.report_only).start()
     rules = [rule for area in areas for rule in area.phrase_rules]
     process_utterance = ProcessUtteranceUseCase(
         wake_word=config.wake_word,
