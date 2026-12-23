@@ -24,6 +24,7 @@ from minerva_agent.infrastructure.cloud_model import CloudKeys, CloudModel
 from minerva_agent.infrastructure.config import AiSettings
 from minerva_agent.infrastructure.directory_project_workspace import DirectoryProjectWorkspace
 from minerva_agent.infrastructure.duckduckgo_search import DuckDuckGoSearch
+from minerva_agent.infrastructure.guardrails_setup import guard
 from minerva_agent.infrastructure.installed_apps import InstalledAppCatalog, build_app_catalog
 from minerva_agent.infrastructure.json_routine_catalog import JsonRoutineCatalog
 from minerva_agent.infrastructure.model_action_planner import (
@@ -81,13 +82,19 @@ def start_local_model(ai: AiSettings) -> None:
         OllamaServer(ai.ollama_executable, ai.ollama_data_directory, ai.ollama_url).ensure_running()
 
 
+def guarded_local(ai: AiSettings, model: str) -> TextModel:
+    """A local model always answers behind the guardrails of guardrails.toml."""
+    local = OllamaModel(ai.ollama_url, model, timeout_s=LOCAL_TIMEOUT_S)
+    return guard(local, ai.guardrails_file, ai.ollama_url, ai.guardrails_log)[0]
+
+
 def build_model_router(ai: AiSettings) -> ModelRouter:
     """Free cloud, local models on the GPU and Claude Code, in the orders set in .env.
     A model that is not set up (no cloud key file, no fast model) is left out."""
     models: dict[str, TextModel] = {
         # A local model slower than this (a busy GPU: 77 s in a demo with CS2 open) hands the
         # request to Claude instead of leaving the owner waiting.
-        "local": OllamaModel(ai.ollama_url, ai.local_model, timeout_s=LOCAL_TIMEOUT_S),
+        "local": guarded_local(ai, ai.local_model),
         "claude_code": ClaudeCodeModel(
             ai.claude_code_executable, ai.claude_code_model, timeout_s=CLAUDE_TIMEOUT_S, web=True
         ),
@@ -96,9 +103,7 @@ def build_model_router(ai: AiSettings) -> ModelRouter:
         keys = CloudKeys(ai.cloud_keys_file)
         models["cloud"] = CloudModel(ai.cloud_provider, keys, ai.cloud_model)
     if ai.local_fast_model:
-        models["local_fast"] = OllamaModel(
-            ai.ollama_url, ai.local_fast_model, timeout_s=LOCAL_TIMEOUT_S
-        )
+        models["local_fast"] = guarded_local(ai, ai.local_fast_model)
 
     def known(order: tuple[str, ...]) -> list[str]:
         return [name for name in order if name in models]

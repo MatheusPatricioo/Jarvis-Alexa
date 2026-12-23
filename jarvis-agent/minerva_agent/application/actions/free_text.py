@@ -7,7 +7,7 @@ from minerva_agent.application.ports import ActionPlanner
 from minerva_agent.domain.action_plan import MAX_PLAN_STEPS, PlanDecision, PlannedStep
 from minerva_agent.domain.action_result import STATUS_DONE, ActionResult
 from minerva_agent.domain.command import Command
-from minerva_agent.domain.errors import PlannerUnavailableError
+from minerva_agent.domain.errors import GuardrailBlockedError, PlannerUnavailableError
 from minerva_agent.domain.phrase import normalize_phrase
 
 NO_MATCHING_ACTION_REPLY = "não sei fazer isso ainda"
@@ -46,6 +46,8 @@ class FreeTextAction:
         except PlannerUnavailableError:
             logger.warning("planner unavailable for %r", command.text, exc_info=True)
             return ActionResult.failed(PLANNER_UNAVAILABLE_REPLY)
+        except GuardrailBlockedError as blocked:
+            return ActionResult.blocked(blocked.reply)
         if plan.decision is not PlanDecision.RUN_ACTION or plan.action is None:
             return ActionResult.failed(NO_MATCHING_ACTION_REPLY)
         steps = plan.steps or (PlannedStep(plan.action, plan.target),)

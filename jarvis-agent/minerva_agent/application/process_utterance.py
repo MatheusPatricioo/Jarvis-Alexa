@@ -160,11 +160,11 @@ class ProcessUtteranceUseCase:
             action=command.action,
             result=self._action_registry.execute(command),
         )
-        if outcome.result.status != STATUS_FAILED:
+        if outcome.result.status != STATUS_FAILED and outcome.result.remembered:
             # Only a request that worked can be adjusted ("mas ...", "agora pesquisa ..."): after a
             # failure, "mas eu não te pedi nada" is a complaint, not a new order for the AI.
             self._last = _LastRequest(self._clock(), phrase, outcome.result.detail)
-        if self._conversation is not None:
+        if self._conversation is not None and outcome.result.remembered:
             self._conversation.add(said or phrase, outcome.result.detail)
         for listener in self._listeners:
             listener.on_outcome(outcome)  # the spoken answer: the window opens after it

@@ -12,6 +12,11 @@ class ConfigError(ValueError):
 MODEL_NAMES = ("cloud", "local_fast", "local", "claude_code")
 
 
+# The local model has no safety training of its own: these filters stand in front of it.
+DEFAULT_GUARDRAILS_FILE = Path(__file__).resolve().parents[2] / "guardrails.toml"
+GUARDRAILS_LOG = "guardrails-blocks.jsonl"
+
+
 @dataclass(frozen=True)
 class AiSettings:
     """Which AI models answer free text and Pilot, and in which order."""
@@ -33,6 +38,10 @@ class AiSettings:
     """No file, or no key in it: the cloud is skipped."""
     local_fast_model: str | None = None
     """A smaller local model for short chat; None leaves it out."""
+    guardrails_file: Path = DEFAULT_GUARDRAILS_FILE
+    """The filters in front of the local models (GUARDRAILS_FILE)."""
+    guardrails_log: Path = Path(GUARDRAILS_LOG)
+    """One line per block, in LOG_DIRECTORY."""
 
 
 @dataclass(frozen=True)
@@ -104,6 +113,8 @@ def load_ai_settings(environment: Mapping[str, str]) -> AiSettings:
     ollama_data = environment.get("OLLAMA_DATA_DIRECTORY")
     return AiSettings(
         ollama_url=ollama_url,
+        guardrails_file=Path(environment.get("GUARDRAILS_FILE") or DEFAULT_GUARDRAILS_FILE),
+        guardrails_log=Path(environment.get("LOG_DIRECTORY") or ".") / GUARDRAILS_LOG,
         local_model=environment.get("LOCAL_MODEL") or DEFAULT_LOCAL_MODEL,
         ollama_executable=Path(ollama_executable) if ollama_executable else None,
         ollama_data_directory=Path(ollama_data) if ollama_data else None,

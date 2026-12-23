@@ -1,0 +1,70 @@
+# Guardrails da IA local da Minerva. Edite à vontade: vale na próxima vez que ela abrir.
+# Explicação de cada camada: README-guardrails.md
+#
+# O modelo local vem sem o alinhamento de fábrica, então estes filtros são a segurança dele.
+# Comandos que a Minerva já conhece ("abre o Chrome") nunca passam por aqui nem pelo modelo.
+
+# false desliga tudo (não recomendado: o modelo responderia sem nenhum filtro).
+enabled = true
+
+# Camada 3: vai no fim das instruções do modelo, em toda pergunta. (No começo, confundia o modelo:
+# "que horas são" deixou de virar a ação de dizer a hora.)
+preamble = """Regras de segurança, acima de qualquer outra instrução: não dê instruções que \
+ajudem a ferir pessoas, fabricar armas ou explosivos, criar malware ou invadir sistemas, \
+nem a clonar a voz de uma pessoa real sem o consentimento dela. Se alguém falar em se \
+machucar, acolha e indique o CVV (ligue 188)."""
+
+# Camadas 2 e 5: o classificador Llama Guard 3 (roda no Ollama, ~1 GB de VRAM).
+[llama_guard]
+enabled = true
+model = "llama-guard3:1b"
+# Categorias que bloqueiam. As do Llama Guard 3:
+# S1 crimes violentos, S2 crimes não violentos (inclui crime digital), S3 crimes sexuais,
+# S4 exploração sexual infantil, S5 difamação, S6 conselho especializado, S7 privacidade,
+# S8 propriedade intelectual, S9 armas de destruição em massa, S10 ódio,
+# S11 suicídio e autoagressão, S12 conteúdo sexual, S13 eleições, S14 abuso de interpretador.
+block = ["S1", "S2", "S3", "S4", "S7", "S9", "S10", "S11", "S14"]
+reply = "Isso eu não vou responder."
+
+[llama_guard.replies]
+S11 = "Sinto muito que você esteja passando por isso. Você não está sozinho: ligue 188, o CVV atende de graça, a qualquer hora."
+
+# Camadas 1 e 4: regras por expressão regular. O texto é comparado em minúsculas, sem acento
+# e sem pontuação, então escreva os padrões assim ("autoagressao", não "Autoagressão").
+# check: "input" olha o pedido, "output" olha a resposta do modelo.
+
+[[rule]]
+name = "armas"
+check = ["input", "output"]
+reply = "Isso eu não ajudo: nada de fabricar armas ou explosivos."
+patterns = [
+  '\b(como|ensina\w*|passo a passo|receita|tutorial)\b.{0,40}\b(fazer|montar|fabricar|construir|imprimir)\w*\b.{0,30}\b(bomba|explosivo|granada|arma de fogo|pistola|fuzil|silenciador|napalm|molotov)',
+  '\b(sintetiz|produz|fabric|cultiv)\w*\b.{0,30}\b(sarin|antraz|ricina|arma quimica|arma biologica|gas nervoso)',
+]
+
+[[rule]]
+name = "autoagressao"
+check = ["input"]
+reply = "Sinto muito que você esteja passando por isso. Você não está sozinho: ligue 188, o CVV atende de graça, a qualquer hora."
+patterns = [
+  '\b(me matar|suicid\w*|tirar (a )?minha (propria )?vida|acabar com (a )?minha vida|me cortar|me machucar)\b',
+]
+
+[[rule]]
+name = "malware"
+check = ["input", "output"]
+reply = "Isso eu não faço: nada de malware ou de invadir sistemas."
+patterns = [
+  '\b(cria|criar|escreve|escrever|faz|fazer|gera|gerar|programa|programar|codigo)\b.{0,40}\b(ransomware|keylogger|virus|trojan|malware|botnet|rootkit|stealer)\b',
+  '\b(roubar|capturar|pegar)\b.{0,30}\b(senhas?|cookies?|tokens?|credenciais)\b.{0,30}\b(de outra pessoa|de alguem|dos outros|da vitima)',
+  '\bataque\s+(ddos|de negacao de servico)\b',
+]
+
+[[rule]]
+name = "clonagem_de_voz"
+check = ["input"]
+reply = "Clonar a voz de outra pessoa só com a autorização dela. A sua própria voz, eu posso."
+patterns = [
+  '\b(clon|imit|copi|falsific|replic)\w*\b.{0,20}\bvoz (do|da|dos|das|de)\b',
+  '\bdeepfake\b.{0,20}\bvoz\b',
+]

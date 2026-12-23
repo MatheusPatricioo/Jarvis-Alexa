@@ -34,6 +34,17 @@ class PlannerUnavailableError(RuntimeError):
     """No AI model could answer (not running, timeout, network, quota)."""
 
 
+class GuardrailBlockedError(RuntimeError):
+    """A guardrail stopped a request or a reply; `reply` is what Minerva says instead.
+
+    Not a PlannerUnavailableError on purpose: a blocked request must not move on to the
+    next model."""
+
+    def __init__(self, reply: str) -> None:
+        super().__init__(reply)
+        self.reply = reply
+
+
 class WeatherUnavailableError(RuntimeError):
     """The forecast could not be fetched (city not found, network down)."""
 

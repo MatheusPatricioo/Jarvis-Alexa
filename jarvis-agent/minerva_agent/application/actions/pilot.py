@@ -12,7 +12,7 @@ from minerva_agent.application.ports import (
 )
 from minerva_agent.domain.action_result import ActionResult
 from minerva_agent.domain.command import Command
-from minerva_agent.domain.errors import PlannerUnavailableError
+from minerva_agent.domain.errors import GuardrailBlockedError, PlannerUnavailableError
 from minerva_agent.domain.pilot import PilotStep, PilotStepKind, Screen
 from minerva_agent.domain.pilot_safety import confirmation_question, refusal
 
@@ -70,6 +70,8 @@ class PilotAction:
             except PlannerUnavailableError:
                 logger.warning("pilot planner unavailable for %r", request, exc_info=True)
                 return ActionResult.failed(PLANNER_UNAVAILABLE_REPLY)
+            except GuardrailBlockedError as blocked:
+                return ActionResult.blocked(blocked.reply)
             if not steps:
                 return ActionResult.failed("o piloto não soube o que fazer nesta tela")
             for step in steps:

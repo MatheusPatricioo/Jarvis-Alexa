@@ -46,6 +46,7 @@ from minerva_agent.composition import (
     build_action_registry,
     build_model_router,
     configure_logging,
+    guarded_local,
     start_local_model,
 )
 from minerva_agent.domain.action import Action
@@ -66,6 +67,7 @@ from minerva_agent.infrastructure.game_watcher import (
     process_ids,
     running_process_names,
 )
+from minerva_agent.infrastructure.guardrails_setup import guard
 from minerva_agent.infrastructure.installed_apps import build_app_catalog
 from minerva_agent.infrastructure.json_memory_store import JsonMemoryStore
 from minerva_agent.infrastructure.json_preset_store import JsonPresetStore
@@ -174,11 +176,15 @@ def watch_games(ai: AiSettings, planner_system: str, avatar: AvatarHub, data: Pa
     GPU go and Claude answers until the game closes (idea from Open Ultron, Apache-2.0).
     While cs2.exe runs, the owner's rule also tunes the PC for it (GameBoost)."""
     local = OllamaModel(ai.ollama_url, ai.local_model)
+    # The guardrails' classifier is a model on the GPU too: it leaves and comes back with it.
+    classifier = guard(local, ai.guardrails_file, ai.ollama_url, ai.guardrails_log)[1]
 
     def game_opened() -> None:
         GPU_RELEASED.set()
         avatar.set_game_mode(True)
         local.unload()
+        if classifier:
+            classifier.unload()
 
     def game_closed() -> None:
         GPU_RELEASED.clear()
@@ -186,6 +192,8 @@ def watch_games(ai: AiSettings, planner_system: str, avatar: AvatarHub, data: Pa
         # Game mode closes Ollama during a match: it is started again first.
         start_local_model(ai)
         local.warm(planner_system)
+        if classifier:
+            classifier.warm()
 
     games = os.environ.get("GAME_PROCESSES", "")
     names = [name.strip() for name in games.split(",") if name.strip()]
@@ -263,7 +271,7 @@ def build_project_actions(
         ProjectTaskAction(root, agent, status, MessageBoxConfirmer("Minerva projetos"), notifier),
         ProjectQuestionAction(
             ProjectDocuments(root, projects, status),
-            OllamaModel(ai.ollama_url, ai.local_model),
+            guarded_local(ai, ai.local_model),
             notifier,
         ),
     ]

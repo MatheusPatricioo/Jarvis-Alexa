@@ -3,7 +3,7 @@ import logging
 from minerva_agent.application.ports import Notifier, ProjectKnowledge, TextModel
 from minerva_agent.domain.action_result import ActionResult
 from minerva_agent.domain.command import Command
-from minerva_agent.domain.errors import PlannerUnavailableError
+from minerva_agent.domain.errors import GuardrailBlockedError, PlannerUnavailableError
 
 logger = logging.getLogger(__name__)
 
@@ -39,5 +39,7 @@ class ProjectQuestionAction:
         except PlannerUnavailableError:
             logger.warning("local model down for a project question", exc_info=True)
             return ActionResult.failed(MODEL_DOWN_REPLY)
+        except GuardrailBlockedError as blocked:
+            return ActionResult.blocked(blocked.reply)
         self._notifier.notify(answer)
         return ActionResult.done(answer)
