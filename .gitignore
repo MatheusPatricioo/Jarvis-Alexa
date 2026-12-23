@@ -5,6 +5,7 @@ jarvis-agent/logs/
 __pycache__/
 .pytest_cache/
 jarvis-agent/routines.json
+jarvis-agent/projects.json
 # Biometric: the owner's voiceprint stays on this PC
 jarvis-agent/voiceprint.json
 # Avatar: the owner's presets, exports and the avatar browser profile

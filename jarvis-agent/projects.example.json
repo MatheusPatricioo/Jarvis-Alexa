@@ -1,0 +1,22 @@
+[
+  {
+    "id": "minerva",
+    "name": "Minerva",
+    "aliases": ["jarvis", "minerva alexa"],
+    "path": "D:\\projetos\\minerva",
+    "open_with": ["phpstorm", "vscode"],
+    "repository": "https://github.com/MatheusPatricioo/minerva",
+    "cluster": "assistants",
+    "agents": ["minerva-agent", "minerva-skill"],
+    "tools": ["ollama", "voicestudio"]
+  },
+  {
+    "id": "capivara",
+    "name": "Capivara IA",
+    "aliases": ["capivara"],
+    "path": "D:\\projetos\\capivara-ia",
+    "open_with": ["vscode"],
+    "repository": "https://github.com/MatheusPatricioo/capivara-ia",
+    "cluster": "agents"
+  }
+]
