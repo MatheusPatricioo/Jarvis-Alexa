@@ -44,6 +44,7 @@ READ_TIMEOUT_S = 30
 # Get-StartApps took ~0.7 s on the owner's PC; every five minutes costs nothing.
 REFRESH_INTERVAL_S = 300
 POWERSHELL = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 INSTALLED_APPS_FILE = "installed-apps.json"
 Reader = Callable[[], dict[str, str]]
 
@@ -63,6 +64,9 @@ def read_start_apps() -> dict[str, str]:
         capture_output=True,
         timeout=READ_TIMEOUT_S,
         check=True,
+        # Minerva runs without a console: without this a PowerShell window flashes up
+        # every refresh and steals the focus, also in the middle of a match.
+        creationflags=NO_WINDOW,
     ).stdout.decode("utf-8")
     entries = json.loads(output or "[]")
     if isinstance(entries, dict):

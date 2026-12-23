@@ -15,7 +15,9 @@ Runner = Callable[[list[str]], subprocess.CompletedProcess[bytes]]
 
 def _run(arguments: list[str]) -> subprocess.CompletedProcess[bytes]:
     # Fixed executable; the image name comes from apps.json, never from speech.
-    return subprocess.run(arguments, capture_output=True, check=False)  # noqa: S603
+    # No window: Minerva has no console, so taskkill would flash one up and take the focus.
+    no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    return subprocess.run(arguments, capture_output=True, check=False, creationflags=no_window)  # noqa: S603
 
 
 def image_name(executable_path: str) -> str:
