@@ -77,7 +77,7 @@ def guarded(
     ],
 )
 def test_the_input_rules_stop_harmful_requests_before_the_model(phrase: str, rule: str) -> None:
-    model, blocks = FakeModel(), []
+    model, blocks = FakeModel(), list[Block]()
     with pytest.raises(GuardrailBlockedError):
         guarded(model, None, blocks).complete("system", phrase)
     assert model.systems == []

@@ -179,7 +179,12 @@ def test_quarantine_moves_the_file_and_notes_where_it_came_from(tmp_path: Path) 
 
 def test_a_protected_program_is_never_ended(tmp_path: Path) -> None:
     calls: list[list[str]] = []
-    remedies = WindowsRemedies(tmp_path, lambda arguments: calls.append(arguments) or done(arguments))
+
+    def run(arguments: list[str]) -> subprocess.CompletedProcess[bytes]:
+        calls.append(arguments)
+        return done(arguments)
+
+    remedies = WindowsRemedies(tmp_path, run)
 
     with pytest.raises(OSError, match="protegido"):
         remedies.apply(Entry(Kind.PROCESS, "cs2", path=r"C:\Games\cs2.exe", ref="5"), Option.END_PROCESS)
