@@ -37,26 +37,40 @@ class _ProcessEntry(ctypes.Structure):
     ]
 
 
-def running_process_names() -> set[str]:
-    """Lower-case exe names of every running process (Windows only; empty elsewhere)."""
+def running_processes() -> list[tuple[str, int]]:
+    """(lower-case exe name, pid) of every running process (Windows only; empty elsewhere)."""
+    return [(name, pid) for name, pid, _ in process_table()]
+
+
+def process_table() -> list[tuple[str, int, int]]:
+    """(lower-case exe name, pid, parent pid) of every running process (Windows only)."""
     if sys.platform != "win32":
-        return set()
+        return []
     kernel32 = ctypes.windll.kernel32
     kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
     snapshot = kernel32.CreateToolhelp32Snapshot(_SNAPSHOT_PROCESSES, 0)
     if snapshot == _INVALID_HANDLE:
-        return set()
-    names: set[str] = set()
+        return []
+    processes: list[tuple[str, int, int]] = []
     entry = _ProcessEntry()
     entry.dwSize = ctypes.sizeof(_ProcessEntry)
     try:
         found = kernel32.Process32FirstW(snapshot, ctypes.byref(entry))
         while found:
-            names.add(entry.szExeFile.lower())
+            processes.append((entry.szExeFile.lower(), entry.th32ProcessID, entry.th32ParentProcessID))
             found = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
     finally:
         kernel32.CloseHandle(snapshot)
-    return names
+    return processes
+
+
+def running_process_names() -> set[str]:
+    """Lower-case exe names of every running process (Windows only; empty elsewhere)."""
+    return {name for name, _ in running_processes()}
+
+
+def process_ids(name: str) -> list[int]:
+    return [pid for exe, pid in running_processes() if exe == name.lower()]
 
 
 def full_screen_direct3d() -> bool:
@@ -84,12 +98,14 @@ class GameWatcher:
         is_gaming: Callable[[], bool],
         interval_s: float = CHECK_EVERY_S,
         sleep: Callable[[float], None] = time.sleep,
+        while_gaming: Callable[[], None] | None = None,
     ) -> None:
         self._on_start = on_start
         self._on_stop = on_stop
         self._is_gaming = is_gaming
         self._interval_s = interval_s
         self._sleep = sleep
+        self._while_gaming = while_gaming
         self._gaming: bool | None = None
 
     def check(self) -> None:
@@ -99,6 +115,8 @@ class GameWatcher:
             logger.warning("could not check for games", exc_info=True)
             return
         if gaming == self._gaming:
+            if gaming and self._while_gaming is not None:
+                self._while_gaming()
             return
         self._gaming = gaming
         logger.info("game %s", "opened: local model lets the GPU go" if gaming else "closed")

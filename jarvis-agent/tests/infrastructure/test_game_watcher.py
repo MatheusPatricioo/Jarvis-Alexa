@@ -16,6 +16,16 @@ class GameWatcherTest(unittest.TestCase):
 
         self.assertEqual(["closed", "opened", "closed"], events)
 
+    def test_while_gaming_runs_on_every_check_of_a_running_game(self) -> None:
+        states = iter([True, True, True, False, False])
+        ticks: list[str] = []
+        watcher = GameWatcher(lambda: None, lambda: None, lambda: next(states), while_gaming=lambda: ticks.append("tick"))
+
+        for _ in range(5):
+            watcher.check()
+
+        self.assertEqual(["tick", "tick"], ticks)
+
     def test_a_failed_check_changes_nothing(self) -> None:
         events: list[str] = []
 

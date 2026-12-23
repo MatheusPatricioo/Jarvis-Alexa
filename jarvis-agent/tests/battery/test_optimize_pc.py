@@ -1,14 +1,14 @@
 import os
+import struct
 import tempfile
 import time
 import unittest
 from pathlib import Path
-from unittest import mock
 
 from minerva_agent.application.actions.optimize_pc import CleanupSize, spoken_size
 from minerva_agent.application.confirmation_gate import ConfirmationGate
 from minerva_agent.areas.system import build_system_area
-from minerva_agent.infrastructure.windows_pc_cleaner import WindowsPcCleaner
+from minerva_agent.infrastructure.windows_pc_cleaner import FILETIME_TO_UNIX_S, WindowsPcCleaner
 from tests.battery.harness import VoicePath, assert_not_silent, build_voice_path
 
 GB = 1024**3
@@ -111,17 +111,44 @@ class WindowsPcCleanerTest(unittest.TestCase):
             except OSError:
                 pass  # no symlink rights on this machine: the rest still holds
 
-            cleaner = WindowsPcCleaner([temp])
-            # The real recycle bin is the owner's: never empty it from a test.
-            with (
-                mock.patch.object(WindowsPcCleaner, "_recycle_bin", return_value=(0, 0)),
-                mock.patch.object(WindowsPcCleaner, "_empty_recycle_bin") as empty,
-            ):
-                self.assertEqual(10, cleaner.measure().temporary_bytes)
-                cleaner.clean()
-            empty.assert_not_called()
+            # The real recycle bin is the owner's: a test only ever gets a fake one.
+            cleaner = WindowsPcCleaner([temp], recycle_bins=[])
+            self.assertEqual(10, cleaner.measure().temporary_bytes)
+            cleaner.clean()
 
             self.assertFalse(old.exists())
             self.assertFalse((temp / "sub").exists())
             self.assertTrue(new.exists())
             self.assertTrue(keep.exists())
+
+    def test_empties_only_what_went_to_the_bin_over_a_day_ago(self) -> None:
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TEMP")) as work:
+            fake_bin = Path(work)
+            now = time.time()
+
+            def recycled(name: str, deleted: float, folder: bool) -> tuple[Path, Path]:
+                filetime = int((deleted + FILETIME_TO_UNIX_S) * 10_000_000)
+                info = fake_bin / f"$I{name}"
+                info.write_bytes(struct.pack("<qqq", 2, 7, filetime))
+                item = fake_bin / f"$R{name}"
+                if folder:
+                    (item / "inside").mkdir(parents=True)
+                    (item / "inside" / "f.txt").write_bytes(b"x" * 7)
+                else:
+                    item.write_bytes(b"x" * 7)
+                return info, item
+
+            old_info, old_item = recycled("OLD.txt", now - 3 * 24 * 3600, folder=False)
+            old_dir_info, old_dir = recycled("DIR", now - 2 * 24 * 3600, folder=True)
+            new_info, new_item = recycled("NEW.txt", now - 3600, folder=False)
+
+            cleaner = WindowsPcCleaner([], recycle_bins=[fake_bin])
+            size = cleaner.measure()
+            freed = cleaner.clean()
+
+            self.assertEqual((14, 2), (size.recycle_bin_bytes, size.recycle_bin_items))
+            self.assertEqual(14, freed)
+            for path in (old_info, old_item, old_dir_info, old_dir):
+                self.assertFalse(path.exists())
+            self.assertTrue(new_info.exists())
+            self.assertTrue(new_item.exists())

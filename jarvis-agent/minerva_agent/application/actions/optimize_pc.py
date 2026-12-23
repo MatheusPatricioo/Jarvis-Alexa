@@ -1,4 +1,5 @@
-"""'Otimizar o PC': deletes temporary files and caches and empties the recycle bin.
+"""'Otimizar o PC': deletes temporary files and caches and what is in the recycle bin,
+all of it only once over a day old.
 
 It deletes, so it always goes through the ConfirmationGate as DESTRUCTIVE (the owner's
 rule: before deleting anything, "confirma?" and a spoken "sim" in his voice). The size is
@@ -57,7 +58,7 @@ class OptimizePcAction:
 
         question = (
             f"Vou apagar {spoken_size(size.temporary_bytes)} de arquivos temporários e cache "
-            f"e esvaziar a lixeira ({size.recycle_bin_items} itens, "
+            f"e o que está na lixeira há mais de um dia ({size.recycle_bin_items} itens, "
             f"{spoken_size(size.recycle_bin_bytes)}). Confirma?"
         )
         if not self._gate.allows(Risk.DESTRUCTIVE, question):
