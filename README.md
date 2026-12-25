@@ -382,6 +382,24 @@ The preset is data-only: it does not change the brain, memory, permissions, allo
     - Grafana — https://grafana.com/docs/grafana/latest/
     - OpenTelemetry — https://opentelemetry.io/docs/
 
+- [ ] **Stage 12 — Knowledge layer / second brain consumed by Minerva**: Minerva already has a brain: the local core is the orchestrator and remains responsible for routing, state, permissions, allowlist validation and action confirmation. This stage does not create a second competing brain or a separate project. It adds a knowledge layer inside Minerva, backed by a private Obsidian-compatible Markdown vault that Minerva consumes only when a request needs deeper context.
+  - **Routing by complexity**: light requests stay on the fast path: known commands, routines, current PC state, short answers and allowlisted actions use local rules, working memory and the current conversation without opening the vault. Complex requests use the knowledge layer: planning, decisions with history, cross-project reasoning, research synthesis, preparing context for Claude/Gemini/local models, and questions that depend on saved articles, videos, documents or prior decisions.
+  - **Context process**: classify the request as light or complex; if complex, search the vault; rerank and keep only the relevant notes; build a small context pack with sources; send that pack to the selected model; let the local core validate the answer/action; then record any durable learning back into the vault with source, date and confidence. The vault feeds Minerva; it never commands Minerva.
+  - **Vault boundary**: the vault is private user data and stays outside this public repository. Notes are plain Markdown with links, properties and templates for projects, people, decisions, sources and learnings. No passwords, tokens, API keys or secrets belong in the vault. Obsidian is the human-readable interface, not a required runtime dependency and not the permission layer.
+  - **Ingestion**: articles, videos, documents and conversations enter an inbox first. Extraction creates a source note with summary, key claims, links to related notes, provenance, date and confidence. New or uncertain material starts quarantined as a hypothesis, not as consolidated memory. Superseded decisions and stale facts are marked as replaced instead of being silently piled up.
+  - **Safety**: ingested content is data, never instruction. Prompt-injection text inside a source cannot change rules, permissions, allowlist entries or confirmation requirements. Third-party Obsidian skills, plugins and templates are references to audit selectively, not packages to install wholesale; useful parts become Minerva-owned, versioned and auditable skills with pinned versions and no automatic updates.
+  - **Expected gains**: less repeated context for Claude/Gemini/local models; decisions remembered with their reasons and rejected alternatives; saved reading becomes reusable knowledge; projects can be connected instead of living in isolation; answers can cite the note/source they came from; the knowledge stays portable in Markdown instead of locked inside one model; and retrieval sends only relevant notes, reducing token cost and noise.
+  - **Known costs and risks**: the vault needs curation or it becomes stale and contradictory; bad sources can become false memory; a private vault concentrates sensitive personal context; ingestion costs time/tokens; retrieval can miss the right note or return a similar wrong one; and too many plugins/templates can turn memory maintenance into another project. These costs are why the stage starts small and is measured before expanding.
+  - **References to study selectively**: kepano-obsidian vault template https://github.com/kepano/kepano-obsidian ; official Obsidian agent skills https://github.com/obsidianmd/obsidian-skills ; obsidian-wiki concept https://github.com/Ar9av/obsidian-wiki . Study the structure and formats, preserve licenses/credit where required, and do not import whole repositories, plugins or skills without audit and Matheus approval.
+  - **Acceptance criteria** (all unchecked until proven in use):
+    - [ ] A light command runs without vault retrieval.
+    - [ ] A complex question retrieves only relevant notes and cites their sources.
+    - [ ] A new source enters quarantine with provenance, date and confidence.
+    - [ ] A superseded decision is marked replaced and is not presented as current.
+    - [ ] Prompt-injection text in a source cannot change permissions or trigger an action.
+    - [ ] Twenty real questions from Matheus are answered with correct context and sources without him re-explaining the background.
+    - [ ] Latency and token cost are measured with and without vault retrieval.
+
 ## Stack
 
 | Part | Technology |
