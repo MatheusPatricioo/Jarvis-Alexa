@@ -400,6 +400,24 @@ The preset is data-only: it does not change the brain, memory, permissions, allo
     - [ ] Twenty real questions from Matheus are answered with correct context and sources without him re-explaining the background.
     - [ ] Latency and token cost are measured with and without vault retrieval.
 
+- [ ] **Stage 13 — Presence-aware office arrival**: Minerva may prepare the office when presence is detected, but presence is not identity and a spoken passphrase is not a password. The experience should feel magical without turning a sensor or a phrase into the key to the PC or phone.
+
+  - **Arrival preparation**: a local presence sensor in the office, preferably mmWave with an ESP32-class local node, plus optional door/chair/desk signals, tells the local core that someone entered. Minerva may wake monitors, turn on lights, prepare the last project, queue music, show the day summary and leave everything ready behind the lock screen.
+  - **Passphrase as trigger**: Matheus may say “Minerva” plus a private keyword/phrase to start the arrival routine. The phrase is a trigger, not authentication: anyone who hears it can learn it, a recording can replay it, and voice recognition can fail or be imitated.
+  - **Layered authorization**: routine actions require presence + passphrase + a nearby trusted signal such as Matheus's phone nearby/unlocked. Unlocking the PC, opening private mail/files/accounts, sending messages, spending money or running sensitive actions still requires Windows Hello, PIN, password, biometrics or explicit confirmation through an already authenticated device.
+  - **Phone boundary**: Minerva never bypasses phone lock screens. A paired phone may wake, notify, play music or open an approved app only after the owner unlocks it or through an operating-system feature that already authorizes that action.
+  - **Presence without identity**: if presence is detected but the trusted phone signal is absent, Minerva does not unlock anything and does not expose private content; it may only record the event locally and notify Matheus according to his settings.
+  - **Leaving and returning**: after a configurable absence timeout, Minerva may pause music, dim/turn off lights, lock the PC and save the work state. On return, it restores the prepared environment and shows where Matheus stopped, again without treating presence as proof of identity.
+  - **Sensor choice**: start with mmWave/PIR/door/chair signals and local events. Wi-Fi CSI sensing such as RuView is only a later experiment: a normal ISP router does not expose the fine-grained CSI needed for reliable through-wall pose/vital-sign claims, and it must not be sold as medical monitoring or X-ray vision.
+  - **Privacy**: presence events are local by default, minimized, and configurable per room. No camera is required for this stage; camera/gesture features remain optional and off by default.
+  - **Acceptance criteria** (all unchecked until proven in use):
+    - Entering the office prepares monitors/lights/project/music without unlocking the PC.
+    - Saying the passphrase alone runs only low-risk routine actions.
+    - Presence + passphrase + nearby trusted phone runs the normal arrival routine.
+    - PC unlock and sensitive actions still require Windows Hello/PIN/password/biometrics or explicit authenticated confirmation.
+    - Presence without the trusted phone signal exposes no private content and unlocks nothing.
+    - Leaving for the configured timeout locks the PC and saves state; returning restores the prepared environment.
+
 ## Stack
 
 | Part | Technology |
