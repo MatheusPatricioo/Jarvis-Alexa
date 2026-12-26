@@ -300,6 +300,80 @@ O ícone da bandeja é `avatar/icon.png`; para trocar, substitua o arquivo.
 O modelo vem do app de desktop do Open Ultron (ícone na bandeja + janela no modo app do
 navegador, Apache-2.0). Nenhum arquivo dele foi copiado.
 
+## Atualização automática (Minerva instalada)
+
+Uma Minerva instalada (aberta pelo `Minerva.cmd`, não pelo `Jarvis.cmd` de um clone do git)
+se atualiza sozinha pelos releases deste repositório no GitHub. Ninguém precisa usar GitHub
+no PC dela.
+
+### Como funciona
+
+1. Ao abrir, e no máximo uma vez por dia, a Minerva pergunta ao GitHub (HTTPS, sem token) qual
+   é o último release de `MatheusPatricioo/minerva`. Isso roda em segundo plano: sem internet,
+   ou com qualquer erro, ela só escreve no log e segue na versão atual.
+2. Se o release for mais novo que a versão instalada (`jarvis_agent.__version__`), ela baixa
+   `minerva-vX.Y.Z.zip` e `minerva-vX.Y.Z.zip.sha256`, confere o SHA-256 e só então
+   descompacta em `versions\vX.Y.Z`. Fica marcada em `pending.txt` para a próxima abertura.
+3. Na próxima vez que ela abrir, o launcher tenta a versão nova primeiro. A versão nova avisa
+   que subiu (um arquivo `started.ok`) e fala **"Minerva atualizada para vX.Y.Z"**. Então ela
+   vira a atual em `current.txt`.
+4. **Rollback:** se a versão nova fechar antes de subir, ou não subir em 3 minutos, o launcher
+   a fecha, volta para a versão anterior, anota a versão em `rejected.txt` (ela não é baixada
+   de novo) e escreve isso em `LOG_DIRECTORY\minerva-launcher.log`.
+
+Ficam no disco só a versão atual e a anterior. A segurança:
+
+- O dono e o repositório são fixos no código. Só HTTPS. Só arquivos do próprio release
+  (`github.com/MatheusPatricioo/minerva/releases/download/<tag>/`), e um redirecionamento só
+  pode ir para o armazenamento do GitHub (`objects.githubusercontent.com` ou
+  `release-assets.githubusercontent.com`).
+- SHA-256 diferente: a atualização é recusada. Um arquivo do zip com caminho absoluto ou `..`
+  (zip-slip) também faz recusar.
+- O pacote vem de `git archive`: só arquivos versionados, sem testes, `.env`, chaves, voz
+  cadastrada ou logs.
+
+Uma versão nova que precise de outra dependência no `requirements.txt` não abre: o rollback
+volta para a anterior. Nesse caso, instale as dependências à mão (passo 3 abaixo) e apague a
+linha dela no `rejected.txt`.
+
+### Instalar no PC dela (uma vez)
+
+A pasta não pode ficar no C:. Exemplo em `D:\Minerva`, com a versão `v0.1.0`:
+
+```powershell
+# 1. Baixe minerva-v0.1.0.zip e o .sha256 da página de releases e confira:
+(Get-FileHash .\minerva-v0.1.0.zip -Algorithm SHA256).Hash   # igual ao do .sha256
+# 2. Descompacte na pasta da versão e copie o launcher para a raiz:
+Expand-Archive .\minerva-v0.1.0.zip D:\Minerva\versions\v0.1.0
+Copy-Item D:\Minerva\versions\v0.1.0\Minerva.cmd D:\Minerva\
+[IO.File]::WriteAllText("D:\Minerva\current.txt", "v0.1.0")
+# 3. Ambiente virtual e dependências, sem cache no C:
+py -3.13 -m venv D:\Minerva\.venv
+D:\Minerva\.venv\Scripts\pip install --no-cache-dir -r D:\Minerva\versions\v0.1.0\requirements.txt
+# 4. Copie versions\v0.1.0\.env.example para D:\Minerva\.env e preencha.
+```
+
+Depois é só abrir o `D:\Minerva\Minerva.cmd` (dá para pôr um atalho na área de trabalho ou
+no menu Iniciar). A voz cadastrada e os presets do avatar ficam em `D:\Minerva`, fora das
+pastas de versão, para não se perderem numa atualização.
+
+### Publicar uma versão nova
+
+1. Suba a versão em `jarvis_agent/__init__.py` (`__version__`) e em `pyproject.toml`
+   (`version`), com o mesmo número. Um teste confere que os dois batem.
+2. Faça o commit e o merge na `main` com o CI verde.
+3. Crie e envie a tag:
+
+```powershell
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+O workflow `.github/workflows/release.yml` confere que a tag bate com `__version__`, roda
+ruff, mypy e os testes, monta `minerva-v0.2.0.zip` e o `.sha256` e publica o release. As
+Minervas instaladas pegam a versão nova no próximo dia em que abrirem, e ela entra na
+abertura seguinte.
+
 ## Seguimento de projetos por voz
 
 Com `CODE_PROJECTS_ROOT=D:\projetos` no `.env`, cada pasta lá dentro vira um projeto que o
