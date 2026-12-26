@@ -1,5 +1,6 @@
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
+from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
@@ -11,6 +12,7 @@ from jarvis_agent.domain.command_outcome import CommandOutcome
 from jarvis_agent.domain.pilot import PilotStep, Screen, ScreenControl
 from jarvis_agent.domain.reminder import Reminder
 from jarvis_agent.domain.speech import SpokenAudio
+from jarvis_agent.domain.update import Release, Version
 from jarvis_agent.domain.weather import Forecast
 
 
@@ -258,3 +260,49 @@ class MemoryStore(Protocol):
     def add(self, fact: str) -> None: ...
     def facts(self) -> list[str]: ...
     def replace(self, facts: list[str]) -> None: ...
+
+
+class ReleaseSource(Protocol):
+    def latest(self) -> Release:
+        """The newest published release; raises UpdateError when it cannot be read."""
+
+
+class Downloader(Protocol):
+    def fetch(self, url: str) -> bytes:
+        """The file at an allowed https URL; raises UpdateError on any failure."""
+
+
+class Installer(Protocol):
+    """The install folder, as the in-app updater sees it."""
+
+    def install(self, version: Version, package: bytes) -> None:
+        """Unpacks a checked package as the version to try on the next start.
+        Raises UpdateError and leaves the current version as it was."""
+
+    def rejected(self) -> frozenset[Version]:
+        """Versions that failed to start here: never installed again."""
+
+    def last_check(self) -> datetime | None: ...
+    def record_check(self, when: datetime) -> None: ...
+
+
+class VersionPointer(Protocol):
+    """The install folder, as the launcher sees it."""
+
+    def current(self) -> Version:
+        """The version that last started fine."""
+
+    def pending(self) -> Version | None:
+        """A version installed but not started yet."""
+
+    def confirm(self, version: Version) -> None:
+        """Makes `version` the current one, keeping the previous one on disk."""
+
+    def reject(self, version: Version) -> None:
+        """Drops a version that did not start; the current one stays."""
+
+
+class VersionStarter(Protocol):
+    def start(self, version: Version, trial: bool) -> bool:
+        """Starts that version. On a trial, waits until it reports it started: False when it
+        crashed or did not report in time."""

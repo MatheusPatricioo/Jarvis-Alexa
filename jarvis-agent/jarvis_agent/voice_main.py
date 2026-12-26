@@ -291,6 +291,8 @@ class VoiceChannel:
     hotkey: GlobalHotkey | None
     muted: threading.Event
     """Set: every clip is dropped (the tray's "Microfone mudo")."""
+    notifier: Notifier
+    """Says a notice out loud (TTS=on) and shows it from the tray."""
 
     def start_background(self) -> None:
         """The avatar page, the lock watcher and the activation hotkey; none blocks."""
@@ -437,7 +439,7 @@ def build_voice_channel(
     hotkey = GlobalHotkey(config.hotkey, on_hotkey) if config.hotkey else None
     use_case.append(process_utterance)
     voice_loop = VoiceLoop(clips, heard, process_utterance, avatar, speaker_gate)
-    return VoiceChannel(voice_loop, server, hotkey, muted)
+    return VoiceChannel(voice_loop, server, hotkey, muted, notifier)
 
 
 def main() -> None:

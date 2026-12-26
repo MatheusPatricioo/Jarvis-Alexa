@@ -10,12 +10,19 @@ import logging
 import os
 import sys
 import threading
+from datetime import UTC, datetime
 
 from dotenv import load_dotenv
 
+from jarvis_agent import __version__
+from jarvis_agent.application.auto_update import CheckForUpdate
 from jarvis_agent.composition import configure_logging, start_local_model
-from jarvis_agent.infrastructure.config import ConfigError
+from jarvis_agent.domain.update import parse_version
+from jarvis_agent.infrastructure.config import ConfigError, load_install_root
+from jarvis_agent.infrastructure.github_releases import GitHubReleases
 from jarvis_agent.infrastructure.tray_icon import TrayIcon
+from jarvis_agent.infrastructure.version_folders import VersionFolders
+from jarvis_agent.infrastructure.version_process import DESKTOP_MUTEX, report_started
 from jarvis_agent.infrastructure.voice_config import load_voice_config
 from jarvis_agent.infrastructure.windows_avatar_window import WindowsAvatarWindow
 from jarvis_agent.infrastructure.windows_monitors import make_dpi_aware
@@ -41,8 +48,27 @@ def already_running() -> bool:
         return False
     kernel32 = ctypes.windll.kernel32
     # The handle stays open for the life of the process; Windows frees the mutex on exit.
-    kernel32.CreateMutexW(None, False, "Local\\JarvisDesktop")
+    kernel32.CreateMutexW(None, False, DESKTOP_MUTEX)
     return bool(kernel32.GetLastError() == ERROR_ALREADY_EXISTS)
+
+
+def check_for_update() -> None:
+    """Background thread of an installed Minerva (Minerva.cmd): a newer release is downloaded
+    and checked now and starts next time. Any failure only reaches the log."""
+    try:
+        root = load_install_root(os.environ)
+        if root is None:
+            return
+        releases = GitHubReleases()
+        CheckForUpdate(
+            parse_version(__version__),
+            releases,
+            releases,
+            VersionFolders(root),
+            lambda: datetime.now(UTC),
+        ).run()
+    except Exception:
+        logger.exception("the update check failed; this version keeps running")
 
 
 def main() -> None:
@@ -98,6 +124,8 @@ def main() -> None:
     )
     server.window = window
     channel.start_background()
+    report_started(os.environ, channel.notifier)
+    threading.Thread(target=check_for_update, daemon=True, name="minerva-update").start()
 
     def listen() -> None:
         try:

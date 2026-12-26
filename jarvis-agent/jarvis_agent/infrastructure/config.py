@@ -1,6 +1,6 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from jarvis_agent.domain.complexity_rule import ComplexityRule
 
@@ -121,6 +121,19 @@ def load_ai_settings(environment: Mapping[str, str]) -> AiSettings:
         cloud_keys_file=Path(keys_file) if keys_file else None,
         local_fast_model=environment.get("LOCAL_FAST_MODEL") or None,
     )
+
+
+def load_install_root(environment: Mapping[str, str]) -> Path | None:
+    """MINERVA_INSTALL_ROOT, set by Minerva.cmd to its own folder. None (a git checkout run
+    with Jarvis.cmd) turns the auto-update off. Raises ConfigError on drive C."""
+    raw = environment.get("MINERVA_INSTALL_ROOT")
+    if not raw:
+        return None
+    # Minerva runs on Windows: judge the path as a Windows path, also in the tests on Linux.
+    windows = PureWindowsPath(raw)
+    if windows.drive.upper() == "C:" or not windows.is_absolute():
+        raise ConfigError(f"MINERVA_INSTALL_ROOT must be a full path outside drive C: {raw}")
+    return Path(raw)
 
 
 def load_config(environment: Mapping[str, str]) -> AgentConfig:
